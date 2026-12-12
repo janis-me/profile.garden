@@ -1,0 +1,23 @@
+{
+  "name": "@profile-garden/worldgen",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test:browser": "vitest run --config vitest.browser.config.ts"
+  },
+  "dependencies": {
+    "@profile-garden/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@vitest/browser-playwright": "catalog:testing",
+    "playwright": "catalog:testing",
+    "@types/node": "catalog:misc",
+    "typescript": "catalog:typescript",
+    "vitest": "catalog:testing"
+  }
+}

@@ -1,0 +1,63 @@
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #b9d3e6;
+}
+
+.overlay {
+  position: fixed;
+  margin: 0;
+  padding: 6px 8px;
+  font:
+    12px / 1.4 ui-monospace,
+    monospace;
+  color: #fff;
+  background: rgb(0 0 0 / 45%);
+}
+
+.stats {
+  top: 8px;
+  left: 8px;
+  pointer-events: none;
+  white-space: pre;
+}
+
+.help {
+  bottom: 8px;
+  left: 8px;
+  pointer-events: none;
+}
+
+.status {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 14px;
+}
+
+.notice {
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 14px;
+  background: rgb(120 40 20 / 75%);
+}
+
+.search {
+  top: 8px;
+  right: 8px;
+  padding: 4px;
+}
+
+.search input {
+  width: 220px;
+  font:
+    13px system-ui,
+    sans-serif;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 2px;
+}

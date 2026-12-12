@@ -1,0 +1,29 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreBinaries": ["uv"],
+  "rules": {
+    "duplicates": "off"
+  },
+  "workspaces": {
+    ".": {
+      "entry": ["*.config.ts"]
+    },
+    "apps/game": {
+      "entry": ["src/main.tsx", "src/**/*.worker.ts"],
+      "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts"]
+    },
+    "packages/core": {
+      "project": ["src/**/*.ts", "tests/**/*.ts"]
+    },
+    "packages/worldgen": {
+      "project": ["src/**/*.ts", "tests/**/*.ts"]
+    },
+    "packages/assets": {
+      "project": ["src/**/*.ts", "tests/**/*.ts"]
+    },
+    "packages/map": {
+      "entry": ["src/cli/*.ts"],
+      "project": ["src/**/*.ts", "tests/**/*.ts"]
+    }
+  }
+}

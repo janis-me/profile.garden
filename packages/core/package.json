@@ -1,0 +1,24 @@
+{
+  "name": "@profile-garden/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@atcute/atproto": "catalog:atproto",
+    "@atcute/bluesky": "catalog:atproto",
+    "@atcute/client": "catalog:atproto",
+    "@atcute/lexicons": "catalog:atproto",
+    "zod": "catalog:data"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:misc",
+    "typescript": "catalog:typescript",
+    "vitest": "catalog:testing"
+  }
+}

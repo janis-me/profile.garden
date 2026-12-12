@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Worldgen is hot numeric code over typed arrays and fixed tables whose bounds hold by construction; checked
+    // indexing would add a branch or a non-null assertion to every lookup.
+    "noUncheckedIndexedAccess": false,
+    "types": ["node"]
+  },
+  "include": ["src", "tests"]
+}

@@ -1,0 +1,90 @@
+// Loading a snapshot (contract F) and checking that this build of the game can show it.
+import {
+  type Chunk,
+  type ChunkGrid,
+  chunkGridHas,
+  chunkKey,
+  chunkSchema,
+  type DidShard,
+  decodeBitmap,
+  didShard,
+  didShardFile,
+  didShardSchema,
+  type Labels,
+  labelsSchema,
+  type Manifest,
+  manifestSchema,
+  WORLD_SPEC_VERSION,
+} from '@profile-garden/core';
+import { WORLDGEN_VERSION } from '@profile-garden/worldgen';
+
+export interface Snapshot {
+  /** Folder URL, ending in a slash. */
+  url: string;
+  manifest: Manifest;
+  labels: Labels;
+  macro: ArrayBuffer;
+}
+
+type Fetch = typeof fetch;
+
+async function get(url: string, fetchFn: Fetch): Promise<Response> {
+  const res = await fetchFn(url);
+  if (!res.ok) {
+    throw new Error(`${res.status} ${url}`);
+  }
+  return res;
+}
+
+export async function loadSnapshot(url: string, fetchFn: Fetch = fetch): Promise<Snapshot> {
+  const [manifestJson, labelsJson, macro] = await Promise.all([
+    get(new URL('manifest.json', url).href, fetchFn).then(r => r.json()),
+    get(new URL('labels.json', url).href, fetchFn).then(r => r.json()),
+    get(new URL('macro.bin', url).href, fetchFn).then(r => r.arrayBuffer()),
+  ]);
+  const manifest = manifestSchema.parse(manifestJson);
+  if (manifest.worldSpecVersion !== WORLD_SPEC_VERSION || manifest.worldgenVersion !== WORLDGEN_VERSION) {
+    throw new Error(
+      `snapshot ${manifest.snapshotVersion} needs world spec ${manifest.worldSpecVersion} and worldgen ${manifest.worldgenVersion}; this game has ${WORLD_SPEC_VERSION} and ${WORLDGEN_VERSION}`,
+    );
+  }
+  return { url, manifest, labels: labelsSchema.parse(labelsJson), macro };
+}
+
+/** Which data chunks have a file; the others are open land and are never requested. */
+export class ChunkDirectory {
+  private readonly bitmap: Uint8Array;
+  private readonly grid: ChunkGrid;
+  private readonly url: string;
+
+  public constructor(url: string, grid: ChunkGrid) {
+    this.url = url;
+    this.grid = grid;
+    this.bitmap = decodeBitmap(grid.present);
+  }
+
+  public has(cx: number, cz: number): boolean {
+    return chunkGridHas(this.grid, this.bitmap, cx, cz);
+  }
+
+  public async load(cx: number, cz: number, fetchFn: Fetch = fetch): Promise<Chunk | null> {
+    if (!this.has(cx, cz)) {
+      return null;
+    }
+    const res = await get(new URL(`chunks/${chunkKey(cx, cz)}.json`, this.url).href, fetchFn);
+    return chunkSchema.parse(await res.json());
+  }
+}
+
+/** The cell of an account's plot, from the DID index; null if the account has no plot in this snapshot. */
+export async function findPlot(
+  snapshot: Pick<Snapshot, 'url' | 'manifest'>,
+  did: string,
+  fetchFn: Fetch = fetch,
+): Promise<{ cx: number; cz: number } | null> {
+  const file = didShardFile(didShard(did, snapshot.manifest.didShards));
+  const res = await get(new URL(`dids/${file}`, snapshot.url).href, fetchFn);
+  const shard: DidShard = didShardSchema.parse(await res.json());
+  const row = shard.plots.find(p => p[0] === did);
+  return row ? { cx: row[1], cz: row[2] } : null;
+}

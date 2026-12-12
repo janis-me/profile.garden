@@ -1,0 +1,114 @@
+// Terrain mesh layout shared by the worker (vertex data) and the main thread (index buffers). Vertices: (segs + 1)^2
+// grid rows (z) of columns (x), then 4 * segs skirt vertices that walk the border counter-clockwise seen from above,
+// pushed down by SKIRT_DEPTH. Skirts hide cracks between chunks of different LOD.
+import type { TerrainGrid } from '@profile-garden/worldgen';
+
+/** Segments per render chunk side for each LOD: 1 m, 2 m, 4 m. */
+export const LODS = [72, 36, 18] as const;
+const SKIRT_DEPTH = 3;
+
+function borderLoop(segs: number): number[] {
+  const n = segs + 1;
+  const loop: number[] = [];
+  for (let i = 0; i < segs; i++) {
+    loop.push(i); // z = 0, +x
+  }
+  for (let j = 0; j < segs; j++) {
+    loop.push(j * n + segs); // x = max, +z
+  }
+  for (let i = segs; i > 0; i--) {
+    loop.push(segs * n + i); // z = max, -x
+  }
+  for (let j = segs; j > 0; j--) {
+    loop.push(j * n); // x = 0, -z
+  }
+  return loop;
+}
+
+export const vertexCount = (segs: number): number => (segs + 1) * (segs + 1) + 4 * segs;
+
+/** Triangle indices of the grid and its skirt; shared by every chunk of one LOD. */
+export function terrainIndex(segs: number): Uint16Array {
+  const n = segs + 1;
+  const loop = borderLoop(segs);
+  const idx = new Uint16Array(segs * segs * 6 + loop.length * 6);
+  let o = 0;
+  for (let j = 0; j < segs; j++) {
+    for (let i = 0; i < segs; i++) {
+      const a = j * n + i;
+      const b = a + n;
+      idx.set([a, b, a + 1, a + 1, b, b + 1], o);
+      o += 6;
+    }
+  }
+  const base = n * n;
+  for (let k = 0; k < loop.length; k++) {
+    const k1 = (k + 1) % loop.length;
+    idx.set([loop[k], loop[k1], base + k, loop[k1], base + k1, base + k], o);
+    o += 6;
+  }
+  return idx;
+}
+
+export interface TerrainMesh {
+  /** Chunk-local positions. */
+  position: Float32Array;
+  normal: Float32Array;
+  /** Texture layer weights (grass, dirt, stone, path) and tint, normalized bytes. */
+  weights: Uint8Array;
+  tint: Uint8Array;
+  minY: number;
+  maxY: number;
+}
+
+export function terrainMesh(g: TerrainGrid): TerrainMesh {
+  const { segs, step } = g;
+  const n = segs + 1;
+  const count = vertexCount(segs);
+  const position = new Float32Array(count * 3);
+  const normal = new Float32Array(count * 3);
+  const weights = new Uint8Array(count * 4);
+  const tint = new Uint8Array(count * 4);
+  let minY = Number.POSITIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const v = j * n + i;
+      const y = g.heights[v];
+      position[v * 3] = i * step;
+      position[v * 3 + 1] = y;
+      position[v * 3 + 2] = j * step;
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+    }
+  }
+  normal.set(g.normals);
+  weights.set(g.weights);
+  tint.set(g.tint);
+  const loop = borderLoop(segs);
+  for (let k = 0; k < loop.length; k++) {
+    const src = loop[k];
+    const dst = n * n + k;
+    position[dst * 3] = position[src * 3];
+    position[dst * 3 + 1] = position[src * 3 + 1] - SKIRT_DEPTH;
+    position[dst * 3 + 2] = position[src * 3 + 2];
+    normal.copyWithin(dst * 3, src * 3, src * 3 + 3);
+    weights.copyWithin(dst * 4, src * 4, src * 4 + 4);
+    tint.copyWithin(dst * 4, src * 4, src * 4 + 4);
+  }
+  return { position, normal, weights, tint, minY: minY - SKIRT_DEPTH, maxY };
+}
+
+/** Height of the rendered surface (bilinear on the grid) at a chunk-local point. */
+export function surfaceHeight(mesh: TerrainMesh, segs: number, size: number, x: number, z: number): number {
+  const n = segs + 1;
+  const step = size / segs;
+  const gx = Math.min(Math.max(x / step, 0), segs - 1e-6);
+  const gz = Math.min(Math.max(z / step, 0), segs - 1e-6);
+  const i = Math.floor(gx);
+  const j = Math.floor(gz);
+  const fx = gx - i;
+  const fz = gz - j;
+  const y = (a: number, b: number) => mesh.position[((j + b) * n + i + a) * 3 + 1];
+  return (y(0, 0) * (1 - fx) + y(1, 0) * fx) * (1 - fz) + (y(0, 1) * (1 - fx) + y(1, 1) * fx) * fz;
+}

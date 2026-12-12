@@ -1,0 +1,43 @@
+[project]
+name = "garden-map"
+version = "0.1.0"
+description = "profile.garden map bake: eligibility, similarity, grouping, arrangement, placement, naming cards"
+requires-python = ">=3.12"
+dependencies = [
+  "igraph>=1.0",
+  "lap>=0.5",
+  "leidenalg>=0.12",
+  "numpy>=2.3",
+  "opentsne>=1.0",
+  "pyarrow>=22",
+  "pynndescent>=0.5",
+  "scikit-learn>=1.7",
+  "scipy>=1.16",
+  "truststore>=0.10.5",
+]
+
+[project.scripts]
+garden-map = "garden_map.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=9", "ruff>=0.14"]
+
+[build-system]
+requires = ["uv_build>=0.9,<1"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = "python"
+
+[tool.pytest.ini_options]
+testpaths = ["python/tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "NPY"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["garden_map"]

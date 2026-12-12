@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    // Packages export raw TypeScript, so this project also checks the sources of worldgen and assets, which turn
+    // checked indexing off for their numeric code (see their tsconfig.json).
+    "noUncheckedIndexedAccess": false,
+    "types": ["vite/client"]
+  },
+  "include": ["src", "tests", "vite.config.ts"]
+}

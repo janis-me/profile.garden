@@ -1,0 +1,34 @@
+{
+  "name": "@profile-garden/game",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@profile-garden/assets": "workspace:*",
+    "@profile-garden/core": "workspace:*",
+    "@profile-garden/worldgen": "workspace:*",
+    "@react-three/drei": "catalog:three",
+    "@react-three/fiber": "catalog:three",
+    "@react-three/rapier": "catalog:three",
+    "comlink": "catalog:web",
+    "ecctrl": "catalog:three",
+    "react": "catalog:react",
+    "react-dom": "catalog:react",
+    "three": "catalog:three"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:react",
+    "@types/react-dom": "catalog:react",
+    "@types/three": "catalog:three",
+    "@vitejs/plugin-react": "catalog:web",
+    "typescript": "catalog:typescript",
+    "vite": "catalog:web",
+    "vitest": "catalog:testing"
+  }
+}

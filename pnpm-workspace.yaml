@@ -1,0 +1,47 @@
+packages:
+  - apps/*
+  - packages/*
+
+catalogMode: strict
+strictPeerDependencies: true
+
+catalogs:
+  data:
+    zod: ^4.6.7
+  atproto:
+    "@atcute/atproto": ^5.0.0
+    "@atcute/bluesky": ^5.0.1
+    "@atcute/client": ^6.0.0
+    "@atcute/lexicons": ^3.0.0
+  typescript:
+    typescript: ^7.0.2
+  tooling:
+    "@biomejs/biome": ^2.6.10
+    knip: ^6.55.0
+  misc:
+    "@types/node": ^26.6.11
+  testing:
+    vitest: ^5.1.2
+    "@vitest/browser-playwright": ^5.1.2
+    playwright: 1.65.2
+  three:
+    three: 0.187.0
+    "@types/three": 0.187.0
+    "@react-three/fiber": 9.8.2
+    "@react-three/drei": 10.7.9
+    "@react-three/rapier": 2.2.0
+    ecctrl: 2.0.2
+  react:
+    react: 19.3.1
+    react-dom: 19.3.1
+    "@types/react": 19.3.3
+    "@types/react-dom": 19.3.0
+  web:
+    vite: 8.4.2
+    "@vitejs/plugin-react": 6.3.1
+    comlink: 4.4.2
+minimumReleaseAgeExclude:
+  - knip@6.55.0
+  - vite@8.4.2
+allowBuilds:
+  esbuild: true

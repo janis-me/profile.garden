@@ -1,0 +1,96 @@
+# profile.garden
+
+A web game: a large procedural world in which every relevant atproto (Bluesky) account has a garden plot, placed by
+similarity, so communities form cities. Client-side React Three Fiber; the map is baked offline and served as static
+files. Architecture and decisions: `docs/architecture.md`.
+
+## Workspace
+
+pnpm monorepo, packages in `pnpm-workspace.yaml`. Top level holds only `apps/` (what we deploy) and `packages/`.
+
+- `apps/game` - the game (Vite, React Three Fiber, WebGPU with WebGL2 fallback). `src/app` (loading, canvas, HUD),
+  `src/snapshot` (loading and checking a snapshot, DID index lookup, spawn), `src/world` (chunk streaming with a worker
+  pool, materials), `src/signs` (live names: `ProfileStore` behind a `ProfileSource`, `SignPool`), `src/player` (player
+  state, fly camera, walking character), `src/assets` (one R3F component per feature kind, `registry.ts`, and
+  `TemplateBaker.tsx`, which turns the components into templates at startup). Settings come from the URL
+  (`src/settings.ts`). The dev server serves `public/snapshot` (link it to a real bake) and `public/snapshot-fixture`
+  (`pnpm --filter @profile-garden/map fixture`); both are gitignored
+- `packages/core` - everything about data, shared by the bake and the game: zod schemas and types of the snapshot the
+  game loads (`src/snapshot.ts`, contract F), the macro raster format (`src/macro.ts`), the world geometry
+  (`src/world.ts`: cells, blocks of 4 x 2 cells, street kinds, the lattice warp, chunk sizes), integer hashes
+  (`src/hash.ts`), and read-only atproto access for live data (`src/atproto.ts`, `@atcute/*`). No rendering, no
+  pipeline logic
+- `packages/worldgen` - deterministic world generation: a pure function of (seed, macro raster, data chunk file).
+  Layers in order: terrain (`terrain.ts`, `biomes.ts`), streets and lots (`city.ts`, `lots.ts`), fields
+  (`fields.ts`), ground (`sample.ts`, `materials.ts`, `grid.ts`), features (`features/`, registry in `kinds.ts`).
+  Vendored FastNoise Lite in `src/vendor` (enums turned into const objects, nothing else changed)
+- `packages/assets` - worker-side chunk building: placement of asset templates per feature kind (`placement.ts`,
+  typed by kind), template stamping (`template.ts`), terrain mesh layout and `buildChunk` (everything a render chunk
+  shows, as typed arrays). No three.js, no React
+- `packages/map` - the map bake, one pnpm package that is also a uv project (Python 3.12, `pyproject.toml`). Python
+  package `garden_map` in `python/`: sources (`sources/hf_follow_graph.py`), then one module per layer:
+  `eligibility`, `consent` (exclusion list and handles via AppView and Constellation), `similarity`, `grouping`,
+  `arrangement`, `placement`, `naming` (review cards), `export` (hand-off to the bake). The step order is in `cli.py`.
+  `build.py` defines the build directory and the contracts between layers. `fakes.py` has a trivial stand-in for every
+  layer. CLI: `pnpm --filter @profile-garden/map map <build-dir> <step>`. The bake (layer F) is TypeScript in
+  `src/bake` (CLI `src/cli/bake.ts`): export folder in, snapshot folder out. Build data and snapshots go to
+  `packages/map/data/` (gitignored)
+- `research/` - throwaway prototypes and their data, local only (gitignored; `research/data/` is about 100 GB).
+  Reference only; nothing imports from it. The research write-ups are tracked in `docs/research/`
+
+## Layer contracts
+
+Each map layer reads only the contracts of earlier layers and can be swapped without touching the others
+(`docs/architecture.md`). In `packages/map`, layer outputs are arrays aligned with the eligible set;
+every file stores its row node ids and `Build.load` rejects rows that do not match the current eligible set. Only
+placement decides density and world size; nothing after placement sees the 2D arrangement. The game reads only the
+snapshot (contract F) from `@profile-garden/core`.
+
+The independence test: a build made only from `fakes` must pass `validate_aligned`, bake, and load in the game
+(`pnpm --filter @profile-garden/map fixture`, then `pnpm dev` with `?snapshot=snapshot-fixture/`).
+
+## Toolchain
+
+- Node 26 (`.nvmrc`), pnpm 12 (`packageManager` in root `package.json`), uv for Python (`packages/map/.python-version`).
+  No dev shell: these three are the only tools outside pnpm and uv. Python uses the OS trust store (`truststore`)
+- TypeScript 7, Biome for lint, format and import order (root `biome.json`: `recommended` plus strict extras; no
+  warnings; a `biome-ignore` always says why). knip for unused files, exports and deps
+- Python: ruff (lint and format, `pyproject.toml`), pytest
+- Vitest: one project per package with a `tests/` folder (root `vitest.config.ts`)
+
+## Commands
+
+- `pnpm test` - vitest for TS packages, then pytest for `packages/map`
+- `pnpm lint` - Biome (`biome ci --error-on-warnings`), knip, ruff
+- `pnpm typecheck` - tsc in every package
+- `pnpm check:write` - Biome fixes
+- `pnpm --filter @profile-garden/map map <build> <step> [--param value]` - one map layer; params are the fields of
+  the step's `...Params` dataclass. Each step writes `<step>.json` with its params and metrics
+- `pnpm --filter @profile-garden/map bake <build>/export <snapshot-dir>` - the snapshot from an exported build
+- `pnpm --filter @profile-garden/map fixture` - the fake-layer world, baked into `apps/game/public/snapshot-fixture`
+  (open with `?snapshot=snapshot-fixture/`; its DIDs are fake, so its signs stay blank)
+- `pnpm dev` - the game on the Vite dev server (`?walk`, `?at=<handle>`, more in `apps/game/src/settings.ts`)
+- `pnpm --filter @profile-garden/worldgen test:browser` - the golden hash in Chromium, Firefox and WebKit (needs
+  Playwright browsers via `PLAYWRIGHT_BROWSERS_PATH`; on NixOS also their library paths in `LD_LIBRARY_PATH`)
+
+## Conventions
+
+- Catalogs: dependencies use `catalog:<name>` from `pnpm-workspace.yaml`, never a literal version. Workspace deps use
+  `workspace:*`
+- ESM only. Packages export raw TS (`"exports": { ".": "./src/index.ts" }`); imports use `.ts` extensions
+- Packages never read env; apps own their env
+- Tests live in the package's `tests/` folder (Python: `python/tests/`). Unit tests need no network: fake the fetch
+  (`createPublicClient({ fetch })`) or the AppView
+- worldgen code (and `world.ts`, `hash.ts` in core) must be deterministic across engines: only `+ - * /`, `sqrt`,
+  floor-family, `fround`, `imul`; no `Math.sin/cos/pow/exp/hypot` or `**`. Tests enforce it. A change of the golden hash
+  (`packages/worldgen/tests/golden.test.ts`) means a new `WORLDGEN_VERSION`
+- TypeScript is strict with checked indexing, except in worldgen, assets, the bake and the game (they typecheck the
+  numeric packages' sources): hot typed-array code whose bounds hold by construction
+- Erasable TypeScript only (no enums, no parameter properties), so the bake runs in plain Node 26
+- R3F scene files turn off Biome's `noUnknownAttribute` (three.js props are not DOM attributes)
+- Record every method choice of the bake with its parameters (`<step>.json`); manual changes go in the methods log
+
+## Do not touch
+
+- `node_modules/`, `.venv/`, `dist/`, `pnpm-lock.yaml`, `uv.lock` (let the tools manage them)
+- `research/data/` and `packages/map/data/` (large, regenerated)

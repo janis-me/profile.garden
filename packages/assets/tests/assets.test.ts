@@ -1,0 +1,197 @@
+import { type Chunk, encodeElev, type Macro, RENDER_CHUNK } from '@profile-garden/core';
+import { createWorld, FEATURE_KINDS, K } from '@profile-garden/worldgen';
+import { describe, expect, it } from 'vitest';
+import { buildChunk, transferables } from '../src/chunk.ts';
+import { type Instance, PLACEMENTS, stampInstance } from '../src/placement.ts';
+import { MeshWriter, newAffine, type TemplatePart, type TemplateSet } from '../src/template.ts';
+
+/** Axis-aligned box from (x0, y0, z0) to (x1, y1, z1) with outward normals, as a template part. */
+function box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): TemplatePart {
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const face = (n: number[], quad: number[][]) => {
+    for (const k of [0, 1, 2, 0, 2, 3]) {
+      pos.push(...(quad[k] ?? []));
+      nor.push(...n);
+    }
+  };
+  face(
+    [1, 0, 0],
+    [
+      [x1, y0, z0],
+      [x1, y1, z0],
+      [x1, y1, z1],
+      [x1, y0, z1],
+    ],
+  );
+  face(
+    [-1, 0, 0],
+    [
+      [x0, y0, z0],
+      [x0, y0, z1],
+      [x0, y1, z1],
+      [x0, y1, z0],
+    ],
+  );
+  face(
+    [0, 1, 0],
+    [
+      [x0, y1, z0],
+      [x0, y1, z1],
+      [x1, y1, z1],
+      [x1, y1, z0],
+    ],
+  );
+  face(
+    [0, 0, 1],
+    [
+      [x0, y0, z1],
+      [x1, y0, z1],
+      [x1, y1, z1],
+      [x0, y1, z1],
+    ],
+  );
+  face(
+    [0, 0, -1],
+    [
+      [x0, y0, z0],
+      [x0, y1, z0],
+      [x1, y1, z0],
+      [x1, y0, z0],
+    ],
+  );
+  return {
+    position: Float32Array.from(pos),
+    normal: Float32Array.from(nor),
+    color: new Uint8Array((pos.length / 3) * 3).fill(100),
+  };
+}
+
+/** Share of triangles whose normal points away from (cx, cy, cz). */
+function outwardShare(w: MeshWriter, cx: number, cy: number, cz: number): number {
+  let out = 0;
+  const tris = w.pos.length / 9;
+  for (let t = 0; t < tris; t++) {
+    const o = t * 9;
+    const mx = (w.pos[o] + w.pos[o + 3] + w.pos[o + 6]) / 3 - cx;
+    const my = (w.pos[o + 1] + w.pos[o + 4] + w.pos[o + 7]) / 3 - cy;
+    const mz = (w.pos[o + 2] + w.pos[o + 5] + w.pos[o + 8]) / 3 - cz;
+    if (mx * w.nor[o] + my * w.nor[o + 1] + mz * w.nor[o + 2] > 0) {
+      out++;
+    }
+  }
+  return out / tris;
+}
+
+describe('MeshWriter', () => {
+  it('keeps normals outward under stretch and shear', () => {
+    const w = new MeshWriter();
+    const m = newAffine();
+    // x stretched to 6 m and rising 2 m, y to 1.5 m, z kept
+    m.set([6, 2, 0, 0, 1.5, 0, 0, 0, 1, 10, 3, 4]);
+    w.stamp(box(0, 0, -0.5, 1, 1, 0.5), m, 1);
+    expect(outwardShare(w, 13, 4.75, 4)).toBe(1);
+  });
+});
+
+const ground = () => 2;
+const inst = (over: Partial<Instance>): Instance => ({ x: 0, y: 5, z: 0, ax: 1, az: 0, scale: 1, variant: 0, ...over });
+
+/** Every kind, every detail and variant: a body for point kinds, a span and a post for edge kinds. */
+const templates: TemplateSet = FEATURE_KINDS.map(k => {
+  const p = PLACEMENTS[k.name];
+  const variant =
+    p.rule.shape === 'point'
+      ? { body: box(-0.5, 0, -0.5, 0.5, 1, 0.5) }
+      : { span: box(0, 0, -0.1, 1, 1, 0.1), post: box(-0.1, 0, -0.1, 0.1, 1, 0.1) };
+  return [0, 1, 2].map(() => Array.from({ length: p.variants }, () => variant));
+});
+
+describe('placement', () => {
+  it('maps every instance variant to a template variant the asset has', () => {
+    for (const k of FEATURE_KINDS) {
+      const p = PLACEMENTS[k.name];
+      for (let v = 0; v < 256; v++) {
+        expect(p.variantOf(v)).toBeGreaterThanOrEqual(0);
+        expect(p.variantOf(v)).toBeLessThan(p.variants);
+      }
+    }
+  });
+
+  it('stands point features on the ground, facing their direction', () => {
+    const w = new MeshWriter();
+    stampInstance(w, templates, K.BENCH, PLACEMENTS.bench, inst({ x: 10, z: 20, ax: 0, az: 3, scale: 2 }), ground, 0);
+    const ys = w.pos.filter((_, i) => i % 3 === 1);
+    expect(Math.min(...ys)).toBeCloseTo(2);
+    expect(Math.max(...ys)).toBeCloseTo(4);
+    expect(outwardShare(w, 10, 3, 20)).toBe(1);
+  });
+
+  it('stretches an edge from its start to its end and puts posts at even steps', () => {
+    const w = new MeshWriter();
+    const fence = inst({ x: 1, z: 1, ax: 7.4, az: 0, y: 5, scale: 1.1, variant: 1 });
+    stampInstance(w, templates, K.FENCE, PLACEMENTS.fence, fence, ground, 0);
+    const xs = w.pos.filter((_, i) => i % 3 === 0);
+    expect(Math.min(...xs)).toBeCloseTo(0.9);
+    expect(Math.max(...xs)).toBeCloseTo(8.5);
+    // a span (30 vertices) and 3 posts at 0, 3.7 and 7.4 m
+    expect(w.pos.length / 3).toBe(30 * 4);
+  });
+
+  it('lets field borders follow the ground at both ends', () => {
+    const w = new MeshWriter();
+    const slope = (x: number) => x * 0.5;
+    stampInstance(w, templates, K.HEDGE, PLACEMENTS.hedge, inst({ ax: 4, variant: 255 }), slope, 0);
+    const end = w.pos.findIndex((v, i) => i % 3 === 0 && v > 3.9);
+    expect(w.pos[end + 1]).toBeCloseTo(2);
+  });
+});
+
+function flatWorld() {
+  const width = 16;
+  const n = width * width;
+  const macro: Macro = {
+    width,
+    height: width,
+    cell: 72,
+    originX: -576,
+    originZ: -576,
+    baseDm: new Uint16Array(n).fill(encodeElev(40)),
+    dist: new Uint8Array(n),
+    hill: new Uint8Array(n).fill(60),
+    mtn: new Uint8Array(n),
+  };
+  return createWorld(1, macro);
+}
+
+describe('buildChunk', () => {
+  const data: Chunk = {
+    v: 2,
+    plots: [
+      [0, 0, 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'],
+      [1, 1, 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb'],
+    ],
+    blocks: [[0, 0, 410, 0b00100001]],
+    roads: [],
+  };
+
+  it('anchors one sign per plot and returns transferable buffers', () => {
+    const m = buildChunk(flatWorld(), templates, data, 0, 0, 0);
+    const byName = (a: string, b: string) => a.localeCompare(b);
+    expect(m.signs.map(s => s.did).sort(byName)).toEqual(data.plots.map(p => p[2]).sort(byName));
+    for (const s of m.signs) {
+      expect(s.x).toBeGreaterThanOrEqual(0);
+      expect(s.x).toBeLessThan(RENDER_CHUNK);
+    }
+    expect(m.heightfield).toHaveLength(73 * 73);
+    expect(m.props.position.length).toBeGreaterThan(0);
+    const buffers = transferables(m);
+    expect(new Set(buffers).size).toBe(buffers.length);
+  });
+
+  it('skips the heightfield and colliders away from the player', () => {
+    const m = buildChunk(flatWorld(), templates, data, 0, 0, 2);
+    expect(m.heightfield).toBeNull();
+    expect(m.solids).toHaveLength(0);
+  });
+});

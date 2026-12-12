@@ -1,0 +1,224 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  type Chunk,
+  chunkGridHas,
+  chunkSchema,
+  DATA_CHUNK,
+  decodeBitmap,
+  didShard,
+  didShardSchema,
+  hash01,
+  hash32,
+  labelsSchema,
+  manifestSchema,
+  RENDER_CHUNK,
+  readMacro,
+} from '@profile-garden/core';
+import {
+  buildGrid,
+  type ChunkTerrainData,
+  chunkFeatures,
+  createCtx,
+  createWorld,
+  type World,
+} from '@profile-garden/worldgen';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { bake, type Snapshot } from '../src/bake/index.ts';
+import { type BakeInput, readExport } from '../src/bake/input.ts';
+
+const SEED = 7;
+
+/** Two towns of plots on the cell lattice, grouped by town (city) and half-town (neighbourhood). */
+function syntheticInput(): BakeInput {
+  const cells: number[] = [];
+  const dids: string[] = [];
+  const membership: number[] = [];
+  const towns = [
+    { cx: 0, cz: 0, r: 22 },
+    { cx: 95, cz: 40, r: 16 },
+  ];
+  towns.forEach((t, town) => {
+    for (let dz = -t.r; dz <= t.r; dz++) {
+      for (let dx = -t.r; dx <= t.r; dx++) {
+        const d = Math.sqrt(dx * dx + dz * dz) / t.r;
+        if (d > 1 || hash01(hash32(SEED, t.cx + dx, t.cz + dz, 1)) > 0.85 - 0.6 * d) {
+          continue;
+        }
+        cells.push(t.cx + dx, t.cz + dz);
+        dids.push(`did:plc:${String(dids.length).padStart(24, 'q')}`);
+        membership.push(0, town, town * 2 + (dx < 0 ? 0 : 1));
+      }
+    }
+  });
+  const group = (level: number, n: number, parent: string | null) => ({
+    id: `L${level}-${n}`,
+    level,
+    parent,
+    size: 0,
+    name: level === 1 ? `Town ${n}` : '',
+    keywords: [],
+  });
+  return {
+    accounts: dids.length,
+    cells: Int32Array.from(cells),
+    dids,
+    membership: Int32Array.from(membership),
+    groups: [
+      group(0, 0, null),
+      group(1, 0, 'L0-0'),
+      group(1, 1, 'L0-0'),
+      ...[0, 1, 2, 3].map(n => group(2, n, `L1-${n >> 1}`)),
+    ],
+    attribution: ['test data'],
+  };
+}
+
+let input: BakeInput;
+let snap: Snapshot;
+let world: World;
+
+beforeAll(() => {
+  input = syntheticInput();
+  snap = bake(input, { seed: SEED, snapshotVersion: 'test', createdAt: '2026-12-11T00:00:00.000Z' });
+  const bytes = snap.macro;
+  world = createWorld(
+    SEED,
+    readMacro(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer),
+  );
+});
+
+describe('bake', () => {
+  it('writes files that match the snapshot schema', () => {
+    expect(() => manifestSchema.parse(snap.manifest)).not.toThrow();
+    expect(() => labelsSchema.parse(snap.labels)).not.toThrow();
+    for (const chunk of snap.chunks.values()) {
+      chunkSchema.parse(chunk);
+    }
+    for (const shard of snap.shards) {
+      didShardSchema.parse(shard);
+    }
+  });
+
+  it('puts every plot in exactly one chunk listed in the manifest', () => {
+    const bitmap = decodeBitmap(snap.manifest.chunks.present);
+    let plots = 0;
+    for (const [key, chunk] of snap.chunks) {
+      const [cx = 0, cz = 0] = key.split('_').map(Number);
+      expect(chunkGridHas(snap.manifest.chunks, bitmap, cx, cz)).toBe(true);
+      plots += chunk.plots.length;
+    }
+    expect(plots).toBe(input.accounts);
+  });
+
+  it('finds every plot through the DID index', () => {
+    input.dids.forEach((did, i) => {
+      const shard = snap.shards[didShard(did, snap.manifest.didShards)];
+      expect(shard?.plots.find(p => p[0] === did)).toEqual([did, input.cells[i * 2], input.cells[i * 2 + 1]]);
+    });
+  });
+
+  it('labels every group on one of its own plots and spawns in front of the largest city', () => {
+    const groups = snap.labels.groups;
+    expect(groups.map(g => [g.id, g.size])).toEqual(
+      input.groups.map(g => [g.id, g.level === 0 ? input.accounts : expect.any(Number)]),
+    );
+    const largest = groups.filter(g => g.level === 1).sort((a, b) => b.size - a.size)[0];
+    const { x, z } = snap.manifest.spawn;
+    expect(Math.hypot(x - (largest?.x ?? 0), z - (largest?.z ?? 0))).toBeLessThan(15);
+  });
+});
+
+describe('chunk locality', () => {
+  const file = (dcx: number, dcz: number): ChunkTerrainData | null => snap.chunks.get(`${dcx}_${dcz}`) ?? null;
+  const own = (x0: number, z0: number) =>
+    createCtx(world, file(Math.floor(x0 / DATA_CHUNK), Math.floor(z0 / DATA_CHUNK)), [
+      x0,
+      z0,
+      x0 + RENDER_CHUNK,
+      z0 + RENDER_CHUNK,
+    ]);
+  const per = DATA_CHUNK / RENDER_CHUNK;
+
+  it('gives identical border heights on both sides of every data chunk border', () => {
+    const { originX, originZ, width, height } = snap.manifest.chunks;
+    let pairs = 0;
+    const mismatches: string[] = [];
+    const segs = 18;
+    const grid = (cx: number, cz: number) =>
+      buildGrid(own(cx * RENDER_CHUNK, cz * RENDER_CHUNK), cx * RENDER_CHUNK, cz * RENDER_CHUNK, RENDER_CHUNK, segs);
+    const n = segs + 1;
+    for (let dz = 0; dz < height; dz++) {
+      for (let dx = 0; dx < width - 1; dx++) {
+        for (let k = 0; k < per; k++) {
+          const cx = (originX + dx) * per + per - 1;
+          const cz = (originZ + dz) * per + k;
+          const a = grid(cx, cz);
+          const b = grid(cx + 1, cz);
+          pairs++;
+          for (let j = 0; j < n; j++) {
+            if (a.heights[j * n + segs] !== b.heights[j * n]) {
+              mismatches.push(`${cx},${cz} east`);
+              break;
+            }
+          }
+        }
+      }
+    }
+    expect(pairs).toBeGreaterThan(100);
+    expect(mismatches).toEqual([]);
+  });
+
+  it('builds the same features from a chunk file as from all files merged', () => {
+    const merged: ChunkTerrainData = { blocks: [], roads: [] };
+    const seenBlocks = new Set<string>();
+    const seenRoads = new Set<number>();
+    for (const c of snap.chunks.values() as Iterable<Chunk>) {
+      for (const b of c.blocks) {
+        if (!seenBlocks.has(`${b[0]},${b[1]}`)) {
+          seenBlocks.add(`${b[0]},${b[1]}`);
+          merged.blocks.push(b);
+        }
+      }
+      for (const r of c.roads) {
+        if (!seenRoads.has(r[0])) {
+          seenRoads.add(r[0]);
+          merged.roads.push(r);
+        }
+      }
+    }
+    const ref = (x: number, z: number) => x * 7 + z;
+    let chunks = 0;
+    let instances = 0;
+    const differ: string[] = [];
+    for (const key of snap.chunks.keys()) {
+      const [dcx = 0, dcz = 0] = key.split('_').map(Number);
+      // one render chunk per data chunk, in a corner, where the ring matters most
+      const x0 = dcx * DATA_CHUNK;
+      const z0 = dcz * DATA_CHUNK;
+      const bounds = [x0, z0, x0 + RENDER_CHUNK, z0 + RENDER_CHUNK] as const;
+      const a = chunkFeatures(own(x0, z0), x0, z0, RENDER_CHUNK, ref);
+      const b = chunkFeatures(createCtx(world, merged, bounds), x0, z0, RENDER_CHUNK, ref);
+      chunks++;
+      instances += a.length / 8;
+      if (a.length !== b.length || a.some((v, i) => v !== b[i])) {
+        differ.push(key);
+      }
+    }
+    expect(chunks).toBeGreaterThan(20);
+    expect(instances).toBeGreaterThan(1000);
+    expect(differ).toEqual([]);
+  });
+});
+
+describe('readExport', () => {
+  it('rejects a placement made with another cell pitch', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'export-'));
+    writeFileSync(
+      join(dir, 'export.json'),
+      JSON.stringify({ accounts: 0, attribution: [], placement: { cell_pitch: [18, 18] } }),
+    );
+    expect(() => readExport(dir)).toThrow('rerun placement');
+  });
+});

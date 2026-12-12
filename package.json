@@ -1,0 +1,26 @@
+{
+  "name": "profile-garden",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --filter @profile-garden/game dev",
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "vitest run && pnpm --filter @profile-garden/map test:py",
+    "lint": "biome ci --error-on-warnings . && knip && pnpm --filter @profile-garden/map lint:py",
+    "check": "biome check .",
+    "check:write": "biome check --write .",
+    "knip": "knip"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:tooling",
+    "@types/node": "catalog:misc",
+    "knip": "catalog:tooling",
+    "typescript": "catalog:typescript",
+    "vitest": "catalog:testing"
+  },
+  "packageManager": "pnpm@12.9.0",
+  "engines": {
+    "node": ">=26.14.0"
+  }
+}
