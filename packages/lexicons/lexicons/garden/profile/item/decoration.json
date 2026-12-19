@@ -1,0 +1,32 @@
+{
+  "lexicon": 1,
+  "id": "garden.profile.item.decoration",
+  "defs": {
+    "main": {
+      "type": "object",
+      "description": "A purely visual prop on a plot, such as a tree or a bench. Clients skip kinds they do not know.",
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "maxLength": 64,
+          "knownValues": [
+            "conifer",
+            "broadleaf",
+            "fruit-tree",
+            "bush",
+            "flowers",
+            "rock",
+            "boulder",
+            "bench",
+            "table",
+            "lamp",
+            "birdbath",
+            "fountain",
+            "shed"
+          ]
+        }
+      }
+    }
+  }
+}

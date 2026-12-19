@@ -1,9 +1,9 @@
 import { type Chunk, encodeElev, FORMAT_VERSION, type Macro, RENDER_CHUNK } from '@profile-garden/core';
-import { createWorld, FEATURE_KINDS, K } from '@profile-garden/worldgen';
+import { cellKey, createWorld, FEATURE_KINDS, K, paintedVariant, SURF } from '@profile-garden/worldgen';
 import { describe, expect, it } from 'vitest';
 import { buildChunk, SOLID, SOLID_STRIDE, transferables } from '../src/chunk.ts';
 import { type Instance, PLACEMENTS, stampInstance } from '../src/placement.ts';
-import { MeshWriter, newAffine, type TemplatePart, type TemplateSet } from '../src/template.ts';
+import { MeshWriter, newAffine, surfaceByte, type TemplatePart, type TemplateSet } from '../src/template.ts';
 
 /** Axis-aligned box from (x0, y0, z0) to (x1, y1, z1) with outward normals, as a template part. */
 function box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): TemplatePart {
@@ -106,6 +106,15 @@ describe('MeshWriter', () => {
     expect(alpha.slice(0, half).every(a => a === 0)).toBe(true);
     expect(alpha.slice(half).every(a => a === 200)).toBe(true);
   });
+
+  it('packs the sway weight into the upper 7 bits and the leafy flag into bit 0', () => {
+    expect(surfaceByte(0, false)).toBe(0);
+    expect(surfaceByte(0, true)).toBe(1);
+    expect(surfaceByte(1, false)).toBe(254);
+    expect(surfaceByte(1, true)).toBe(255);
+    expect(surfaceByte(2, false)).toBe(254);
+    expect(surfaceByte(0.5, true) >> 1).toBe(64);
+  });
 });
 
 const ground = () => 2;
@@ -159,6 +168,18 @@ describe('placement', () => {
     const end = w.pos.findIndex((v, i) => i % 3 === 0 && v > 3.9);
     expect(w.pos[end + 1]).toBeCloseTo(2);
   });
+
+  it('paints a fence in its colour, without shade', () => {
+    const w = new MeshWriter();
+    // pure red, half green: linear 1 and about 0.21
+    const fence = inst({ ax: 2, scale: 1, variant: Math.fround(paintedVariant(0xff8000)) });
+    stampInstance(w, templates, K.FENCE, PLACEMENTS.fence, fence, ground, 0);
+    expect(w.col.length).toBeGreaterThan(0);
+    const channel = (c: number) => new Set(w.col.filter((_, i) => i % 4 === c));
+    expect(channel(0)).toEqual(new Set([100]));
+    expect(channel(1)).toEqual(new Set([22]));
+    expect(channel(2)).toEqual(new Set([0]));
+  });
 });
 
 function flatWorld() {
@@ -189,11 +210,11 @@ describe('buildChunk', () => {
     roads: [],
   };
 
-  it('anchors one sign per plot and returns transferable buffers', () => {
+  it('anchors one card per plot on its gate post and returns transferable buffers', () => {
     const m = buildChunk(flatWorld(), templates, data, 0, 0, 0);
     const byName = (a: string, b: string) => a.localeCompare(b);
-    expect(m.signs.map(s => s.did).sort(byName)).toEqual(data.plots.map(p => p[2]).sort(byName));
-    for (const s of m.signs) {
+    expect(m.anchors.map(s => s.did).sort(byName)).toEqual(data.plots.map(p => p[2]).sort(byName));
+    for (const s of m.anchors) {
       expect(s.x).toBeGreaterThanOrEqual(0);
       expect(s.x).toBeLessThan(RENDER_CHUNK);
     }
@@ -203,7 +224,7 @@ describe('buildChunk', () => {
     expect(new Set(buffers).size).toBe(buffers.length);
   });
 
-  it('gives plot borders and signs solid boxes along their edges', () => {
+  it('gives plot borders solid boxes along their edges', () => {
     const m = buildChunk(flatWorld(), templates, data, 0, 0, 0);
     const boxes = [];
     for (let i = 0; i < m.solids.length; i += SOLID_STRIDE) {
@@ -211,14 +232,32 @@ describe('buildChunk', () => {
         boxes.push(m.solids.subarray(i, i + SOLID_STRIDE));
       }
     }
-    // per plot: five border pieces (the gate splits the front) and a sign
-    expect(boxes.length).toBeGreaterThanOrEqual(2 * 6);
+    // per plot: five border pieces (the gate splits the front)
+    expect(boxes.length).toBeGreaterThanOrEqual(2 * 5);
     for (const [, , y, , hx, hy, hz] of boxes) {
       expect(hx).toBeGreaterThan(0);
       expect(hy).toBeGreaterThan(0);
       expect(hz).toBeGreaterThan(0);
       expect(y).toBeGreaterThan(hy);
     }
+  });
+
+  it('tells each plot anchor its plot cell', () => {
+    const m = buildChunk(flatWorld(), templates, data, 0, 0, 0);
+    const cells = m.anchors.map(s => `${s.did} ${s.cx},${s.cz}`).sort((a, b) => a.localeCompare(b));
+    expect(cells).toEqual(data.plots.map(([cx, cz, did]) => `${did} ${cx},${cz}`).sort((a, b) => a.localeCompare(b)));
+  });
+
+  it('builds customized plots from the custom input', () => {
+    const custom = new Map([
+      [cellKey(0, 0), { ground: SURF.SAND, border: -1, borderHeight: 0, borderVariant: 0, props: [] }],
+    ]);
+    const plain = buildChunk(flatWorld(), templates, data, 0, 0, 0);
+    const m = buildChunk(flatWorld(), templates, data, 0, 0, 0, custom);
+    // no border and no garden on plot (0, 0): fewer props and fewer solids
+    expect(m.stats.instances).toBeLessThan(plain.stats.instances);
+    expect(m.solids.length).toBeLessThan(plain.solids.length);
+    expect(m.terrain.control).not.toEqual(plain.terrain.control);
   });
 
   it('skips the heightfield and colliders away from the player', () => {

@@ -5,7 +5,7 @@ import { GARDEN, newGarden, plotGarden } from '../gardens.ts';
 import { FLOWER_COLOURS, K, VEGETABLE_KINDS } from '../kinds.ts';
 import type { Emitter } from './emitter.ts';
 
-/** Front flower rows stay clear of the sign, which stands at u = CELL / 2 +- 2.4. */
+/** Front flower rows stay clear of the gate, which spans u = CELL / 2 +- 1.5. */
 const FRONT_ROWS = [
   [1.6, 4.4],
   [11.8, 14.4],
@@ -138,7 +138,7 @@ export function gardenFeatures(e: Emitter, cx: number, cz: number, x0: number, z
 function meadow(p: Plan, h: number, r: (k: number) => number) {
   for (let j = 0; j < 4; j++) {
     for (let i = 0; i < 4; i++) {
-      // the sign stands in the front row
+      // the gate is in the front row
       if (j === 0 && (i === 1 || i === 2)) {
         continue;
       }

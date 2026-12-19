@@ -1,8 +1,9 @@
 // Streams render chunks around a focus point, outside React: a pool of workers builds them (nearest first), and the
 // main thread integrates a few finished chunks per frame. Every chunk is one terrain mesh plus one merged prop mesh,
 // and its ground control map in a slot of the shared control atlas.
-import { LODS, type Lod, type SignAnchor, type TemplateSet, terrainIndex } from '@profile-garden/assets';
-import { RENDER_CHUNK } from '@profile-garden/core';
+import { LODS, type Lod, type PlotAnchor, type TemplateSet, terrainIndex } from '@profile-garden/assets';
+import { AXIS_X, AXIS_Z, CELL, cellStart, type P2, RENDER_CHUNK, toWorld } from '@profile-garden/core';
+import type { CustomPlots } from '@profile-garden/worldgen';
 import * as Comlink from 'comlink';
 import * as THREE from 'three/webgpu';
 import type { Snapshot } from '../snapshot/snapshot.ts';
@@ -28,10 +29,12 @@ export interface ChunkManagerOptions {
 
 interface Loaded {
   lod: Lod;
+  /** The custom-plot generation it was built under. */
+  generation: number;
   terrain: THREE.Mesh;
   slot: ControlSlot;
   props: THREE.Mesh | null;
-  signs: SignAnchor[];
+  anchors: PlotAnchor[];
   heightfield: Float32Array | null;
   solids: Float32Array;
   /** LOD 0 only: the grid's control texels and tint (4 bytes per vertex each), for ground cover. */
@@ -55,13 +58,19 @@ interface Job {
   d2: number;
 }
 
+/** A finished build and the custom-plot generation it was dispatched under. */
+interface Ready {
+  res: BuildResult;
+  generation: number;
+}
+
 const JOBS_PER_WORKER = 2;
 const key = (cx: number, cz: number): string => `${cx},${cz}`;
 
 export class ChunkManager {
   public readonly group = new THREE.Group();
   private readonly workers: { api: Comlink.Remote<ChunkWorkerApi>; worker: Worker; busy: number }[] = [];
-  private readonly ready: BuildResult[] = [];
+  private readonly ready: Ready[] = [];
   private readonly loaded = new Map<string, Loaded>();
   private readonly wanted = new Map<string, Lod>();
   private readonly inFlight = new Map<string, Lod>();
@@ -70,6 +79,10 @@ export class ChunkManager {
   private queue: Job[] = [];
   private centre = { cx: Number.NaN, cz: Number.NaN };
   private disposed = false;
+  /** Counts setCustomPlots calls. A chunk built under an older generation than its `staleBefore` entry is shown until
+   * its rebuild arrives. */
+  private generation = 0;
+  private readonly staleBefore = new Map<string, number>();
   /** Changes whenever a chunk at LOD 0 arrives or leaves, so ground cover knows when to refresh. */
   public nearVersion = 0;
 
@@ -142,8 +155,9 @@ export class ChunkManager {
     return l?.lod === 0 ? l.solids : null;
   }
 
-  public signsNear(x: number, z: number, radius: number): SignAnchor[] {
-    const out: SignAnchor[] = [];
+  /** The plot anchors of the chunks within `radius` of (x, z) (whole chunks, so some lie a little farther). */
+  public anchorsNear(x: number, z: number, radius: number): PlotAnchor[] {
+    const out: PlotAnchor[] = [];
     const r = Math.ceil(radius / RENDER_CHUNK);
     const cx = Math.floor(x / RENDER_CHUNK);
     const cz = Math.floor(z / RENDER_CHUNK);
@@ -151,11 +165,49 @@ export class ChunkManager {
       for (let dx = -r; dx <= r; dx++) {
         const l = this.loaded.get(key(cx + dx, cz + dz));
         if (l) {
-          out.push(...l.signs);
+          out.push(...l.anchors);
         }
       }
     }
     return out;
+  }
+
+  /** Changes how far chunks stream; the next update loads or drops chunks to match. */
+  public setViewDistance(meters: number): void {
+    if (meters !== this.options.viewDistance) {
+      this.options.viewDistance = meters;
+      this.centre = { cx: Number.NaN, cz: Number.NaN };
+    }
+  }
+
+  /**
+   * Hands the customized plots to the workers and rebuilds the loaded chunks that touch the given cells, at their
+   * current detail. The old chunk stays until its replacement arrives.
+   */
+  public setCustomPlots(plots: CustomPlots, cells: readonly { cx: number; cz: number }[]): void {
+    this.generation++;
+    // Comlink posts the call now; each worker handles it before any build dispatched after this line
+    for (const w of this.workers) {
+      void w.api.setCustom(plots);
+    }
+    const seed = this.options.snapshot.manifest.seed;
+    const keys = new Set<string>();
+    for (const { cx, cz } of cells) {
+      for (const k of chunksOfCell(seed, cx, cz)) {
+        keys.add(k);
+      }
+    }
+    for (const k of keys) {
+      this.staleBefore.set(k, this.generation);
+      const lod = this.wanted.get(k);
+      if (lod === undefined || !(this.loaded.has(k) || this.inFlight.has(k))) {
+        // not loaded yet: the normal queue builds it with the new plots
+        continue;
+      }
+      const [cx = 0, cz = 0] = k.split(',').map(Number);
+      this.queue = this.queue.filter(j => j.key !== k);
+      this.queue.unshift({ key: k, cx, cz, lod, d2: 0 });
+    }
   }
 
   /** Call once per frame with the point the world should be built around; the renderer uploads control maps. */
@@ -189,7 +241,7 @@ export class ChunkManager {
         const k = key(cx + dx, cz + dz);
         const lod = lodFor(Math.max(Math.abs(dx), Math.abs(dz)));
         this.wanted.set(k, lod);
-        if (this.loaded.get(k)?.lod !== lod && this.inFlight.get(k) !== lod) {
+        if (!this.fresh(k, lod) && this.inFlight.get(k) !== lod) {
           this.queue.push({ key: k, cx: cx + dx, cz: cz + dz, lod, d2 });
         }
       }
@@ -215,10 +267,11 @@ export class ChunkManager {
       this.queue.shift();
       w.busy++;
       this.inFlight.set(job.key, job.lod);
+      const generation = this.generation;
       w.api
         .build(job.cx, job.cz, job.lod)
         .then(res => {
-          this.ready.push(res);
+          this.ready.push({ res, generation });
         })
         .catch((e: unknown) => {
           // the chunk is requested again the next time the focus moves to another chunk
@@ -233,23 +286,33 @@ export class ChunkManager {
 
   private integrate(renderer: THREE.WebGPURenderer): void {
     for (let n = 0; n < this.options.uploadBudget && !this.disposed; ) {
-      const res = this.ready.shift();
-      if (!res) {
+      const next = this.ready.shift();
+      if (!next) {
         return;
       }
+      const { res, generation } = next;
       const { mesh } = res;
       const k = key(mesh.cx, mesh.cz);
       if (this.inFlight.get(k) === mesh.lod) {
         this.inFlight.delete(k);
       }
       if (this.wanted.get(k) === mesh.lod) {
-        this.add(k, res, renderer);
+        this.add(k, res, generation, renderer);
         n++;
+        if (generation < (this.staleBefore.get(k) ?? 0) && !this.queue.some(j => j.key === k)) {
+          // built before the plots changed: rebuild it
+          this.queue.unshift({ key: k, cx: mesh.cx, cz: mesh.cz, lod: mesh.lod, d2: 0 });
+        }
       }
     }
   }
 
-  private add(k: string, { mesh }: BuildResult, renderer: THREE.WebGPURenderer): void {
+  private fresh(k: string, lod: Lod): boolean {
+    const l = this.loaded.get(k);
+    return l?.lod === lod && l.generation >= (this.staleBefore.get(k) ?? 0);
+  }
+
+  private add(k: string, { mesh }: BuildResult, generation: number, renderer: THREE.WebGPURenderer): void {
     const old = this.loaded.get(k);
     if (old) {
       this.unload(k, old);
@@ -292,10 +355,11 @@ export class ChunkManager {
     }
     this.loaded.set(k, {
       lod: mesh.lod,
+      generation,
       terrain,
       slot,
       props,
-      signs: mesh.signs,
+      anchors: mesh.anchors,
       heightfield: mesh.heightfield,
       solids: mesh.solids,
       ground: mesh.lod === 0 ? { control: t.control, tint: t.tint } : null,
@@ -328,4 +392,35 @@ export class ChunkManager {
       this.nearVersion++;
     }
   }
+}
+
+const corner: P2 = { x: 0, z: 0 };
+
+/** Keys of the render chunks a cell's ground or props can reach: the box around its warped corners, plus 1 m. */
+function chunksOfCell(seed: number, cx: number, cz: number): string[] {
+  let x0 = Number.POSITIVE_INFINITY;
+  let z0 = Number.POSITIVE_INFINITY;
+  let x1 = Number.NEGATIVE_INFINITY;
+  let z1 = Number.NEGATIVE_INFINITY;
+  const lx = cellStart(AXIS_X, cx);
+  const lz = cellStart(AXIS_Z, cz);
+  for (const [dx, dz] of [
+    [0, 0],
+    [CELL, 0],
+    [0, CELL],
+    [CELL, CELL],
+  ] as const) {
+    toWorld(seed, lx + dx, lz + dz, corner);
+    x0 = Math.min(x0, corner.x - 1);
+    z0 = Math.min(z0, corner.z - 1);
+    x1 = Math.max(x1, corner.x + 1);
+    z1 = Math.max(z1, corner.z + 1);
+  }
+  const out: string[] = [];
+  for (let z = Math.floor(z0 / RENDER_CHUNK); z <= Math.floor(z1 / RENDER_CHUNK); z++) {
+    for (let x = Math.floor(x0 / RENDER_CHUNK); x <= Math.floor(x1 / RENDER_CHUNK); x++) {
+      out.push(key(x, z));
+    }
+  }
+  return out;
 }

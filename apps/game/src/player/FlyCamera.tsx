@@ -2,7 +2,8 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three/webgpu';
-import { FLY_HEIGHT, type PlayerState, typing } from './state.ts';
+import { inputBlocked } from '../app/ui.ts';
+import { FLY_HEIGHT, type PlayerState } from './state.ts';
 
 const SPEED = 25;
 const FAST = 120;
@@ -22,7 +23,7 @@ export function FlyCamera({ player }: { player: PlayerState }) {
   useEffect(() => {
     camera.position.set(player.x, player.y, player.z);
     const down = (e: KeyboardEvent) => {
-      if (!typing()) {
+      if (!inputBlocked()) {
         keys.current.add(e.code);
       }
     };

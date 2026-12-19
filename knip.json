@@ -15,6 +15,10 @@
     "packages/core": {
       "project": ["src/**/*.ts", "tests/**/*.ts"]
     },
+    "packages/lexicons": {
+      "entry": ["lex.config.ts"],
+      "project": ["src/**/*.ts", "tests/**/*.ts"]
+    },
     "packages/worldgen": {
       "project": ["src/**/*.ts", "tests/**/*.ts"]
     },

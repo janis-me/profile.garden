@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "dependencies": {
+    "actor.rpg.sprite": {
+      "type": "atproto",
+      "uri": "at://did:plc:kwgllf365cwmxbnxitx4pjdj/com.atproto.lexicon.schema/actor.rpg.sprite",
+      "authority": "did:plc:kwgllf365cwmxbnxitx4pjdj",
+      "recordCid": "bafyreicbuu75fo6rvwc2szciubmtp4tkvmdequ3ukalwhlfrfxe7mspvce",
+      "cid": "bafyreidnz3o3kblqchuqv3k6srtumbqvn63btmp3msigbjcytu7emec6hm"
+    }
+  }
+}

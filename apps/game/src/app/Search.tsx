@@ -1,8 +1,9 @@
-// Go to an account's plot by handle or DID. "/" focuses the field, Enter jumps, Escape leaves it.
+// Go to an account's plot by handle or DID. "/" focuses the field, Enter jumps, Escape leaves it. The page URL follows
+// (`?plot=`), so it can be shared.
 import { type SyntheticEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { groundAt } from '../snapshot/groundHeight.ts';
-import { resolveSpawn } from '../snapshot/spawn.ts';
+import { Kbd } from '../ui/Panel.tsx';
 import type { WorldData } from './load.ts';
+import { travelTo } from './travel.ts';
 
 export function Search({ world, onNotice }: { world: WorldData; onNotice: (text: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
@@ -13,7 +14,7 @@ export function Search({ world, onNotice }: { world: WorldData; onNotice: (text:
       if (e.key === '/' && document.activeElement !== input.current) {
         e.preventDefault();
         input.current?.focus();
-      } else if (e.key === 'Escape') {
+      } else if (e.key === 'Escape' && document.activeElement === input.current) {
         input.current?.blur();
       }
     };
@@ -23,17 +24,15 @@ export function Search({ world, onNotice }: { world: WorldData; onNotice: (text:
 
   const go = useCallback(
     async (query: string) => {
-      const spawn = await resolveSpawn(world.snapshot, query, world.client);
-      if (spawn.note) {
-        onNotice(spawn.note);
+      const note = await travelTo(world, query);
+      if (note) {
+        onNotice(note);
         return;
       }
-      const y = await groundAt(world.snapshot, spawn.x, spawn.z);
-      world.player.teleport = { x: spawn.x, y, z: spawn.z, heading: spawn.heading ?? world.player.heading };
-      const url = new URL(location.href);
-      url.searchParams.set('at', query);
-      history.replaceState(null, '', url);
-      input.current?.blur();
+      if (input.current) {
+        input.current.value = '';
+        input.current.blur();
+      }
     },
     [world, onNotice],
   );
@@ -56,8 +55,22 @@ export function Search({ world, onNotice }: { world: WorldData; onNotice: (text:
   );
 
   return (
-    <form className="overlay search" onSubmit={submit}>
-      <input ref={input} type="search" placeholder="Go to a handle ( / )" disabled={busy} aria-label="Go to a handle" />
+    <form className="ui-search search" onSubmit={submit} aria-busy={busy}>
+      <svg className="ui-search__icon" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="7" cy="7" r="4.5" />
+        <path d="M10.5 10.5 14 14" />
+      </svg>
+      <input
+        ref={input}
+        className="ui-search__input"
+        type="search"
+        placeholder={busy ? 'Finding the plot' : 'Go to a handle'}
+        disabled={busy}
+        aria-label="Go to a handle"
+        autoComplete="off"
+        spellCheck={false}
+      />
+      <Kbd>/</Kbd>
     </form>
   );
 }

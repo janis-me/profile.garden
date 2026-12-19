@@ -2,7 +2,7 @@
 // transfers the finished buffers.
 import { buildChunk, type ChunkMesh, type Lod, type TemplateSet, transferables } from '@profile-garden/assets';
 import { type Chunk, type ChunkGrid, DATA_CHUNK, type Landform, RENDER_CHUNK, readMacro } from '@profile-garden/core';
-import { createWorld, type World } from '@profile-garden/worldgen';
+import { type CustomPlots, createWorld, type World } from '@profile-garden/worldgen';
 import * as Comlink from 'comlink';
 import { ChunkDirectory } from '../snapshot/snapshot.ts';
 
@@ -12,6 +12,7 @@ const CACHE_SIZE = 48;
 let world: World | null = null;
 let templates: TemplateSet = [];
 let directory: ChunkDirectory | null = null;
+let custom: CustomPlots = new Map();
 const cache = new Map<string, Promise<Chunk | null>>();
 
 function dataChunk(dcx: number, dcz: number): Promise<Chunk | null> {
@@ -57,6 +58,11 @@ const api = {
     world = createWorld(seed, readMacro(macro), landforms);
   },
 
+  /** Plots the players customized; builds after this call use them. */
+  setCustom(plots: CustomPlots): void {
+    custom = plots;
+  },
+
   async build(cx: number, cz: number, lod: Lod): Promise<BuildResult> {
     if (!world) {
       throw new Error('chunk worker used before init');
@@ -66,7 +72,7 @@ const api = {
       Math.floor((cx * RENDER_CHUNK) / DATA_CHUNK),
       Math.floor((cz * RENDER_CHUNK) / DATA_CHUNK),
     );
-    const mesh = buildChunk(world, templates, data, cx, cz, lod);
+    const mesh = buildChunk(world, templates, data, cx, cz, lod, custom);
     return Comlink.transfer({ mesh, ms: performance.now() - t0 }, transferables(mesh));
   },
 };

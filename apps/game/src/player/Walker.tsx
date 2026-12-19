@@ -10,7 +10,9 @@ import { Ecctrl, type EcctrlHandle } from 'ecctrl';
 import { EcctrlCameraControls, type EcctrlCameraControlsHandle } from 'ecctrl/camera';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import type * as THREE from 'three/webgpu';
+import { inputBlocked } from '../app/ui.ts';
 import type { ChunkManager } from '../world/ChunkManager.ts';
+import { MouseLook } from './MouseLook.tsx';
 import { type PlayerState, typing } from './state.ts';
 
 const KEYS = [
@@ -26,6 +28,12 @@ const KEYS = [
 const HALF_HEIGHT = 0.45;
 const RADIUS = 0.35;
 const FOLLOW_DISTANCE = 6;
+/** Below the ground by more than this, the character has fallen through and is put back on top. */
+const UNDERGROUND = 2;
+/** Rays for the ground check start this far above the character. */
+const RAY_START = 400;
+/** Fixed physics step (s). A variable step follows long loading frames, and ecctrl's float spring overshoots on them. */
+const STEP = 1 / 60;
 
 interface ActiveCollider {
   body: ReturnType<ReturnType<typeof useRapier>['world']['createRigidBody']>;
@@ -44,8 +52,25 @@ function ChunkColliders({
 }) {
   const rapier = useRapier();
   const active = useRef(new Map<string, ActiveCollider>());
+  const mounted = useRef<boolean>(false);
+
+  // <Physics> frees its world when its effects are cleaned up and creates a new one on the next access (in dev,
+  // StrictMode does that once right after mounting). Bodies made before the effects ran, or kept across that, would
+  // belong to the freed world: the new one would have no ground, and removing their handles would hit other bodies.
+  // So bodies are made only while mounted, and forgotten on cleanup; Physics frees them with its world.
+  useEffect(() => {
+    mounted.current = true;
+    const bodies = active.current;
+    return () => {
+      mounted.current = false;
+      bodies.clear();
+    };
+  }, []);
 
   useFrame(() => {
+    if (!mounted.current) {
+      return;
+    }
     const cx = Math.floor(player.x / RENDER_CHUNK);
     const cz = Math.floor(player.z / RENDER_CHUNK);
     const keep = new Set<string>();
@@ -111,18 +136,56 @@ function chunkBody(
 }
 
 /**
+ * A safety net under the ground: if the character ends up below the colliders (a missed contact while chunks are
+ * swapped), it is put back on top. A ray from high above finds the first surface over its position.
+ */
+function GroundGuard({ target }: { target: RefObject<EcctrlHandle | null> }) {
+  const { world, rapier } = useRapier();
+  const [ray] = useState(() => new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }));
+  const [onTerrain] = useState(() => (c: { shapeType(): number }) => c.shapeType() === rapier.ShapeType.HeightField);
+  useFrame(() => {
+    const body = target.current?.body;
+    if (!body) {
+      return;
+    }
+    const p = body.translation();
+    ray.origin = { x: p.x, y: p.y + RAY_START, z: p.z };
+    // terrain only: a roof or canopy over the character is not the ground it fell through
+    const hit = world.castRay(ray, RAY_START * 2, true, undefined, undefined, undefined, body, onTerrain);
+    if (!hit) {
+      return;
+    }
+    const ground = p.y + RAY_START - hit.timeOfImpact;
+    if (p.y < ground - UNDERGROUND) {
+      body.setTranslation({ x: p.x, y: ground + 1.5, z: p.z }, true);
+      body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    }
+  });
+  return null;
+}
+
+/**
  * ecctrl 2.0.2 does not read drei's KeyboardControls (its built code has no keyboard handling, despite the README), so
  * the pressed keys are forwarded to setMovement every frame.
  */
 function KeyboardInput({ target }: { target: RefObject<EcctrlHandle | null> }) {
   const [, getKeys] = useKeyboardControls();
   useFrame(() => {
-    target.current?.setMovement(typing() ? {} : (getKeys() as Record<string, boolean>));
+    target.current?.setMovement(inputBlocked() ? {} : (getKeys() as Record<string, boolean>));
   });
   return null;
 }
 
-export function Walker({ manager, player }: { manager: ChunkManager; player: PlayerState }) {
+export function Walker({
+  manager,
+  player,
+  colliders,
+}: {
+  manager: ChunkManager;
+  player: PlayerState;
+  /** Draws the physics shapes (debug). */
+  colliders: boolean;
+}) {
   const ecctrl = useRef<EcctrlHandle>(null);
   const cam = useRef<EcctrlCameraControlsHandle>(null);
   const body = useRef<THREE.Mesh>(null);
@@ -198,8 +261,9 @@ export function Walker({ manager, player }: { manager: ChunkManager; player: Pla
   });
 
   return (
-    <Physics timeStep="vary" paused={!running}>
+    <Physics timeStep={STEP} paused={!running} debug={colliders}>
       <ChunkColliders manager={manager} player={player} onReady={start} />
+      <GroundGuard target={ecctrl} />
       <KeyboardControls map={KEYS}>
         <KeyboardInput target={ecctrl} />
         <Ecctrl
@@ -210,6 +274,8 @@ export function Walker({ manager, player }: { manager: ChunkManager; player: Pla
           maxWalkVel={3}
           maxRunVel={7}
           jumpVel={5}
+          // a fast fall (a long drop, a teleport) must not pass through the thin heightfield in one step
+          ccd
         >
           <mesh ref={body} castShadow>
             <capsuleGeometry args={[RADIUS, HALF_HEIGHT * 2, 4, 12]} />
@@ -218,6 +284,7 @@ export function Walker({ manager, player }: { manager: ChunkManager; player: Pla
         </Ecctrl>
       </KeyboardControls>
       <EcctrlCameraControls ref={cam} makeDefault smoothTime={0.1} />
+      <MouseLook controls={cam} />
     </Physics>
   );
 }

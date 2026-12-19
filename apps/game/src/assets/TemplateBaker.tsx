@@ -4,6 +4,7 @@
 import {
   PART_NAMES,
   PLACEMENTS,
+  surfaceByte,
   type TemplatePart,
   type TemplateSet,
   type VariantTemplate,
@@ -12,7 +13,7 @@ import { FEATURE_KINDS } from '@profile-garden/worldgen';
 import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three/webgpu';
 import { ASSET_COMPONENTS } from './registry.ts';
-import { SWAY_KEY } from './sway.ts';
+import { LEAFY_KEY, SWAY_KEY } from './sway.ts';
 
 const DETAILS = [0, 1, 2] as const;
 
@@ -46,15 +47,15 @@ function flatten(mesh: THREE.Mesh, toPart: THREE.Matrix4): { position: number[];
   return { position, normal, color };
 }
 
-/** The `Sway` amount of a mesh: from the nearest ancestor (up to the part root) that sets one, else 0. */
-function swayAmount(mesh: THREE.Object3D, root: THREE.Object3D): number {
+/** A userData value of a mesh: from the nearest ancestor (up to the part root) that sets one. */
+function inherited(mesh: THREE.Object3D, root: THREE.Object3D, key: string): unknown {
   for (let o: THREE.Object3D | null = mesh; o && o !== root.parent; o = o.parent) {
-    const v = (o.userData as Record<string, unknown>)[SWAY_KEY];
-    if (typeof v === 'number') {
+    const v = (o.userData as Record<string, unknown>)[key];
+    if (v !== undefined) {
       return v;
     }
   }
-  return 0;
+  return undefined;
 }
 
 function part(root: THREE.Object3D): TemplatePart | undefined {
@@ -63,6 +64,7 @@ function part(root: THREE.Object3D): TemplatePart | undefined {
   const color: number[] = [];
   /** Sway amount per vertex, before the height falloff. */
   const amount: number[] = [];
+  const leafy: boolean[] = [];
   const toPart = root.matrixWorld.clone().invert();
   root.traverse(o => {
     if (o instanceof THREE.Mesh) {
@@ -70,9 +72,12 @@ function part(root: THREE.Object3D): TemplatePart | undefined {
       position.push(...f.position);
       normal.push(...f.normal);
       color.push(...f.color);
-      const a = swayAmount(o, root);
+      const s = inherited(o, root, SWAY_KEY);
+      const a = typeof s === 'number' ? s : 0;
+      const l = inherited(o, root, LEAFY_KEY) === true;
       for (let v = 0; v < f.position.length / 3; v++) {
         amount.push(a);
+        leafy.push(l);
       }
     }
   });
@@ -83,9 +88,9 @@ function part(root: THREE.Object3D): TemplatePart | undefined {
   for (let v = 1; v < position.length; v += 3) {
     top = Math.max(top, position[v] ?? 0);
   }
-  // higher vertices move more, so a crown bends over its trunk; capped at 1 byte
+  // higher vertices move more, so a crown bends over its trunk
   const sway = Uint8Array.from(amount, (a, v) =>
-    Math.round(Math.min(1, a * Math.max(0, (position[v * 3 + 1] ?? 0) / (top || 1))) * 255),
+    surfaceByte(a * Math.max(0, (position[v * 3 + 1] ?? 0) / (top || 1)), leafy[v] ?? false),
   );
   return {
     position: Float32Array.from(position),
@@ -109,7 +114,7 @@ function extract(groups: THREE.Group): TemplateSet {
             t[name] = tp;
           }
         }
-        if (detail === 0 && Object.keys(t).length === 0) {
+        if (detail === 0 && Object.keys(t).length === 0 && !('marker' in kind)) {
           throw new Error(`asset ${kind.name} draws nothing for variant ${v}`);
         }
         return t;

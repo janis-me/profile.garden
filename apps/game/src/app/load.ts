@@ -1,11 +1,15 @@
-// Loading in two parts: the world data (snapshot, spawn, signs) needs the network; streaming also needs the asset
+// Loading in two parts: the world data (snapshot, spawn, profiles) needs the network; streaming also needs the asset
 // templates, which the canvas makes from the asset components (assets/TemplateBaker.tsx).
 import type { TemplateSet } from '@profile-garden/assets';
 import { type AtprotoClient, createPublicClient } from '@profile-garden/core';
-import { createPlayerState, FLY_HEIGHT, type PlayerState } from '../player/state.ts';
-import type { Settings } from '../settings.ts';
-import { appViewSource, type ProfileSource, ProfileStore } from '../signs/ProfileStore.ts';
-import { SignPool } from '../signs/SignPool.ts';
+import { createPlayerState, type PlayerState } from '../player/state.ts';
+import { PlotEditor } from '../plot/editor.ts';
+import { ItemGeometries } from '../plot/itemMesh.ts';
+import { PlotLayer } from '../plot/PlotLayer.ts';
+import { loadPublishedPlots } from '../plot/published.ts';
+import { ProfileFeed } from '../profiles/ProfileFeed.ts';
+import { appViewSource, type ProfileSource, ProfileStore } from '../profiles/ProfileStore.ts';
+import { type UrlOptions, usePrefs } from '../settings.ts';
 import { groundAt } from '../snapshot/groundHeight.ts';
 import { loadSnapshot, type Snapshot } from '../snapshot/snapshot.ts';
 import { resolveSpawn } from '../snapshot/spawn.ts';
@@ -16,7 +20,7 @@ import { createTerrainMaterial, loadGroundTextures } from '../world/ground/mater
 import { createPropMaterial } from '../world/materials.ts';
 
 /**
- * Grass around the player at high quality: a 112 m patch, 14 blades per square metre (about 176k blades). Its half
+ * Grass around the player (high quality only): a 112 m patch, 14 blades per square metre (about 176k blades). Its half
  * side must stay below one chunk (72 m), so the patch stays inside the near-ground textures of the 3 x 3 chunks.
  */
 const GRASS = { patch: 112, density: 14 };
@@ -25,15 +29,21 @@ export interface WorldData {
   snapshot: Snapshot;
   client: AtprotoClient;
   player: PlayerState;
-  signs: SignPool;
+  /** Profiles of the plots around the player. */
+  profiles: ProfileFeed;
   /** Shown to the player, for example when the requested account has no plot. */
   note: string | null;
 }
 
 export interface Streaming {
   manager: ChunkManager;
-  /** Grass and other ground cover near the player; null at low quality. */
-  cover: GroundCover | null;
+  /** Grass and other ground cover near the player; drawn at high quality only. */
+  cover: GroundCover;
+  /** Customized plots shown in the chunks. */
+  plots: PlotLayer;
+  editor: PlotEditor;
+  /** Single decorations for the editor (ghost, outlines, previews). */
+  items: ItemGeometries;
   /** Frees the workers and everything the streaming put on the GPU. */
   dispose(): void;
 }
@@ -42,20 +52,24 @@ export interface Game extends WorldData, Streaming {}
 
 const NO_PROFILES: ProfileSource = { fetch: () => Promise.resolve(new Map()) };
 
-export async function loadWorld(settings: Settings, progress: (message: string) => void): Promise<WorldData> {
-  progress('loading map');
-  const snapshot = await loadSnapshot(settings.snapshotUrl);
+export async function loadWorld(options: UrlOptions, progress: (message: string) => void): Promise<WorldData> {
+  progress('Loading the map');
+  const snapshot = await loadSnapshot(options.snapshotUrl);
   const client = createPublicClient();
-  progress(settings.at ? `finding ${settings.at}` : 'finding a place to start');
-  const spawn = await resolveSpawn(snapshot, settings.at, client);
+  progress(options.plot ? `Finding ${options.plot}` : 'Finding a place to start');
+  const spawn = await resolveSpawn(snapshot, options.plot, client);
   const ground = await groundAt(snapshot, spawn.x, spawn.z);
-  const player = createPlayerState(spawn.x, ground + (settings.mode === 'fly' ? FLY_HEIGHT : 0), spawn.z);
+  const player = createPlayerState(spawn.x, ground, spawn.z);
   player.heading = spawn.heading ?? 0;
-  const signs = new SignPool(new ProfileStore({ source: settings.appview ? appViewSource(client) : NO_PROFILES }));
-  return { snapshot, client, player, signs, note: spawn.note };
+  const profiles = new ProfileFeed(new ProfileStore({ source: options.appview ? appViewSource(client) : NO_PROFILES }));
+  return { snapshot, client, player, profiles, note: spawn.note };
 }
 
-export async function startStreaming(world: WorldData, settings: Settings, templates: TemplateSet): Promise<Streaming> {
+export async function startStreaming(
+  world: WorldData,
+  options: UrlOptions,
+  templates: TemplateSet,
+): Promise<Streaming> {
   const textures = await loadGroundTextures();
   // the manager owns the control atlas and both materials; the ground textures are shared with the grass
   const ground = new GroundControl();
@@ -65,10 +79,16 @@ export async function startStreaming(world: WorldData, settings: Settings, templ
     ground,
     terrainMaterial: createTerrainMaterial(textures, ground.texture),
     propMaterial: createPropMaterial(),
-    viewDistance: settings.viewDistance,
+    viewDistance: usePrefs.getState().viewDistance,
   });
+  const plots = new PlotLayer(manager);
+  const published = new AbortController();
+  const items = new ItemGeometries(templates);
   let cover: GroundCover | null = null;
   const dispose = () => {
+    published.abort();
+    items.dispose();
+    plots.dispose();
     manager.dispose();
     cover?.dispose();
     textures.color.dispose();
@@ -80,6 +100,19 @@ export async function startStreaming(world: WorldData, settings: Settings, templ
     dispose();
     throw e;
   }
-  cover = settings.quality === 'high' ? new GroundCover(textures, GRASS) : null;
-  return { manager, cover, dispose };
+  // made at any quality, so switching to high in the settings needs no reload
+  const grass = new GroundCover(textures, GRASS);
+  cover = grass;
+  const editor = new PlotEditor({ snapshot: world.snapshot, player: world.player, layer: plots });
+  void editor.init();
+  if (import.meta.env.DEV) {
+    // lets browser automation drive the editor without a real sign-in, like __capture in App.tsx
+    (window as { __editor?: PlotEditor }).__editor = editor;
+  }
+  if (options.appview) {
+    loadPublishedPlots(world.snapshot, plots, undefined, published.signal).catch((e: unknown) =>
+      console.warn('published plots not loaded', e),
+    );
+  }
+  return { manager, cover: grass, plots, editor, items, dispose };
 }

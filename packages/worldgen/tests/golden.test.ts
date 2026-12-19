@@ -4,7 +4,7 @@ import { buildGrid, type ChunkTerrainData, chunkFeatures, createCtx, createWorld
 
 // The golden hash covers heights, normals, ground control texels, tint and features of a few chunks of a small synthetic
 // world. It must be identical in every JS engine. A change means a change of the world rules: bump WORLDGEN_VERSION.
-const GOLDEN = '0074c9c5';
+const GOLDEN = '699b978e';
 
 /** A 32 x 32 macro raster built from integers only, so the test does not depend on a bake. */
 function goldenMacro(): Macro {

@@ -1,7 +1,7 @@
-// Live profile data for plot signs. Small request budget: one request in flight, at least `interval` ms between
-// requests, only DIDs the sign pool asks for (nearest first), full batches unless a sign close to the player waits,
+// Live profile data for plots. Small request budget: one request in flight, at least `interval` ms between
+// requests, only DIDs the profile feed asks for (nearest first), full batches unless a plot close to the player waits,
 // results cached for the session. Accounts the source does not return, hidden accounts (`!no-unauthenticated`) and
-// invalid handles are cached as null: their sign shows no name, exactly like a sign whose profile is not loaded yet.
+// invalid handles are cached as null: their plot shows no card.
 import { type AtprotoClient, fetchProfiles, isHiddenWithoutLogin, type ProfileSummary } from '@profile-garden/core';
 
 export interface Profile {
@@ -62,7 +62,7 @@ export class ProfileStore {
     this.wanted = dids;
   }
 
-  /** Sends a request if one is due. urgent: a sign close to the player is waiting for its name. */
+  /** Sends a request if one is due. urgent: a plot close to the player is waiting for its profile. */
   public tick(now: number, urgent: boolean): void {
     if (this.inFlight || now - this.last < this.interval + this.backoff) {
       return;

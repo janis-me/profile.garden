@@ -1,5 +1,5 @@
 // Plot borders, field borders and retaining walls. Heights are in units of the instance height (y from 0 to 1).
-import { type AssetProps, Block, Post, Span } from './parts.tsx';
+import { type AssetProps, Block, Leafy, Post, Span } from './parts.tsx';
 
 const WOOD = ['#a06e46', '#ebe8de'];
 const HEDGES = ['#4a6e34', '#406432'];
@@ -33,7 +33,9 @@ export function Hedge({ detail, variant }: AssetProps) {
   const half = (variant === 1 ? 0.7 : 0.35) * (detail === 2 ? 0.8 : 1);
   return (
     <Span>
-      <Block from={[0, -0.2, -half]} to={[1, 1, half]} color={HEDGES[variant] ?? '#4a6e34'} />
+      <Leafy>
+        <Block from={[0, -0.2, -half]} to={[1, 1, half]} color={HEDGES[variant] ?? '#4a6e34'} />
+      </Leafy>
     </Span>
   );
 }

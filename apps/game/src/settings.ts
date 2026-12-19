@@ -1,40 +1,140 @@
+// Two kinds of settings. Startup options come from the URL and are read once: which plot to open, plus developer
+// switches. Player settings (view distance, graphics, debug) live in a store that survives reloads (localStorage) and
+// apply while the game runs.
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+
 /**
- * Settings from the URL, read once at startup. The game has no settings UI yet.
+ * Startup options from the URL.
  *
- * - `?walk`: start as a walking character instead of the free-fly camera
- * - `?at=<handle or DID>`: start at that account's plot
+ * - `?plot=<handle or DID>`: start at that account's plot (the shareable link to a plot)
+ * - `?debug`: show the frame statistics and the physics shapes (also on the menu's Debug page; F3 for the statistics)
  * - `?webgl`: force the WebGL2 backend
  * - `?appview=off`: no live profile requests (benchmarks)
- * - `?view=<meters>`: view distance
  * - `?snapshot=<url>`: snapshot folder (default: `snapshot/` next to the page)
- * - `?quality=low`: no shadows and no ambient occlusion, cheaper anti-aliasing (for weak GPUs)
  */
-export interface Settings {
-  mode: 'fly' | 'walk';
-  at: string | null;
+export interface UrlOptions {
+  plot: string | null;
+  debug: boolean;
   forceWebGL: boolean;
   appview: boolean;
-  viewDistance: number;
   snapshotUrl: string;
-  quality: 'high' | 'low';
 }
 
-const DEFAULT_VIEW_DISTANCE = 760;
-const MIN_VIEW_DISTANCE = 150;
-const MAX_VIEW_DISTANCE = 1500;
+const PLOT_PARAM = 'plot';
 
-export function readSettings(search: string, base: string): Settings {
+export function readUrl(search: string, base: string): UrlOptions {
   const q = new URLSearchParams(search);
-  const view = Number(q.get('view') ?? DEFAULT_VIEW_DISTANCE);
   return {
-    mode: q.has('walk') ? 'walk' : 'fly',
-    at: q.get('at'),
+    plot: q.get(PLOT_PARAM),
+    debug: q.has('debug'),
     forceWebGL: q.has('webgl'),
     appview: q.get('appview') !== 'off',
-    viewDistance: Number.isFinite(view)
-      ? Math.min(MAX_VIEW_DISTANCE, Math.max(MIN_VIEW_DISTANCE, view))
-      : DEFAULT_VIEW_DISTANCE,
     snapshotUrl: new URL(q.get('snapshot') ?? 'snapshot/', base).href,
-    quality: q.get('quality') === 'low' ? 'low' : 'high',
   };
+}
+
+/** The page URL pointing at a plot (or at no plot), keeping the developer switches. */
+export function plotUrl(href: string, plot: string | null): URL {
+  const url = new URL(href);
+  if (plot === null) {
+    url.searchParams.delete(PLOT_PARAM);
+  } else {
+    url.searchParams.set(PLOT_PARAM, plot);
+  }
+  return url;
+}
+
+export type Quality = 'high' | 'low';
+
+export const VIEW_DISTANCE = { min: 150, max: 1500, step: 50, default: 760 } as const;
+
+/** Developer views, each on its own: frame statistics (F3) and the physics shapes. */
+interface DebugPrefs {
+  stats: boolean;
+  colliders: boolean;
+}
+
+export type DebugFlag = keyof DebugPrefs;
+
+export interface Prefs {
+  /** Meters to the farthest chunk; the fog closes in just before it. */
+  viewDistance: number;
+  /** `low`: no shadows, no ambient occlusion, no grass, cheaper anti-aliasing (for weak GPUs). */
+  quality: Quality;
+  debug: DebugPrefs;
+}
+
+interface PrefsStore extends Prefs {
+  setViewDistance(meters: number): void;
+  setQuality(quality: Quality): void;
+  setDebug(flag: DebugFlag, on: boolean): void;
+}
+
+const clampView = (m: number): number =>
+  Number.isFinite(m) ? Math.min(VIEW_DISTANCE.max, Math.max(VIEW_DISTANCE.min, Math.round(m))) : VIEW_DISTANCE.default;
+
+const DEFAULT_PREFS: Prefs = {
+  viewDistance: VIEW_DISTANCE.default,
+  quality: 'high',
+  debug: { stats: false, colliders: false },
+};
+
+const PREFS_KEY = 'profile-garden:settings';
+
+const memory = new Map<string, string>();
+const inMemory = {
+  getItem: (k: string) => memory.get(k) ?? null,
+  setItem: (k: string, v: string) => void memory.set(k, v),
+  removeItem: (k: string) => void memory.delete(k),
+};
+
+/** localStorage, or a map for this page when it is missing or blocked (private windows, sandboxed frames, tests). */
+function storage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
+  try {
+    const s = globalThis.localStorage;
+    s.getItem(PREFS_KEY);
+    return s;
+  } catch {
+    return inMemory;
+  }
+}
+
+/** Player settings, saved in localStorage. Stored values from older versions are checked and fall back per field. */
+export const usePrefs = create<PrefsStore>()(
+  persist(
+    set => ({
+      ...DEFAULT_PREFS,
+      setViewDistance: m => set({ viewDistance: clampView(m) }),
+      setQuality: quality => set({ quality }),
+      setDebug: (flag, on) => set(p => ({ debug: { ...p.debug, [flag]: on } })),
+    }),
+    {
+      name: PREFS_KEY,
+      version: 1,
+      storage: createJSONStorage(storage),
+      partialize: ({ viewDistance, quality, debug }): Prefs => ({ viewDistance, quality, debug }),
+      merge: (stored, current) => ({ ...current, ...cleanPrefs(stored) }),
+    },
+  ),
+);
+
+/** Only the fields of `stored` that are valid settings. */
+export function cleanPrefs(stored: unknown): Partial<Prefs> {
+  if (typeof stored !== 'object' || stored === null) {
+    return {};
+  }
+  const s = stored as Record<string, unknown>;
+  const out: Partial<Prefs> = {};
+  if (typeof s.viewDistance === 'number') {
+    out.viewDistance = clampView(s.viewDistance);
+  }
+  if (s.quality === 'high' || s.quality === 'low') {
+    out.quality = s.quality;
+  }
+  if (typeof s.debug === 'object' && s.debug !== null) {
+    const d = s.debug as Record<string, unknown>;
+    out.debug = { stats: d.stats === true, colliders: d.colliders === true };
+  }
+  return out;
 }

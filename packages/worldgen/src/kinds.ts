@@ -5,11 +5,15 @@
 // - point kinds: (ax, az) is a facing direction, scale a size factor
 // - edge kinds (fence, hedge, wall): (x, z) is the start, (ax, az) the vector to the end, y the base height, scale
 //   the height
+// - plot_anchor: an invisible point on the gate post on the lattice +x side, where the game shows the plot's card;
+//   scale is the height of the post above y (0 without a border), variant the plot's index in the chunk file
 // Physics shapes belong to the asset (PLACEMENTS in @profile-garden/assets).
 
 export interface FeatureKind {
   readonly name: string;
   readonly edge?: true;
+  /** Draws nothing: a position the game uses (the plot anchor). */
+  readonly marker?: true;
 }
 
 /** Indexed by the values of K. */
@@ -22,7 +26,7 @@ export const FEATURE_KINDS = [
   { name: 'fence', edge: true },
   { name: 'hedge', edge: true },
   { name: 'wall', edge: true },
-  { name: 'sign' },
+  { name: 'plot_anchor', marker: true },
   { name: 'lamp' },
   { name: 'bench' },
   { name: 'fountain' },
@@ -50,7 +54,7 @@ export const K = {
   FENCE: 5,
   HEDGE: 6,
   WALL: 7,
-  SIGN: 8,
+  PLOT_ANCHOR: 8,
   LAMP: 9,
   BENCH: 10,
   FOUNTAIN: 11,

@@ -3,7 +3,7 @@
 // y from 0 to 1 as the instance height. Only colours and shapes count: the baker turns the meshes into templates and
 // ignores every other material property.
 import type { ReactNode } from 'react';
-import { SWAY_KEY } from './sway.ts';
+import { LEAFY_KEY, SWAY_KEY } from './sway.ts';
 
 export interface AssetProps {
   /** 0 near, 1 mid, 2 far. */
@@ -28,6 +28,9 @@ export const Post = ({ children }: PartProps) => <group name="post">{children}</
 export const Sway = ({ amount = 1, children }: PartProps & { amount?: number }) => (
   <group userData={{ [SWAY_KEY]: amount }}>{children}</group>
 );
+
+/** Meshes inside are drawn with leaves on their surface by the prop shader (hedges). */
+export const Leafy = ({ children }: PartProps) => <group userData={{ [LEAFY_KEY]: true }}>{children}</group>;
 
 export const Paint = ({ color }: { color: string }) => <meshBasicMaterial color={color} />;
 

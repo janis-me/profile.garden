@@ -1,63 +1,542 @@
-html,
-body,
-#root {
-  margin: 0;
-  height: 100%;
-  overflow: hidden;
-  background: #b9d3e6;
+/* Layer order: later layers win, whatever the selector weight. */
+@layer reset, tokens, components, app;
+
+@import url("./ui/tokens.css");
+@import url("./ui/components.css");
+
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  button,
+  input {
+    font: inherit;
+  }
 }
 
-.overlay {
-  position: fixed;
-  margin: 0;
-  padding: 6px 8px;
-  font:
-    12px / 1.4 ui-monospace,
-    monospace;
-  color: #fff;
-  background: rgb(0 0 0 / 45%);
-}
+/* The game's screen layout: where each overlay sits over the canvas. */
+@layer app {
+  body {
+    background: var(--color-backdrop);
+  }
 
-.stats {
-  top: 8px;
-  left: 8px;
-  pointer-events: none;
-  white-space: pre;
-}
+  .overlay {
+    position: fixed;
+    z-index: var(--z-hud);
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    font: var(--text-s) / 1.4 var(--font-mono);
+    color: var(--color-text);
+    background: var(--color-surface);
+    border-radius: var(--radius-s);
+  }
 
-.help {
-  bottom: 8px;
-  left: 8px;
-  pointer-events: none;
-}
+  .stats {
+    top: 52px;
+    left: var(--space-2);
+    pointer-events: none;
+    white-space: pre;
+  }
 
-.status {
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 14px;
-}
+  .help {
+    bottom: var(--space-2);
+    left: var(--space-2);
+    font-family: var(--font-ui);
+    pointer-events: none;
+  }
 
-.notice {
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 14px;
-  background: rgb(120 40 20 / 75%);
-}
+  .notice {
+    top: var(--space-3);
+    left: 50%;
+    transform: translateX(-50%);
+    font: var(--text-m) var(--font-ui);
+    background: var(--color-danger-surface);
+  }
 
-.search {
-  top: 8px;
-  right: 8px;
-  padding: 4px;
-}
+  .menu-button {
+    position: fixed;
+    z-index: var(--z-hud);
+    top: var(--space-2);
+    left: var(--space-2);
+    min-height: 34px;
+    background: var(--color-surface);
+    border-color: var(--color-border);
+    box-shadow: var(--shadow);
+    backdrop-filter: var(--blur);
+  }
 
-.search input {
-  width: 220px;
-  font:
-    13px system-ui,
-    sans-serif;
-  padding: 4px 6px;
-  border: 0;
-  border-radius: 2px;
+  .search {
+    position: fixed;
+    z-index: var(--z-hud);
+    top: var(--space-2);
+    right: var(--space-2);
+    width: 260px;
+  }
+
+  .account {
+    position: fixed;
+    z-index: var(--z-hud);
+    top: 50px;
+    right: var(--space-2);
+    width: 260px;
+  }
+
+  .editor {
+    position: fixed;
+    z-index: var(--z-panel);
+    top: var(--space-2);
+    right: var(--space-2);
+    bottom: 40px;
+    width: 300px;
+    overflow-y: auto;
+  }
+
+  .preview {
+    width: 100%;
+    height: 150px;
+    border-radius: var(--radius-m);
+    background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / 12%), rgb(0 0 0 / 16%));
+    overflow: hidden;
+  }
+
+  .menu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-menu);
+    display: grid;
+    place-items: center;
+    padding: var(--space-4);
+    background: var(--color-scrim);
+    backdrop-filter: blur(3px);
+    animation: fade-in var(--fade);
+  }
+
+  /* clicking or tapping outside the menu closes it */
+  .menu-backdrop__close {
+    position: absolute;
+    inset: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: default;
+  }
+
+  .menu {
+    position: relative;
+    width: min(380px, 100%);
+    max-height: min(640px, 100%);
+    overflow-y: auto;
+    animation: pop-in var(--pop);
+  }
+
+  .menu__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* the controls on screen fade out while the mouse turns the camera (Enter brings them back) */
+  .chrome {
+    transition: opacity var(--fade);
+  }
+
+  .chrome[data-hidden="true"] {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* the plot card: the anchor follows the gate post (PlotFocus.tsx), the card hangs above it */
+  .plot-card-anchor {
+    position: fixed;
+    z-index: var(--z-hud);
+    top: 0;
+    left: 0;
+    will-change: transform;
+  }
+
+  .plot-card {
+    font: var(--text-m) / 1.3 var(--font-ui);
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-l);
+    box-shadow: var(--shadow);
+    backdrop-filter: var(--blur);
+    transform: translate(-50%, calc(-100% - 12px));
+    transform-origin: 50% 100%;
+    animation: card-in 340ms var(--spring) backwards;
+  }
+
+  .plot-card[data-leaving="true"] {
+    animation: card-out 180ms ease-in forwards;
+  }
+
+  /* the pointer down to the post */
+  .plot-card::after {
+    content: "";
+    position: absolute;
+    bottom: -6px;
+    left: calc(50% - 6px);
+    width: 12px;
+    height: 12px;
+    background: inherit;
+    border-right: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border);
+    transform: rotate(45deg);
+  }
+
+  /* the box that changes size between the card's views (PlotCard.tsx animates it) */
+  .plot-card__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    box-sizing: border-box;
+    min-width: 200px;
+    max-width: 300px;
+    padding: var(--space-3);
+    overflow: hidden;
+  }
+
+  .plot-card__head > *,
+  .plot-card__view > * {
+    animation: rise 300ms var(--spring) backwards;
+  }
+
+  .plot-card__head > :nth-child(2) {
+    animation-delay: 30ms;
+  }
+
+  .plot-card__head > :nth-child(3) {
+    animation-delay: 60ms;
+  }
+
+  .plot-card__view > :nth-child(2) {
+    animation-delay: 70ms;
+  }
+
+  .plot-card__view > :nth-child(3) {
+    animation-delay: 110ms;
+  }
+
+  .plot-card__name {
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--text-l);
+    font-weight: 650;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .plot-card__handle,
+  .plot-card__badge,
+  .plot-card__hint {
+    margin: 0;
+    font-size: var(--text-s);
+    color: var(--color-text-muted);
+  }
+
+  .plot-card__badge {
+    color: var(--color-accent);
+  }
+
+  .plot-card__view {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .plot-card__actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
+  /* the owner's profiles in other apps */
+  .plot-card__apps {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .plot-card__apps > li {
+    animation: rise 300ms var(--spring) backwards;
+  }
+
+  .plot-card__apps > li:nth-child(2) {
+    animation-delay: 30ms;
+  }
+
+  .plot-card__apps > li:nth-child(3) {
+    animation-delay: 60ms;
+  }
+
+  .plot-card__apps > li:nth-child(n + 4) {
+    animation-delay: 90ms;
+  }
+
+  .plot-card__app {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    min-width: 240px;
+    padding: var(--space-1) var(--space-2);
+    font: inherit;
+    color: var(--color-text);
+    text-align: left;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-m);
+    cursor: pointer;
+    transition:
+      background 120ms ease-out,
+      border-color 120ms ease-out,
+      transform 160ms var(--spring);
+  }
+
+  .plot-card__app[data-active="true"] {
+    background: var(--color-field-hover);
+    border-color: var(--color-border);
+    transform: translateX(3px);
+  }
+
+  .plot-card__app:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
+  }
+
+  .plot-card__icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    font-weight: 700;
+    color: var(--color-accent-text);
+    background: var(--color-accent);
+    border-radius: var(--radius-m);
+  }
+
+  .plot-card__app-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .plot-card__app-name {
+    font-weight: 600;
+  }
+
+  .plot-card__app-about {
+    overflow: hidden;
+    font-size: var(--text-s);
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .plot-card__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  /* a hint while the mouse does not turn the camera yet; touch screens drag instead */
+  .look-hint {
+    position: fixed;
+    bottom: var(--space-4);
+    left: 50%;
+    z-index: var(--z-hud);
+    margin: 0;
+    padding: var(--space-1) var(--space-3);
+    font: var(--text-s) / 1.3 var(--font-ui);
+    color: var(--color-text);
+    background: var(--color-surface);
+    border-radius: var(--radius-l);
+    transform: translateX(-50%);
+    pointer-events: none;
+    animation: fade-in var(--fade);
+  }
+
+  /* touch screens: no mouse look and no keys to show */
+  @media (pointer: coarse) {
+    .look-hint,
+    .plot-card__keys,
+    .plot-card__app .ui-kbd {
+      display: none;
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96) translateY(6px);
+    }
+  }
+
+  @keyframes card-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, calc(-100% + 6px)) scale(0.88);
+    }
+
+    40% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes card-out {
+    to {
+      opacity: 0;
+      transform: translate(-50%, calc(-100% - 4px)) scale(0.94);
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+  }
+
+  /* phones: the menu is a sheet from the bottom, the account lives in the menu */
+  @media (max-width: 600px) {
+    .menu-backdrop {
+      place-items: end stretch;
+      padding: 0;
+    }
+
+    .menu {
+      width: 100%;
+      max-height: 85vh;
+      border-radius: var(--radius-l) var(--radius-l) 0 0;
+      animation: sheet-in var(--pop);
+    }
+
+    .account,
+    .help {
+      display: none;
+    }
+
+    .search {
+      left: 120px;
+      width: auto;
+    }
+  }
+
+  @keyframes sheet-in {
+    from {
+      transform: translateY(40%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .menu,
+    .menu-backdrop,
+    .plot-card,
+    .plot-card[data-leaving="true"],
+    .plot-card__head > *,
+    .plot-card__view > *,
+    .plot-card__apps > li {
+      animation: none;
+    }
+
+    .chrome,
+    .plot-card__app {
+      transition: none;
+    }
+  }
+
+  /* the loading screen: the name over the sky, fading out once the player stands on the ground */
+  .loading {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-loading);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    color: var(--color-ink);
+    font-family: var(--font-ui);
+    text-shadow: 0 0 18px rgb(255 255 255 / 70%);
+    background: linear-gradient(to bottom, rgb(185 211 230 / 0%) 30%, rgb(185 211 230 / 92%) 75%);
+    transition: opacity var(--fade);
+  }
+
+  .loading[data-done] {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .loading__title {
+    margin: 0;
+    font-size: 44px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .loading__status {
+    margin: 0;
+    font-size: var(--text-l);
+  }
+
+  .loading__bar {
+    position: relative;
+    width: 160px;
+    height: 3px;
+    overflow: hidden;
+    background: rgb(31 58 40 / 18%);
+    border-radius: 2px;
+  }
+
+  .loading__bar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 40%;
+    background: var(--color-ink);
+    border-radius: 2px;
+    animation: loading-bar 1.2s ease-in-out infinite;
+  }
+
+  @keyframes loading-bar {
+    from {
+      transform: translateX(-100%);
+    }
+
+    to {
+      transform: translateX(250%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .loading__bar::after {
+      animation: none;
+      width: 100%;
+      opacity: 0.6;
+    }
+  }
 }

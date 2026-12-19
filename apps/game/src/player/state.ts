@@ -1,5 +1,5 @@
 /**
- * The local player's state, written by the active controller every frame and read by streaming, signs and the HUD.
+ * The local player's state, written by the active controller every frame and read by streaming, the plot card and the HUD.
  * Remote players will use the same shape (positions from the backend), so nothing else needs to change for them.
  */
 export interface PlayerState {

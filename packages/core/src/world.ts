@@ -247,6 +247,65 @@ export function plotFront(seed: number, cx: number, cz: number, out: P2): P2 {
   return toWorld(seed, cellCenterX(cx), pz, out);
 }
 
+// ---- plot frame ----
+
+/**
+ * Units of the plot frame of `garden.profile.plot` records: x and y run from 0 to PLOT_UNITS across the whole cell.
+ * The origin is the plot's front-left corner as seen from the street, x points to the right and y to the back. The
+ * frame is rigid (no mirroring), so rotations keep their sense.
+ */
+export const PLOT_UNITS = 1000;
+
+/**
+ * Origin and axes of a cell's plot frame in lattice space: the frame point (x, y) is the lattice point
+ * (ox + xx * x * s, oz + yz * y * s) with s = CELL / PLOT_UNITS.
+ */
+export interface PlotAxes {
+  ox: number;
+  oz: number;
+  /** Lattice direction of the frame's x axis (only along lattice x). */
+  xx: number;
+  /** Lattice direction of the frame's y axis (only along lattice z). */
+  yz: number;
+}
+
+export function plotAxes(cx: number, cz: number): PlotAxes {
+  const x0 = cellStart(AXIS_X, cx);
+  const z0 = cellStart(AXIS_Z, cz);
+  // south row: the street is at -z, so a visitor looks towards +z and has +x on their left
+  return mod(cz, BLOCK_Z) === 0 ? { ox: x0 + CELL, oz: z0, xx: -1, yz: 1 } : { ox: x0, oz: z0 + CELL, xx: 1, yz: -1 };
+}
+
+/** World position of the point (x, y) of a plot's frame. */
+export function plotToWorld(seed: number, cx: number, cz: number, x: number, y: number, out: P2): P2 {
+  const a = plotAxes(cx, cz);
+  const s = CELL / PLOT_UNITS;
+  return toWorld(seed, a.ox + a.xx * x * s, a.oz + a.yz * y * s, out);
+}
+
+/** Plot-frame coordinates (out.x, out.z = frame x, y) of a world point; outside the plot they leave 0..PLOT_UNITS. */
+export function worldToPlot(seed: number, cx: number, cz: number, wx: number, wz: number, out: P2): P2 {
+  const a = plotAxes(cx, cz);
+  const p = toLattice(seed, wx, wz, out);
+  const s = PLOT_UNITS / CELL;
+  const x = (p.x - a.ox) * a.xx * s;
+  const y = (p.z - a.oz) * a.yz * s;
+  out.x = x;
+  out.z = y;
+  return out;
+}
+
+/** The cell whose pad contains a world point, or null on a street. Does not know whether the cell holds a plot. */
+export function cellAt(seed: number, wx: number, wz: number): { cx: number; cz: number } | null {
+  const p = toLattice(seed, wx, wz, { x: 0, z: 0 });
+  const lx = locate(AXIS_X, p.x, newLocated());
+  const lz = locate(AXIS_Z, p.z, newLocated());
+  if (!(lx.inPad && lz.inPad)) {
+    return null;
+  }
+  return { cx: lx.block * BLOCK_X + Math.floor(lx.off / CELL), cz: lz.block * BLOCK_Z + Math.floor(lz.off / CELL) };
+}
+
 /** World position of a cell centre. */
 export const cellToWorld = (seed: number, cx: number, cz: number, out: P2): P2 =>
   toWorld(seed, cellCenterX(cx), cellCenterZ(cz), out);

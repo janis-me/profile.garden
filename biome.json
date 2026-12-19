@@ -16,7 +16,10 @@
       "!**/*.tsbuildinfo",
       "!research",
       "!docs/research",
-      "!packages/worldgen/src/vendor"
+      "!packages/worldgen/src/vendor",
+      "!packages/lexicons/src/generated",
+      "!packages/lexicons/lexicons-vendor",
+      "!packages/lexicons/lex.lock.json"
     ],
     "ignoreUnknown": true
   },

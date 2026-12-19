@@ -1,0 +1,71 @@
+{
+  "lexicon": 1,
+  "id": "garden.profile.plot",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "literal:self",
+      "description": "The account's plot in profile.garden: its style and the items placed on it. The record exists once the owner has saved their plot; deleting it resets the plot.",
+      "record": {
+        "type": "object",
+        "properties": {
+          "fence": { "type": "ref", "ref": "#fence" },
+          "ground": { "type": "ref", "ref": "#ground" },
+          "items": {
+            "type": "array",
+            "maxLength": 50,
+            "description": "Items placed on the plot. Clients skip items of unknown kinds and keep them unchanged when saving.",
+            "items": { "type": "ref", "ref": "#placement" }
+          },
+          "createdAt": { "type": "string", "format": "datetime" },
+          "updatedAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    },
+    "fence": {
+      "type": "object",
+      "description": "The border of the plot. The gate on the street side is always kept open.",
+      "properties": {
+        "style": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Unknown styles render as the default fence.",
+          "knownValues": ["none", "picket", "hedge", "wall"]
+        },
+        "color": {
+          "type": "ref",
+          "ref": "garden.profile.defs#rgb",
+          "description": "Paint colour of a picket fence. Ignored by styles that are not painted."
+        }
+      }
+    },
+    "ground": {
+      "type": "object",
+      "description": "The main surface of the plot.",
+      "properties": {
+        "style": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Unknown styles render as lawn.",
+          "knownValues": ["lawn", "meadow", "gravel", "paved", "sand"]
+        }
+      }
+    },
+    "placement": {
+      "type": "object",
+      "description": "Where an item stands, in the plot frame: origin at the front-left corner as seen from the street, x to the right and y towards the back, both from 0 to 1000 across the whole plot. A missing x or y means the centre (500).",
+      "required": ["item"],
+      "properties": {
+        "x": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "y": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "rotation": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 359,
+          "description": "Degrees, clockwise as seen from above. 0 faces the street. Missing means 0."
+        },
+        "item": { "type": "union", "refs": ["garden.profile.item.decoration"] }
+      }
+    }
+  }
+}

@@ -1,5 +1,6 @@
 // The data a render chunk reads: block rows and roads from its data chunk file (contract F), with lot kinds resolved.
 import { blockCenterX, blockCenterZ, type Chunk, type P2, ROAD_FALLOFF, toWorld } from '@profile-garden/core';
+import type { CustomPlots } from './custom.ts';
 import { LOT, lotKind } from './lots.ts';
 import { newMacroSample, sampleMacro } from './macro.ts';
 import type { World } from './terrain.ts';
@@ -21,6 +22,8 @@ export interface Ctx {
   readonly roads: Float64Array;
   /** Natural height at the centre of blocks without a row, by block key. */
   readonly naturalCache: Map<number, number>;
+  /** Plots the players customized (custom.ts); empty for the generated world. */
+  readonly custom: CustomPlots;
 }
 
 /** Map key of a block; block coordinates stay within +-32768. */
@@ -32,8 +35,15 @@ export type Bounds = readonly [minX: number, minZ: number, maxX: number, maxZ: n
 const ROAD_STRIDE = 7;
 const DM = 10;
 
+const NO_CUSTOM: CustomPlots = new Map();
+
 /** Context for a chunk. With bounds, only roads that can influence that rectangle are kept. */
-export function createCtx(world: World, data: ChunkTerrainData | null, bounds?: Bounds): Ctx {
+export function createCtx(
+  world: World,
+  data: ChunkTerrainData | null,
+  bounds?: Bounds,
+  custom: CustomPlots = NO_CUSTOM,
+): Ctx {
   const blocks = new Map<number, BlockRow>();
   const roads: number[] = [];
   if (data) {
@@ -52,7 +62,7 @@ export function createCtx(world: World, data: ChunkTerrainData | null, bounds?: 
       }
     }
   }
-  return { world, blocks, roads: new Float64Array(roads), naturalCache: new Map() };
+  return { world, blocks, roads: new Float64Array(roads), naturalCache: new Map(), custom };
 }
 
 function roadReaches(s: readonly number[], bounds: Bounds): boolean {

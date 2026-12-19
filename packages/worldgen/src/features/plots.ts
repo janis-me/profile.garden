@@ -1,20 +1,32 @@
-// Features of plot blocks (houses and homesteads): plot borders with a gate, name signs, retaining walls between
+// Features of plot blocks (houses and homesteads): plot borders with a gate, plot anchors, retaining walls between
 // terraces, each plot's garden (gardens.ts), the commons in empty house cells (commons.ts), and fruit trees in
 // homestead gardens. They belong to the chunk that contains the cell centre.
-import { AXIS_X, AXIS_Z, BLOCK_X, BLOCK_Z, blockStart, CELL, hash01, hash32 } from '@profile-garden/core';
+import {
+  AXIS_X,
+  AXIS_Z,
+  BLOCK_X,
+  BLOCK_Z,
+  blockStart,
+  CELL,
+  hash01,
+  hash32,
+  PLOT_UNITS,
+  plotAxes,
+} from '@profile-garden/core';
 import { cellHeight, homesteadPlowed, streetSurface } from '../city.ts';
 import type { Ctx } from '../ctx.ts';
+import { CUSTOM_STRIDE, type CustomPlot, cellKey } from '../custom.ts';
 import { K } from '../kinds.ts';
 import { LOT } from '../lots.ts';
 import { commonsFeatures } from './commons.ts';
 import type { Emitter } from './emitter.ts';
 import { gardenFeatures } from './gardens.ts';
 
-/** Maps a plot cell to its index in the chunk file; signs carry it as their variant so the game finds the DID. */
+/** Maps a plot cell to its index in the chunk file; plot anchors carry it as their variant so the game finds the DID. */
 export type PlotRef = (cx: number, cz: number) => number;
 
 /** Borders stand this far inside the cell. */
-const INSET = 0.6;
+export const PLOT_INSET = 0.6;
 /** Half the gate opening. */
 const GATE = 1.5;
 /** A retaining wall where a terrace and the street surface at its edge differ by more than this. */
@@ -50,7 +62,7 @@ export function plotFeatures(
       if (isPlot) {
         // only plots stand on terraces; empty cells follow the street surface (city.ts) and need no walls
         retainingWalls(ctx, e, x0, z0, y);
-        plot(e, cx, cz, x0, z0, y, iz === 0, plotRef);
+        plot(e, cx, cz, x0, z0, y, iz === 0, plotRef, ctx.custom.get(cellKey(cx, cz)));
       } else if (lot === LOT.HOUSES) {
         commonsFeatures(ctx, e, bx, bz, mask, ix, iz, x0, z0, y);
       } else if (lot === LOT.HOMESTEAD && !homesteadPlowed(e.seed, cx, cz)) {
@@ -73,29 +85,57 @@ function border(h: number): [kind: number, height: number] {
 }
 
 /**
- * Border, sign and decoration of a plot. The gate faces the street the plot fronts onto: the south row of a block
- * faces -z, the north row +z.
+ * Border, anchor and garden of a plot: the generated ones, or what the player chose (custom.ts). The gate faces the
+ * street the plot fronts onto: the south row of a block faces -z, the north row +z.
  */
-function plot(e: Emitter, cx: number, cz: number, x0: number, z0: number, y: number, south: boolean, plotRef: PlotRef) {
+function plot(
+  e: Emitter,
+  cx: number,
+  cz: number,
+  x0: number,
+  z0: number,
+  y: number,
+  south: boolean,
+  plotRef: PlotRef,
+  custom: CustomPlot | undefined,
+) {
   const h = hash32(e.seed, cx, cz, 3);
-  const ax = x0 + INSET;
-  const bx = x0 + CELL - INSET;
-  const az = z0 + INSET;
-  const bz = z0 + CELL - INSET;
+  const ax = x0 + PLOT_INSET;
+  const bx = x0 + CELL - PLOT_INSET;
+  const az = z0 + PLOT_INSET;
+  const bz = z0 + CELL - PLOT_INSET;
   const gz = south ? az : bz;
   const oz = south ? bz : az;
-  const [kind, height] = border(h);
-  const variant = (h >>> 12) & 255;
+  const [kind, height] = custom ? [custom.border, custom.borderHeight] : border(h);
+  const variant = custom ? custom.borderVariant : (h >>> 12) & 255;
   const mid = (ax + bx) / 2;
-  e.edge(kind, ax, gz, mid - GATE, gz, y, height, variant, true);
-  e.edge(kind, mid + GATE, gz, bx, gz, y, height, variant, true);
-  e.edge(kind, ax, oz, bx, oz, y, height, variant, true);
-  e.edge(kind, ax, az, ax, bz, y, height, variant, true);
-  e.edge(kind, bx, az, bx, bz, y, height, variant, true);
-  // sign next to the gate, facing out of the plot
+  if (kind >= 0) {
+    e.edge(kind, ax, gz, mid - GATE, gz, y, height, variant, true);
+    e.edge(kind, mid + GATE, gz, bx, gz, y, height, variant, true);
+    e.edge(kind, ax, oz, bx, oz, y, height, variant, true);
+    e.edge(kind, ax, az, ax, bz, y, height, variant, true);
+    e.edge(kind, bx, az, bx, bz, y, height, variant, true);
+  }
+  // the plot's anchor on the gate post on the lattice +x side, facing out of the plot
   const out = south ? -1 : 1;
-  e.point(K.SIGN, mid + 2.4, gz - out * 0.6, y, 0, out, 1, plotRef(cx, cz), true);
-  gardenFeatures(e, cx, cz, x0, z0, y, south);
+  e.point(K.PLOT_ANCHOR, mid + GATE, gz, y, 0, out, kind >= 0 ? height : 0, plotRef(cx, cz), true);
+  if (custom) {
+    customProps(e, cx, cz, y, custom);
+  } else {
+    gardenFeatures(e, cx, cz, x0, z0, y, south);
+  }
+}
+
+/** The props a player placed, mapped from the plot frame into the lattice. */
+function customProps(e: Emitter, cx: number, cz: number, y: number, custom: CustomPlot) {
+  const a = plotAxes(cx, cz);
+  const s = CELL / PLOT_UNITS;
+  const p = custom.props;
+  for (let k = 0; k + CUSTOM_STRIDE <= p.length; k += CUSTOM_STRIDE) {
+    const px = a.ox + a.xx * p[k + 1] * s;
+    const pz = a.oz + a.yz * p[k + 2] * s;
+    e.point(p[k], px, pz, y, a.xx * p[k + 3], a.yz * p[k + 4], p[k + 5], p[k + 6], true);
+  }
 }
 
 /** Fruit trees in a homestead garden cell. */

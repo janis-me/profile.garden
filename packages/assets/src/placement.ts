@@ -4,7 +4,7 @@
 // - edge kinds: the `span` part's x from 0 to 1 runs from the start to the end of the edge, its y from 0 to 1 is the
 //   instance height, its z is meters across; `post` parts stand at even steps along the edge
 // Variant counts must match the components (the game checks that every variant has a template at startup).
-import { type FeatureKindName, FLOWER_COLOURS, STRIDE, VEGETABLE_KINDS } from '@profile-garden/worldgen';
+import { type FeatureKindName, FLOWER_COLOURS, paintOf, STRIDE, VEGETABLE_KINDS } from '@profile-garden/worldgen';
 import { type Affine, type MeshWriter, newAffine, type TemplateSet } from './template.ts';
 
 /** One feature instance in chunk-local coordinates. */
@@ -84,7 +84,7 @@ export const PLACEMENTS: Readonly<Record<FeatureKindName, Placement>> = {
   bush: point('ground', 3, 0.3, cylinder(0.75, 1.1)),
   rock: point('ground', 2, 0.25, { shape: 'ball', radius: 0.65, lift: 0.1 }),
   boulder: point('ground', 2, 0.25, { shape: 'ball', radius: 0.75, lift: 0.15 }),
-  sign: point('given', 1, 0, box(0.12, 2, 1.8)),
+  plot_anchor: point('given', 1, 0),
   lamp: point('ground', 1, 0, cylinder(0.12, 4)),
   bench: point('ground', 1, 0, box(0.5, 0.9, 1.6)),
   fountain: point('given', 1, 0, cylinder(3.2, 0.6)),
@@ -111,8 +111,8 @@ export const PLACEMENTS: Readonly<Record<FeatureKindName, Placement>> = {
   fence: {
     rule: { shape: 'edge', follow: () => false, postSpacing: 3.7 },
     variants: 2,
-    // a third of the fences are painted white
-    variantOf: v => (v % 3 === 0 ? 1 : 0),
+    // a third of the fences are painted white; fences a player painted (negative variants) start from white too
+    variantOf: v => (v < 0 || v % 3 === 0 ? 1 : 0),
     shade: 0.2,
     solid: () => wall(0.18),
   },
@@ -139,6 +139,22 @@ export const PLACEMENTS: Readonly<Record<FeatureKindName, Placement>> = {
 };
 
 const m = newAffine();
+const WHITE: readonly number[] = [1, 1, 1];
+const painted = [1, 1, 1];
+
+/** sRGB channel (0-255) to linear (0-1); template colours are linear. */
+const linear = (c: number): number => {
+  const x = c / 255;
+  return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+};
+
+/** Per-channel factors that turn a white template into the sRGB colour 0xRRGGBB. The result is reused. */
+function paintFactors(rgb: number): readonly number[] {
+  painted[0] = linear((rgb >> 16) & 255);
+  painted[1] = linear((rgb >> 8) & 255);
+  painted[2] = linear(rgb & 255);
+  return painted;
+}
 
 function set(a: Affine, ex: readonly number[], ey: readonly number[], ez: readonly number[], t: readonly number[]) {
   a.set(ex, 0);
@@ -161,7 +177,9 @@ export function stampInstance(
   if (!t) {
     return;
   }
-  const tint = 1 + placement.shade * ((i.variant & 255) / 255 - 0.5);
+  const rgb = paintOf(i.variant);
+  const tint = rgb < 0 ? 1 + placement.shade * ((i.variant & 255) / 255 - 0.5) : 1;
+  const paint = rgb < 0 ? WHITE : paintFactors(rgb);
   const { rule } = placement;
   if (rule.shape === 'point') {
     if (!t.body) {
@@ -177,7 +195,7 @@ export function stampInstance(
       const s = i.scale;
       set(m, [fx * s, 0, fz * s], [0, s, 0], [-fz * s, 0, fx * s], [i.x, y, i.z]);
     }
-    out.stamp(t.body, m, tint);
+    out.stamp(t.body, m, tint, paint);
     return;
   }
   const bx = i.x + i.ax;
@@ -190,7 +208,7 @@ export function stampInstance(
   const pz = i.ax / len;
   if (t.span) {
     set(m, [i.ax, yb - ya, i.az], [0, i.scale, 0], [px, 0, pz], [i.x, ya, i.z]);
-    out.stamp(t.span, m, tint);
+    out.stamp(t.span, m, tint, paint);
   }
   if (t.post && rule.postSpacing > 0) {
     const steps = Math.max(1, Math.round(len / rule.postSpacing));
@@ -203,7 +221,7 @@ export function stampInstance(
         [px, 0, pz],
         [i.x + i.ax * f, ya + (yb - ya) * f, i.z + i.az * f],
       );
-      out.stamp(t.post, m, tint);
+      out.stamp(t.post, m, tint, paint);
     }
   }
 }

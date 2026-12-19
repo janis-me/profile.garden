@@ -1,6 +1,6 @@
 import type { ProfileSummary } from '@profile-garden/core';
 import { describe, expect, it } from 'vitest';
-import { BATCH, type ProfileSource, ProfileStore } from '../src/signs/ProfileStore.ts';
+import { BATCH, type ProfileSource, ProfileStore } from '../src/profiles/ProfileStore.ts';
 
 const did = (i: number) => `did:plc:${String(i).padStart(24, 'x')}`;
 const profile = (d: string, labels: string[] = []): ProfileSummary => ({
@@ -30,7 +30,7 @@ function fakeSource(answer: (dids: readonly string[]) => ProfileSummary[]) {
 const settle = () => new Promise(r => setTimeout(r, 0));
 
 describe('ProfileStore', () => {
-  it('waits for a full batch unless a sign is urgent', () => {
+  it('waits for a full batch unless a plot is urgent', () => {
     const { source, calls } = fakeSource(dids => dids.map(d => profile(d)));
     const store = new ProfileStore({ source, interval: 1000 });
     store.want([did(1), did(2)]);

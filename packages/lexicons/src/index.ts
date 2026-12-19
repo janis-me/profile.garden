@@ -1,0 +1,8 @@
+// Lexicon schemas of profile.garden and the third-party lexicons it reads. The JSON in lexicons/ is the source of
+// truth; src/generated is written by `pnpm lex:generate` and never edited by hand.
+export * from './generated/index.ts';
+
+/** Collection and record key of the plot record in a player's repo. */
+export const PLOT_COLLECTION = 'garden.profile.plot';
+export const PLOT_RKEY = 'self';
+export const RPG_SPRITE_COLLECTION = 'actor.rpg.sprite';

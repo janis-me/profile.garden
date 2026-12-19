@@ -13,7 +13,10 @@
     "@atcute/atproto": "catalog:atproto",
     "@atcute/bluesky": "catalog:atproto",
     "@atcute/client": "catalog:atproto",
+    "@atcute/identity": "catalog:atproto",
+    "@atcute/identity-resolver": "catalog:atproto",
     "@atcute/lexicons": "catalog:atproto",
+    "@profile-garden/lexicons": "workspace:*",
     "zod": "catalog:data"
   },
   "devDependencies": {

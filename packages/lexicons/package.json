@@ -1,0 +1,24 @@
+{
+  "name": "@profile-garden/lexicons",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lex:generate": "lex-cli generate",
+    "lex:check": "lex-cli check && lex-cli pull --frozen",
+    "lex:pull": "lex-cli pull"
+  },
+  "dependencies": {
+    "@atcute/lexicons": "catalog:atproto"
+  },
+  "devDependencies": {
+    "@atcute/lex-cli": "catalog:atproto",
+    "@types/node": "catalog:misc",
+    "typescript": "catalog:typescript",
+    "vitest": "catalog:testing"
+  }
+}

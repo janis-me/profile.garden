@@ -25,6 +25,7 @@ import {
 } from '@profile-garden/core';
 import { COMMONS_SURFACE, commonsHeight, commonsMark, commonsOf, isMember, newCommons } from './commons.ts';
 import { blockKey, blockRow, type Ctx, lotAt } from './ctx.ts';
+import { cellKey } from './custom.ts';
 import { gardenMark } from './gardens.ts';
 import { LOT, LOT_KINDS } from './lots.ts';
 import { clamp01, smooth } from './math.ts';
@@ -260,7 +261,14 @@ function terraceGround(
   const hc = cellHeight(ctx, bx, bz, ix, iz);
   if (((mask >> (ix + BLOCK_X * iz)) & 1) === 1) {
     s.pad = d > 0.6 ? 1 : 0;
-    gardenMark(ctx.world.seed, bx * BLOCK_X + ix, bz * BLOCK_Z + iz, iz === 0, ex, ez, s.jitter, s);
+    const cx = bx * BLOCK_X + ix;
+    const cz = bz * BLOCK_Z + iz;
+    const custom = ctx.custom.size > 0 ? ctx.custom.get(cellKey(cx, cz)) : undefined;
+    if (custom) {
+      s.surf = custom.ground;
+    } else {
+      gardenMark(ctx.world.seed, cx, cz, iz === 0, ex, ez, s.jitter, s);
+    }
     return hc + (surface - hc) * smooth(clamp01(1 - d / BAND));
   }
   // Cells without a plot belong to no one: no terrace and so no retaining walls around them, the ground follows the

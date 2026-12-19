@@ -10,6 +10,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@atcute/client": "catalog:atproto",
+    "@atcute/identity-resolver": "catalog:atproto",
+    "@atcute/lexicons": "catalog:atproto",
+    "@atcute/oauth-browser-client": "catalog:atproto",
     "@profile-garden/assets": "workspace:*",
     "@profile-garden/core": "workspace:*",
     "@profile-garden/worldgen": "workspace:*",
@@ -20,7 +24,8 @@
     "ecctrl": "catalog:three",
     "react": "catalog:react",
     "react-dom": "catalog:react",
-    "three": "catalog:three"
+    "three": "catalog:three",
+    "zustand": "catalog:react"
   },
   "devDependencies": {
     "@types/react": "catalog:react",

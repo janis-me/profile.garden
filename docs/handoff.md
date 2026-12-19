@@ -13,11 +13,13 @@ State of the `feat/initial-setup` branch and what comes next. Architecture and d
   Every layer has a fake in `fakes.py`; the fake-only build passes validation, bakes and loads in the game
   (`pnpm --filter @profile-garden/map fixture`). The full bake (2.43M accounts) runs in about one hour; the snapshot
   step takes about 9 s.
-- **World generation (`packages/worldgen`, `WORLDGEN_VERSION` 1.3.0).** Deterministic terrain, biomes, streets and
+- **World generation (`packages/worldgen`, `WORLDGEN_VERSION` 1.4.0).** Deterministic terrain, biomes, streets and
   lots, fields, ground and features. The golden hash matches in Node, Chromium and Firefox (`test:browser`).
-- **Game (`apps/game`).** Chunk streaming in a worker pool with one merged mesh per chunk, fly and walk modes (ecctrl
-  and Rapier), live name signs from the public AppView, spawn by `?at=<handle>`, search and teleport (`/`), URL
-  settings, a player-state object ready for remote players.
+- **Game (`apps/game`).** Chunk streaming in a worker pool with one merged mesh per chunk, walking (ecctrl and
+  Rapier, mouse look by pointer lock; a free camera in debug mode), live names from the public AppView, a loading screen, spawn and share
+  links by `?plot=<handle>`, search and teleport (`/`), a plot card over each gate post (edit, message, the owner's profiles in other atproto apps), a menu
+  (Esc) with pages and saved settings (view distance, graphics, debug views), a player-state object ready for remote
+  players.
 - **Assets.** Each feature kind (`FEATURE_KINDS` in worldgen) is an R3F component in `apps/game/src/assets`.
   `TemplateBaker` renders them once at startup and turns them into templates that the workers stamp into chunk
   meshes. Every solid prop has a physics shape (`solid` in `PLACEMENTS`); plants, ponds and retaining walls stay
@@ -26,7 +28,7 @@ State of the `feat/initial-setup` branch and what comes next. Architecture and d
   - Atmosphere (`apps/game/src/look/`): shader sky with sun disc and clouds, a sun with cascaded shadows, height and
     distance fog that fades into the sky at the view distance.
   - Post-processing: three's `RenderPipeline` with GTAO, bloom, a colour grade and SMAA, on WebGPU and on the WebGL2
-    fallback (`?webgl`). `?quality=low` turns off the expensive parts.
+    fallback (`?webgl`). Graphics "Low" in the menu turns off the expensive parts.
   - Ground: seven CC0 ambientCG materials at 512 px in `packages/assets`, chosen per texel by a control map from
     worldgen. Height blend, normal maps, side projection on steep faces. Instanced grass with wind around the player;
     trees and bushes sway.

@@ -1,6 +1,7 @@
 export * from './biomes.ts';
 export * from './city.ts';
 export * from './ctx.ts';
+export * from './custom.ts';
 export * from './features/index.ts';
 export * from './fields.ts';
 export * from './grid.ts';

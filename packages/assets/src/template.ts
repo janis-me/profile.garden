@@ -7,8 +7,16 @@ export interface TemplatePart {
   normal: Float32Array;
   /** Linear rgb bytes, 3 per vertex. */
   color: Uint8Array;
-  /** How much each vertex moves in the wind, 0 (rigid) to 255; one byte per vertex. Absent: rigid. */
+  /** One byte per vertex from `surfaceByte`: the wind weight and the leafy flag. Absent: rigid and not leafy. */
   sway?: Uint8Array;
+}
+
+/**
+ * The fourth colour byte of a vertex: the sway weight (0 rigid to 1 a crown's top) in the upper 7 bits, and in bit 0
+ * whether the prop shader draws leaves on the surface (hedges).
+ */
+export function surfaceByte(sway: number, leafy: boolean): number {
+  return (Math.round(Math.min(1, Math.max(0, sway)) * 127) << 1) | (leafy ? 1 : 0);
 }
 
 /**
@@ -32,9 +40,11 @@ export type Affine = Float64Array;
 
 export const newAffine = (): Affine => new Float64Array(12);
 
+const WHITE: readonly number[] = [1, 1, 1];
+
 /**
  * Appends transformed copies of template parts to one merged, vertex-coloured triangle list. The colour's fourth byte
- * carries the vertex's sway weight for the wind shader.
+ * is the vertex's `surfaceByte` (sway weight and leafy flag) for the prop shader.
  */
 export class MeshWriter {
   public readonly pos: number[] = [];
@@ -42,8 +52,8 @@ export class MeshWriter {
   public readonly col: number[] = [];
   private readonly n = new Float64Array(9);
 
-  /** Appends `part` transformed by `m`, colours multiplied by `tint`. */
-  public stamp(part: TemplatePart, m: Affine, tint: number): void {
+  /** Appends `part` transformed by `m`, colours multiplied by `tint` and, per channel, by `paint` (linear rgb). */
+  public stamp(part: TemplatePart, m: Affine, tint: number, paint: readonly number[] = WHITE): void {
     this.normalMatrix(m);
     const { position: p, normal: q, color: c, sway } = part;
     const n = this.n;
@@ -65,9 +75,9 @@ export class MeshWriter {
       const l = Math.hypot(nx, ny, nz) || 1;
       this.nor.push(nx / l, ny / l, nz / l);
       this.col.push(
-        Math.min(255, Math.round(c[v * 3] * tint)),
-        Math.min(255, Math.round(c[v * 3 + 1] * tint)),
-        Math.min(255, Math.round(c[v * 3 + 2] * tint)),
+        Math.min(255, Math.round(c[v * 3] * tint * paint[0])),
+        Math.min(255, Math.round(c[v * 3 + 1] * tint * paint[1])),
+        Math.min(255, Math.round(c[v * 3 + 2] * tint * paint[2])),
         sway ? sway[v] : 0,
       );
     }

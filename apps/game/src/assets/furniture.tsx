@@ -1,8 +1,6 @@
 // Street and square furniture. Point assets face +x.
 import { type AssetProps, Block, Body, Disc, Frustum } from './parts.tsx';
 
-const POST = '#6e5032';
-const BOARD = '#785a37';
 const IRON = '#3c3e42';
 const LIGHT = '#fae4a0';
 const BENCH = '#8c623c';
@@ -10,14 +8,9 @@ const LEGS = '#464646';
 const STONE = '#8a8880';
 const WATER = '#467896';
 
-/** The name label is drawn over the board by the game (signs/SignPool.ts). */
-export function Sign({ detail }: AssetProps) {
-  return (
-    <Body>
-      <Block from={[-0.06, 0, -0.06]} to={[0.06, detail === 2 ? 2 : 1.5, 0.06]} color={POST} />
-      {detail < 2 && <Block from={[-0.04, 1.5, -0.9]} to={[0.04, 2, 0.9]} color={BOARD} />}
-    </Body>
-  );
+/** Invisible: the game shows the plot's card there (plot/PlotFocus.tsx). */
+export function PlotAnchor(_: AssetProps) {
+  return null;
 }
 
 export function Lamp({ detail }: AssetProps) {

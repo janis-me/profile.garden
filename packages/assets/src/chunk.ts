@@ -1,27 +1,36 @@
 // Everything one render chunk shows, built in one step from its data chunk file: terrain mesh, the merged feature
-// mesh, sign anchors and physics shapes. A chunk never appears without its fences or signs.
+// mesh, plot anchors and physics shapes. A chunk never appears without its fences or plot anchors.
 import { type Chunk, RENDER_CHUNK } from '@profile-garden/core';
-import { buildGrid, chunkFeatures, createCtx, FEATURE_KINDS, K, STRIDE, type World } from '@profile-garden/worldgen';
+import {
+  buildGrid,
+  type CustomPlots,
+  chunkFeatures,
+  createCtx,
+  FEATURE_KINDS,
+  K,
+  STRIDE,
+  type World,
+} from '@profile-garden/worldgen';
 import { type Ground, PLACEMENTS, type Placement, stampFeatures } from './placement.ts';
 import { MeshWriter, type TemplateSet } from './template.ts';
 import { LODS, surfaceHeight, type TerrainMesh, terrainMesh } from './terrain.ts';
 
 export type Lod = 0 | 1 | 2;
 
-/** A plot sign's label anchor in world space, its facing direction, and the plot's DID. */
-export interface SignAnchor {
+/** Where a plot's card floats, in world space (the top of the gate post on the lattice +x side); its cell and DID. */
+export interface PlotAnchor {
   x: number;
   y: number;
   z: number;
-  nx: number;
-  nz: number;
+  cx: number;
+  cz: number;
   did: string;
 }
 
 export interface PropMesh {
   position: Float32Array;
   normal: Float32Array;
-  /** Linear rgb bytes and the sway weight (template.ts), 4 per vertex. */
+  /** Linear rgb bytes and the `surfaceByte` (template.ts), 4 per vertex. */
   color: Uint8Array;
 }
 
@@ -31,7 +40,7 @@ export interface ChunkMesh {
   lod: Lod;
   terrain: TerrainMesh;
   props: PropMesh;
-  signs: SignAnchor[];
+  anchors: PlotAnchor[];
   /** LOD 0 only: terrain heights in Rapier heightfield order (column major, index z + x * n). */
   heightfield: Float32Array | null;
   /**
@@ -44,8 +53,6 @@ export interface ChunkMesh {
 
 const PLACEMENT_BY_KIND = FEATURE_KINDS.map(k => PLACEMENTS[k.name]);
 
-/** Height of the sign's label centre above the pad. */
-const SIGN_LABEL_Y = 1.75;
 export const SOLID_STRIDE = 8;
 export const SOLID = { CYLINDER: 0, BALL: 1, BOX: 2 } as const;
 
@@ -56,10 +63,11 @@ export function buildChunk(
   cx: number,
   cz: number,
   lod: Lod,
+  custom?: CustomPlots,
 ): ChunkMesh {
   const x0 = cx * RENDER_CHUNK;
   const z0 = cz * RENDER_CHUNK;
-  const ctx = createCtx(world, data, [x0, z0, x0 + RENDER_CHUNK, z0 + RENDER_CHUNK]);
+  const ctx = createCtx(world, data, [x0, z0, x0 + RENDER_CHUNK, z0 + RENDER_CHUNK], custom);
   const segs = LODS[lod];
   const terrain = terrainMesh(buildGrid(ctx, x0, z0, RENDER_CHUNK, segs));
 
@@ -76,19 +84,17 @@ export function buildChunk(
   const b = new MeshWriter();
   const triangles = stampFeatures(b, templates, PLACEMENT_BY_KIND, inst, x0, z0, lod, ground);
   const stats = { instances: inst.length / STRIDE, triangles };
-  const signs: SignAnchor[] = [];
+  const anchors: PlotAnchor[] = [];
   const solids: number[] = [];
   for (let k = 0; k < inst.length; k += STRIDE) {
     const kind = inst[k];
     const x = inst[k + 1];
     const z = inst[k + 3];
-    if (kind === K.SIGN) {
+    if (kind === K.PLOT_ANCHOR) {
       const plot = plots[inst[k + 7]];
       if (plot) {
-        const l = Math.hypot(inst[k + 4], inst[k + 5]) || 1;
-        const nx = inst[k + 4] / l;
-        const nz = inst[k + 5] / l;
-        signs.push({ x: x + nx * 0.05, y: inst[k + 2] + SIGN_LABEL_Y, z: z + nz * 0.05, nx, nz, did: plot[2] });
+        const [pcx, pcz, did] = plot;
+        anchors.push({ x, y: inst[k + 2] + inst[k + 6], z, cx: pcx, cz: pcz, did });
       }
     }
     if (lod === 0) {
@@ -101,7 +107,7 @@ export function buildChunk(
     lod,
     terrain,
     props: { position: new Float32Array(b.pos), normal: new Float32Array(b.nor), color: new Uint8Array(b.col) },
-    signs,
+    anchors,
     heightfield: lod === 0 ? heightfield(terrain, segs) : null,
     solids: new Float32Array(solids),
     stats,

@@ -6,11 +6,16 @@ import { TemplateBaker } from '../assets/TemplateBaker.tsx';
 import { Atmosphere } from '../look/Atmosphere.tsx';
 import { createRenderPipeline, type PostOptions } from '../look/postprocessing.ts';
 import { FlyCamera } from '../player/FlyCamera.tsx';
-import type { Settings } from '../settings.ts';
+import { EditMode } from '../plot/EditMode.tsx';
+import { PlotFocus } from '../plot/PlotFocus.tsx';
+import { useStore } from '../plot/store.ts';
+import { type UrlOptions, usePrefs, VIEW_DISTANCE } from '../settings.ts';
 import { World } from '../world/World.tsx';
 import { Hud } from './Hud.tsx';
+import { LoadingScreen } from './LoadingScreen.tsx';
 import type { Game } from './load.ts';
 import { createFrameStats, type FrameStats } from './stats.ts';
+import { useUi } from './ui.ts';
 import { useGame } from './useGame.ts';
 
 declare module '@react-three/fiber' {
@@ -25,13 +30,13 @@ const Walker = lazy(() => import('../player/Walker.tsx').then(m => ({ default: m
 /** The far plane sits a little beyond the view distance, where the fog is already opaque. */
 const FAR_PLANE = 1.2;
 
-export function App({ settings }: { settings: Settings }) {
+export function App({ options }: { options: UrlOptions }) {
   const [stats] = useState(createFrameStats);
   const [templates, setTemplates] = useState<TemplateSet | null>(null);
-  const state = useGame(settings, templates);
+  const state = useGame(options, templates);
 
-  const view = settings.viewDistance;
-  const high = settings.quality === 'high';
+  const view = usePrefs(s => s.viewDistance);
+  const high = usePrefs(s => s.quality === 'high');
   const post = useMemo<PostOptions>(() => ({ ao: high, smaa: high }), [high]);
   const createRenderer = useCallback(
     async (props: object) => {
@@ -39,47 +44,73 @@ export function App({ settings }: { settings: Settings }) {
         ...(props as ConstructorParameters<typeof THREE.WebGPURenderer>[0]),
         // anti-aliasing happens in post (SMAA or FXAA), after the scene pass
         antialias: false,
-        forceWebGL: settings.forceWebGL,
+        forceWebGL: options.forceWebGL,
         powerPreference: 'high-performance',
       });
       await renderer.init();
       return renderer;
     },
-    [settings.forceWebGL],
+    [options.forceWebGL],
   );
   return (
     <>
       <Canvas
-        camera={{ fov: 60, near: 0.5, far: view * FAR_PLANE }}
+        camera={{ fov: 60, near: 0.5, far: VIEW_DISTANCE.default * FAR_PLANE }}
         gl={createRenderer}
         shadows={high ? 'percentage' : false}
       >
+        <FarPlane viewDistance={view} />
         <Atmosphere viewDistance={view} shadows={high} />
         <RenderLoop stats={stats} post={post} />
         {templates === null && <TemplateBaker onBaked={setTemplates} />}
-        {state.phase === 'ready' && <Scene game={state.game} settings={settings} />}
+        {state.phase === 'ready' && <Scene game={state.game} />}
       </Canvas>
-      {state.phase === 'ready' ? (
-        <Hud game={state.game} stats={stats} settings={settings} />
-      ) : (
-        <p className="overlay status">{state.message}</p>
-      )}
+      {state.phase === 'ready' ? <Hud game={state.game} stats={stats} options={options} /> : null}
+      <LoadingScreen state={state} />
     </>
   );
 }
 
-function Scene({ game, settings }: { game: Game; settings: Settings }) {
+function Scene({ game }: { game: Game }) {
+  const grass = usePrefs(s => s.quality === 'high');
+  const view = usePrefs(s => s.viewDistance);
+  useEffect(() => game.manager.setViewDistance(view), [game, view]);
+  // in edit mode the editor owns the plot; no card
+  const editing = useStore(game.editor.store, s => s.phase !== 'off');
   return (
     <>
-      <World manager={game.manager} cover={game.cover} signs={game.signs} player={game.player} />
-      {settings.mode === 'walk' ? (
-        <Suspense fallback={null}>
-          <Walker manager={game.manager} player={game.player} />
-        </Suspense>
-      ) : (
-        <FlyCamera player={game.player} />
-      )}
+      <World manager={game.manager} cover={game.cover} grass={grass} profiles={game.profiles} player={game.player} />
+      <Controller game={game} />
+      {editing ? null : <PlotFocus manager={game.manager} profiles={game.profiles} player={game.player} />}
     </>
+  );
+}
+
+/** Moves the far plane with the view distance; it sits a little beyond it, where the fog is already opaque. */
+function FarPlane({ viewDistance }: { viewDistance: number }) {
+  const camera = useThree(s => s.camera) as THREE.PerspectiveCamera;
+  useEffect(() => {
+    camera.far = viewDistance * FAR_PLANE;
+    camera.updateProjectionMatrix();
+  }, [camera, viewDistance]);
+  return null;
+}
+
+/** What moves the camera: edit mode replaces the walker or fly camera, which come back where the editor left off. */
+function Controller({ game }: { game: Game }) {
+  const editing = useStore(game.editor.store, s => s.phase !== 'off');
+  const camera = useUi(s => s.camera);
+  const colliders = usePrefs(s => s.debug.colliders);
+  if (editing) {
+    return <EditMode editor={game.editor} seed={game.snapshot.manifest.seed} geoms={game.items} />;
+  }
+  if (camera === 'fly') {
+    return <FlyCamera player={game.player} />;
+  }
+  return (
+    <Suspense fallback={null}>
+      <Walker manager={game.manager} player={game.player} colliders={colliders} />
+    </Suspense>
   );
 }
 

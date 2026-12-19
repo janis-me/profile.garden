@@ -20,6 +20,8 @@ export const SURF = {
   PLOWED: 7,
   WORN: 8,
   SHORE: 9,
+  GRAVEL: 10,
+  SAND: 11,
 } as const;
 
 export const SURFACES: readonly Surface[] = [
@@ -36,4 +38,7 @@ export const SURFACES: readonly Surface[] = [
   { name: 'worn', w: groundWeights({ dirt: 0.75, grass: 0.25 }), tint: [0.62, 0.52, 0.38, 0.35] },
   // pond shores: wet sand and mud
   { name: 'shore', w: groundWeights({ sand: 0.6, dirt: 0.4 }), tint: [0.7, 0.62, 0.48, 0.3] },
+  // chosen by players for their plot (custom.ts)
+  { name: 'gravel', w: groundWeights({ gravel: 1 }), tint: [0, 0, 0, 0] },
+  { name: 'sand', w: groundWeights({ sand: 1 }), tint: [0, 0, 0, 0] },
 ];

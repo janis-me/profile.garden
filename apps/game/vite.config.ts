@@ -3,6 +3,8 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [react()],
+  // atproto OAuth's loopback client redirects to 127.0.0.1, never to localhost (src/plot/auth.ts)
+  server: { host: '127.0.0.1' },
   worker: { format: 'es' },
   build: {
     target: 'es2023',

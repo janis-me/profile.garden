@@ -12,18 +12,28 @@ pnpm monorepo, packages in `pnpm-workspace.yaml`. Top level holds only `apps/` (
   `src/snapshot` (loading and checking a snapshot, DID index lookup, spawn), `src/world` (chunk streaming with a worker
   pool, prop material; `world/ground/` has the ground material on a control-map atlas, the near-ground height and
   cover textures, and the instanced grass), `src/look` (sky, sun with cascaded shadows, fog, wind, and the
-  post-processing `RenderPipeline`, on WebGPU and on the WebGL2 fallback), `src/signs` (live names: `ProfileStore`
-  behind a `ProfileSource`, `SignPool`), `src/player` (player state, fly camera, walking character), `src/assets`
+  post-processing `RenderPipeline`, on WebGPU and on the WebGL2 fallback), `src/profiles` (live names: `ProfileStore`
+  behind a `ProfileSource`, `ProfileFeed`), `src/player` (player state, fly camera, walking character), `src/assets`
   (one R3F component per feature kind, `registry.ts`, and `TemplateBaker.tsx`, which turns the components into
-  templates at startup). Settings come from the URL
-  (`src/settings.ts`). The dev server serves `public/snapshot` (link it to a real bake) and `public/snapshot-fixture`
+  templates at startup), `src/plot` (plot customization: OAuth sign-in in `auth.ts`, the editor state and edit mode,
+  `PlotLayer`, which turns records into worldgen's custom-plot input; design in
+  `docs/research/23-plot-editor-design.md`). The dev server listens on 127.0.0.1, because the OAuth loopback client
+  redirects there. `src/settings.ts` has the startup options from the URL and the player settings (a zustand store
+  saved in localStorage, changed in the menu, applied live); `src/ui` has the CSS tokens and the UI components. The
+  dev server serves `public/snapshot` (link it to a real bake) and `public/snapshot-fixture`
   (`pnpm --filter @profile-garden/map fixture`); both are gitignored
 - `packages/core` - everything about data, shared by the bake and the game: zod schemas and types of the snapshot the
   game loads (`src/snapshot.ts`, contract F), the macro raster format (`src/macro.ts`), the world geometry
   (`src/world.ts`: cells, blocks of 4 x 2 cells, street kinds, the lattice warp, chunk sizes), integer hashes
-  (`src/hash.ts`), and read-only atproto access for live data (`src/atproto.ts`, `@atcute/*`). No rendering, no
-  pipeline logic
-- `packages/worldgen` - deterministic world generation: a pure function of (seed, macro raster, data chunk file).
+  (`src/hash.ts`), read-only atproto access for live data (`src/atproto.ts`, `@atcute/*`), and plot records
+  (`src/plots.ts`: PDS lookup, read, validated write with `swapRecord`; the plot frame is in `world.ts`). No
+  rendering, no pipeline logic
+- `packages/lexicons` - our atproto lexicons (`lexicons/garden/profile/**`, design in
+  `docs/research/22-lexicon-design.md`) and their TypeScript from `@atcute/lex-cli` (`src/generated`, do not edit;
+  `pnpm --filter @profile-garden/lexicons lex:generate`). Pulled foreign lexicons in `lexicons-vendor/`, pinned by
+  `lex.lock.json`. Published lexicons are frozen: only new optional fields
+- `packages/worldgen` - deterministic world generation: a pure function of (seed, macro raster, data chunk file,
+  customized plots; `custom.ts`, empty for the generated world).
   Layers in order: terrain (`terrain.ts`, `biomes.ts`), streets and lots (`city.ts`, `lots.ts`), fields
   (`fields.ts`), ground (`sample.ts`, `materials.ts`, `grid.ts`), features (`features/`, registry in `kinds.ts`).
   Landforms planned by placement (the spawn green) in `landforms.ts`. Vendored FastNoise Lite in `src/vendor` (enums
@@ -77,8 +87,8 @@ The independence test: a build made only from `fakes` must pass `validate_aligne
   the step's `...Params` dataclass. Each step writes `<step>.json` with its params and metrics
 - `pnpm --filter @profile-garden/map bake <build>/export <snapshot-dir>` - the snapshot from an exported build
 - `pnpm --filter @profile-garden/map fixture` - the fake-layer world, baked into `apps/game/public/snapshot-fixture`
-  (open with `?snapshot=snapshot-fixture/`; its DIDs are fake, so its signs stay blank)
-- `pnpm dev` - the game on the Vite dev server (`?walk`, `?at=<handle>`, more in `apps/game/src/settings.ts`)
+  (open with `?snapshot=snapshot-fixture/`; its DIDs are fake, so its plots show no cards)
+- `pnpm dev` - the game on the Vite dev server (`?plot=<handle>`, `?debug`, more in `apps/game/src/settings.ts`)
 - `pnpm --filter @profile-garden/assets pack:ground` - re-download and re-pack the ground textures (needs `ffmpeg` and
   `unzip` on `PATH`, only for this command); `pnpm --filter @profile-garden/assets credits` regenerates `CREDITS.md`
   from the manifest. A new asset always gets a manifest entry first
