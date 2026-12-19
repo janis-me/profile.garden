@@ -11,12 +11,13 @@ describe('readSettings', () => {
       appview: true,
       viewDistance: 760,
       snapshotUrl: 'https://garden.test/play/snapshot/',
+      quality: 'high',
     });
   });
 
   it('reads every option and clamps the view distance', () => {
     const s = readSettings(
-      '?walk&at=alice.test&webgl&appview=off&view=99999&snapshot=/maps/v2/',
+      '?walk&at=alice.test&webgl&appview=off&view=99999&snapshot=/maps/v2/&quality=low',
       'https://garden.test/',
     );
     expect(s).toEqual({
@@ -26,6 +27,7 @@ describe('readSettings', () => {
       appview: false,
       viewDistance: 1500,
       snapshotUrl: 'https://garden.test/maps/v2/',
+      quality: 'low',
     });
   });
 });

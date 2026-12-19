@@ -4,7 +4,7 @@
 // - edge kinds: the `span` part's x from 0 to 1 runs from the start to the end of the edge, its y from 0 to 1 is the
 //   instance height, its z is meters across; `post` parts stand at even steps along the edge
 // Variant counts must match the components (the game checks that every variant has a template at startup).
-import { type FeatureKindName, STRIDE } from '@profile-garden/worldgen';
+import { type FeatureKindName, FLOWER_COLOURS, STRIDE, VEGETABLE_KINDS } from '@profile-garden/worldgen';
 import { type Affine, type MeshWriter, newAffine, type TemplateSet } from './template.ts';
 
 /** One feature instance in chunk-local coordinates. */
@@ -36,6 +36,18 @@ interface EdgeRule {
   postSpacing: number;
 }
 
+/**
+ * Physics shape of an instance, in the asset's frame and standing on its base; sizes are metres at scale 1.
+ * - cylinder, box: scaled by the instance scale
+ * - ball: centred `lift` above the base
+ * - wall (edge kinds): a box along the edge, as high as the instance
+ */
+export type Solid =
+  | { shape: 'cylinder'; radius: number; height: number }
+  | { shape: 'ball'; radius: number; lift: number }
+  | { shape: 'box'; size: readonly [x: number, y: number, z: number] }
+  | { shape: 'wall'; thickness: number };
+
 export interface Placement {
   rule: PointRule | EdgeRule;
   /** Number of template variants the asset component draws. */
@@ -44,14 +56,21 @@ export interface Placement {
   variantOf: (variant: number) => number;
   /** Brightness variation by up to +-amount/2 (0: none). */
   shade: number;
+  /** What the player bumps into near them; null or absent: they walk through it (plants, ponds). */
+  solid?: (variant: number) => Solid | null;
 }
 
-const point = (base: PointRule['base'], variants = 1, shade = 0.25): Placement => ({
+const point = (base: PointRule['base'], variants = 1, shade = 0.25, solid?: Solid): Placement => ({
   rule: { shape: 'point', base },
   variants,
   variantOf: v => v % variants,
   shade,
+  ...(solid && { solid: () => solid }),
 });
+
+const cylinder = (radius: number, height: number): Solid => ({ shape: 'cylinder', radius, height });
+const box = (x: number, y: number, z: number): Solid => ({ shape: 'box', size: [x, y, z] });
+const wall = (thickness: number): Solid => ({ shape: 'wall', thickness });
 
 /** worldgen marks field borders with these variants. */
 const FIELD_HEDGE = 255;
@@ -59,31 +78,50 @@ const RETAINING_WALL = 1;
 const FIELD_WALL = 2;
 
 export const PLACEMENTS: Readonly<Record<FeatureKindName, Placement>> = {
-  conifer: point('ground', 2, 0.3),
-  broadleaf: point('ground', 4),
-  fruit_tree: point('ground', 2, 0.2),
-  bush: point('ground', 3, 0.3),
-  rock: point('ground', 2),
-  boulder: point('ground', 2),
-  sign: point('given', 1, 0),
-  lamp: point('ground', 1, 0),
-  bench: point('ground', 1, 0),
-  fountain: point('given', 1, 0),
+  conifer: point('ground', 2, 0.3, cylinder(0.32, 3)),
+  broadleaf: point('ground', 4, 0.25, cylinder(0.32, 3)),
+  fruit_tree: point('ground', 2, 0.2, cylinder(0.18, 3)),
+  bush: point('ground', 3, 0.3, cylinder(0.75, 1.1)),
+  rock: point('ground', 2, 0.25, { shape: 'ball', radius: 0.65, lift: 0.1 }),
+  boulder: point('ground', 2, 0.25, { shape: 'ball', radius: 0.75, lift: 0.15 }),
+  sign: point('given', 1, 0, box(0.12, 2, 1.8)),
+  lamp: point('ground', 1, 0, cylinder(0.12, 4)),
+  bench: point('ground', 1, 0, box(0.5, 0.9, 1.6)),
+  fountain: point('given', 1, 0, cylinder(3.2, 0.6)),
   pond: { rule: { shape: 'point', base: 'given', stretch: true }, variants: 1, variantOf: () => 0, shade: 0 },
-  barn: point('ground', 1, 0.15),
-  shed: point('ground', 1, 0.2),
+  barn: point('ground', 1, 0.15, box(14, 6, 9)),
+  shed: point('ground', 1, 0.2, box(3.2, 2.4, 2.4)),
+  // flower colours and vegetable kinds are the variant itself (features/gardens.ts in worldgen)
+  flowers: point('ground', FLOWER_COLOURS, 0.2),
+  table: point('ground', 3, 0, box(2.3, 0.8, 1.1)),
+  birdbath: point('ground', 1, 0.1, cylinder(0.35, 1)),
+  reeds: point('ground', 2, 0.2),
+  flower_row: {
+    rule: { shape: 'edge', follow: () => false, postSpacing: 0.45 },
+    variants: FLOWER_COLOURS,
+    variantOf: v => v % FLOWER_COLOURS,
+    shade: 0.2,
+  },
+  veg_row: {
+    rule: { shape: 'edge', follow: () => false, postSpacing: 0.55 },
+    variants: VEGETABLE_KINDS,
+    variantOf: v => v % VEGETABLE_KINDS,
+    shade: 0.2,
+  },
   fence: {
     rule: { shape: 'edge', follow: () => false, postSpacing: 3.7 },
     variants: 2,
     // a third of the fences are painted white
     variantOf: v => (v % 3 === 0 ? 1 : 0),
     shade: 0.2,
+    solid: () => wall(0.18),
   },
   hedge: {
     rule: { shape: 'edge', follow: v => v === FIELD_HEDGE, postSpacing: 0 },
     variants: 2,
     variantOf: v => (v === FIELD_HEDGE ? 1 : 0),
     shade: 0.15,
+    solid: v => wall(v === FIELD_HEDGE ? 1.4 : 0.7),
   },
   wall: {
     rule: { shape: 'edge', follow: v => v === FIELD_WALL, postSpacing: 0 },
@@ -95,6 +133,8 @@ export const PLACEMENTS: Readonly<Record<FeatureKindName, Placement>> = {
       return v === FIELD_WALL ? 2 : 0;
     },
     shade: 0.1,
+    // retaining walls run along the terrace edge, gate included: the ramp of the ground is the way up
+    solid: v => (v === RETAINING_WALL ? null : wall(v === FIELD_WALL ? 0.7 : 0.44)),
   },
 };
 

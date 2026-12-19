@@ -59,17 +59,43 @@ def test_fake_layers_produce_valid_contracts(tmp_path: Path) -> None:
     meta = json.loads((out / "export.json").read_text())
     assert meta["accounts"] == n
     assert meta["placement"]["cell_pitch"] == [17.75, 19.875]
+    assert json.loads((out / "landforms.json").read_text()) == json.loads(build.path("landforms.json").read_text())
+
+    plot = build.load("plots")[0].tolist()
+    build.path("landforms.json").write_text(json.dumps({"landforms": [{"kind": "spawn", "cell": plot, "radius_m": 9}]}))
+    with pytest.raises(ContractError, match="plot cell"):
+        validate_aligned(build)
+    build.path("landforms.json").unlink()
+    with pytest.raises(ContractError, match="missing"):
+        validate_aligned(build)
 
 
 def test_placement_keeps_proportions_in_meters() -> None:
     """A square arrangement becomes a square in meters, although cells are longer along z than along x."""
-    points = np.random.default_rng(1).random((4000, 2))
+    points = np.random.default_rng(1).random((16000, 2))
     pitch = (17.75, 19.875)
-    _, metrics = placement.place(points, placement.PlacementParams(block_points=200, cell_pitch=pitch))
+    _, metrics, _ = placement.place(points, placement.PlacementParams(block_points=200, cell_pitch=pitch))
     width_m, depth_m = metrics["extent_m"]
     assert abs(width_m / depth_m - 1) < 0.05
     width_cells, depth_cells = metrics["extent_cells"]
     assert width_cells / depth_cells == pytest.approx(pitch[1] / pitch[0], rel=0.05)
+
+
+def test_placement_leaves_whole_blocks_empty() -> None:
+    """Most empty space is whole blocks, the rest single cells. Cells stay unique and in their blocks."""
+    points = np.random.default_rng(2).random((6000, 2))
+    params = placement.PlacementParams(block_points=200)
+    plots, metrics, _ = placement.place(points, params)
+    assert len(np.unique(plots, axis=0)) == len(plots)
+    assert plots.min() >= 0
+    size = params.block[0] * params.block[1]
+    assert metrics["land_cells"] == metrics["land_blocks"] * size
+    spare = metrics["land_cells"] - len(plots)
+    assert metrics["empty_blocks"] * size + metrics["empty_cells"] == spare
+    assert metrics["empty_blocks"] * size > 0.6 * spare
+    # every land block that was not left empty holds plots
+    assert sum(metrics["plots_per_block"]) == metrics["land_blocks"] - metrics["empty_blocks"]
+    assert len(plots) / metrics["land_cells"] == pytest.approx(params.occupancy, abs=0.02)
 
 
 def test_rows_from_another_eligible_set_are_rejected(tmp_path: Path) -> None:
@@ -124,3 +150,23 @@ def test_resolution_scan_finds_the_planted_plateau(real_build: Build) -> None:
     assert [r["groups"] for r in rows[:2]] == [12, 12]
     assert all(r["seed_ari"] > 0.95 for r in rows[:2])
     assert rows[2]["groups"] > 12
+
+
+def test_spawn_lies_between_groups_and_stays_free_of_plots() -> None:
+    """Two groups with a gap between them: the spawn goes into the gap, near the middle, with no plot on its green."""
+    rng = np.random.default_rng(3)
+    left = rng.normal((0.3, 0.5), 0.07, (4000, 2))
+    right = rng.normal((0.7, 0.5), 0.07, (4000, 2))
+    points = np.concatenate([left, right])
+    groups = np.repeat([0, 1], 4000)
+    params = placement.PlacementParams(block_points=200)
+    plots, metrics, landforms = placement.place(points, params, groups)
+    [spawn] = landforms
+    assert spawn["kind"] == "spawn"
+    pitch = np.asarray(params.cell_pitch)
+    gap_m = np.linalg.norm((plots - np.asarray(spawn["cell"])) * pitch, axis=1).min()
+    assert gap_m >= params.spawn_radius_m + params.spawn_margin_m
+    # between the groups: the plots nearest the spawn come from both
+    nearest = np.argsort(np.linalg.norm(plots - np.asarray(spawn["cell"]), axis=1))[:50]
+    assert set(groups[nearest]) == {0, 1}
+    assert metrics["spawn"]["border_mix"] >= params.spawn_mix

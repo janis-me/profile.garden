@@ -10,9 +10,12 @@ pnpm monorepo, packages in `pnpm-workspace.yaml`. Top level holds only `apps/` (
 
 - `apps/game` - the game (Vite, React Three Fiber, WebGPU with WebGL2 fallback). `src/app` (loading, canvas, HUD),
   `src/snapshot` (loading and checking a snapshot, DID index lookup, spawn), `src/world` (chunk streaming with a worker
-  pool, materials), `src/signs` (live names: `ProfileStore` behind a `ProfileSource`, `SignPool`), `src/player` (player
-  state, fly camera, walking character), `src/assets` (one R3F component per feature kind, `registry.ts`, and
-  `TemplateBaker.tsx`, which turns the components into templates at startup). Settings come from the URL
+  pool, prop material; `world/ground/` has the ground material on a control-map atlas, the near-ground height and
+  cover textures, and the instanced grass), `src/look` (sky, sun with cascaded shadows, fog, wind, and the
+  post-processing `RenderPipeline`, on WebGPU and on the WebGL2 fallback), `src/signs` (live names: `ProfileStore`
+  behind a `ProfileSource`, `SignPool`), `src/player` (player state, fly camera, walking character), `src/assets`
+  (one R3F component per feature kind, `registry.ts`, and `TemplateBaker.tsx`, which turns the components into
+  templates at startup). Settings come from the URL
   (`src/settings.ts`). The dev server serves `public/snapshot` (link it to a real bake) and `public/snapshot-fixture`
   (`pnpm --filter @profile-garden/map fixture`); both are gitignored
 - `packages/core` - everything about data, shared by the bake and the game: zod schemas and types of the snapshot the
@@ -23,10 +26,15 @@ pnpm monorepo, packages in `pnpm-workspace.yaml`. Top level holds only `apps/` (
 - `packages/worldgen` - deterministic world generation: a pure function of (seed, macro raster, data chunk file).
   Layers in order: terrain (`terrain.ts`, `biomes.ts`), streets and lots (`city.ts`, `lots.ts`), fields
   (`fields.ts`), ground (`sample.ts`, `materials.ts`, `grid.ts`), features (`features/`, registry in `kinds.ts`).
-  Vendored FastNoise Lite in `src/vendor` (enums turned into const objects, nothing else changed)
-- `packages/assets` - worker-side chunk building: placement of asset templates per feature kind (`placement.ts`,
-  typed by kind), template stamping (`template.ts`), terrain mesh layout and `buildChunk` (everything a render chunk
-  shows, as typed arrays). No three.js, no React
+  Landforms planned by placement (the spawn green) in `landforms.ts`. Vendored FastNoise Lite in `src/vendor` (enums
+  turned into const objects, nothing else changed)
+- `packages/assets` - what the world is drawn with, apart from the R3F components. Worker-side chunk building:
+  placement of asset templates per feature kind (`placement.ts`, typed by kind), template stamping (`template.ts`),
+  terrain mesh layout and `buildChunk` (everything a render chunk shows, as typed arrays). No three.js, no React.
+  Third-party art, committed: packed ground textures (`ground/<name>.color.jpg` and `.data.jpg` with normal XY and
+  height, as URLs in `src/art.ts`), `src/manifest.ts` (source, author and license of every asset; only CC0 and CC-BY
+  4.0), and the generated `CREDITS.md`. `scripts/pack-ground.ts` downloads the sources into `.cache/` (gitignored)
+  and packs them with ffmpeg
 - `packages/map` - the map bake, one pnpm package that is also a uv project (Python 3.12, `pyproject.toml`). Python
   package `garden_map` in `python/`: sources (`sources/hf_follow_graph.py`), then one module per layer:
   `eligibility`, `consent` (exclusion list and handles via AppView and Constellation), `similarity`, `grouping`,
@@ -52,7 +60,8 @@ The independence test: a build made only from `fakes` must pass `validate_aligne
 ## Toolchain
 
 - Node 26 (`.nvmrc`), pnpm 12 (`packageManager` in root `package.json`), uv for Python (`packages/map/.python-version`).
-  No dev shell: these three are the only tools outside pnpm and uv. Python uses the OS trust store (`truststore`)
+  No dev shell: these three are the only tools outside pnpm and uv (except `ffmpeg` and `unzip` for `pack:ground`).
+  Python uses the OS trust store (`truststore`)
 - TypeScript 7, Biome for lint, format and import order (root `biome.json`: `recommended` plus strict extras; no
   warnings; a `biome-ignore` always says why). knip for unused files, exports and deps
 - Python: ruff (lint and format, `pyproject.toml`), pytest
@@ -70,6 +79,9 @@ The independence test: a build made only from `fakes` must pass `validate_aligne
 - `pnpm --filter @profile-garden/map fixture` - the fake-layer world, baked into `apps/game/public/snapshot-fixture`
   (open with `?snapshot=snapshot-fixture/`; its DIDs are fake, so its signs stay blank)
 - `pnpm dev` - the game on the Vite dev server (`?walk`, `?at=<handle>`, more in `apps/game/src/settings.ts`)
+- `pnpm --filter @profile-garden/assets pack:ground` - re-download and re-pack the ground textures (needs `ffmpeg` and
+  `unzip` on `PATH`, only for this command); `pnpm --filter @profile-garden/assets credits` regenerates `CREDITS.md`
+  from the manifest. A new asset always gets a manifest entry first
 - `pnpm --filter @profile-garden/worldgen test:browser` - the golden hash in Chromium, Firefox and WebKit (needs
   Playwright browsers via `PLAYWRIGHT_BROWSERS_PATH`; on NixOS also their library paths in `LD_LIBRARY_PATH`)
 

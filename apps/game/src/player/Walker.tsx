@@ -1,7 +1,7 @@
 // Walking character: ecctrl on Rapier, with heightfield colliders for the 3 x 3 render chunks around the player.
 // Keys: WASD or arrows, Space jump, Shift run, V first or third person.
 
-import { SOLID_STRIDE } from '@profile-garden/assets';
+import { SOLID, SOLID_STRIDE } from '@profile-garden/assets';
 import { RENDER_CHUNK } from '@profile-garden/core';
 import { KeyboardControls, useKeyboardControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -32,7 +32,7 @@ interface ActiveCollider {
   heights: Float32Array;
 }
 
-/** Keeps one fixed body per render chunk around the player: terrain heightfield, trunks and boulders. */
+/** Keeps one fixed body per render chunk around the player: terrain heightfield and prop shapes. */
 function ChunkColliders({
   manager,
   player,
@@ -76,7 +76,7 @@ function ChunkColliders({
   return null;
 }
 
-/** One fixed body for a render chunk: its terrain heightfield, trunks and boulders. */
+/** One fixed body for a render chunk: its terrain heightfield and the physics shapes of its props. */
 function chunkBody(
   { world, rapier }: ReturnType<typeof useRapier>,
   heights: Float32Array,
@@ -93,8 +93,18 @@ function chunkBody(
   world.createCollider(rapier.ColliderDesc.heightfield(segs, segs, heights, scale, flags), body);
   const s = solids ?? new Float32Array(0);
   for (let i = 0; i < s.length; i += SOLID_STRIDE) {
-    const [shape = 0, x = 0, y = 0, z = 0, radius = 0, half = 0] = s.subarray(i, i + SOLID_STRIDE);
-    const desc = shape === 0 ? rapier.ColliderDesc.cylinder(half, radius) : rapier.ColliderDesc.ball(radius);
+    const [shape = 0, x = 0, y = 0, z = 0, a = 0, b = 0, c = 0, yaw = 0] = s.subarray(i, i + SOLID_STRIDE);
+    let desc = rapier.ColliderDesc.cylinder(b, a);
+    if (shape === SOLID.BOX) {
+      desc = rapier.ColliderDesc.cuboid(a, b, c).setRotation({
+        x: 0,
+        y: Math.sin(yaw / 2),
+        z: 0,
+        w: Math.cos(yaw / 2),
+      });
+    } else if (shape === SOLID.BALL) {
+      desc = rapier.ColliderDesc.ball(a);
+    }
     world.createCollider(desc.setTranslation(x - ox, y, z - oz), body);
   }
   return { body, heights };
@@ -201,7 +211,7 @@ export function Walker({ manager, player }: { manager: ChunkManager; player: Pla
           maxRunVel={7}
           jumpVel={5}
         >
-          <mesh ref={body}>
+          <mesh ref={body} castShadow>
             <capsuleGeometry args={[RADIUS, HALF_HEIGHT * 2, 4, 12]} />
             <meshLambertNodeMaterial color="#d9663c" />
           </mesh>

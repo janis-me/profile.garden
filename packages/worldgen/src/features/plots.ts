@@ -1,11 +1,14 @@
 // Features of plot blocks (houses and homesteads): plot borders with a gate, name signs, retaining walls between
-// terraces, decoration, and fruit trees in homestead gardens. They belong to the chunk that contains the cell centre.
+// terraces, each plot's garden (gardens.ts), the commons in empty house cells (commons.ts), and fruit trees in
+// homestead gardens. They belong to the chunk that contains the cell centre.
 import { AXIS_X, AXIS_Z, BLOCK_X, BLOCK_Z, blockStart, CELL, hash01, hash32 } from '@profile-garden/core';
 import { cellHeight, homesteadPlowed, streetSurface } from '../city.ts';
 import type { Ctx } from '../ctx.ts';
 import { K } from '../kinds.ts';
 import { LOT } from '../lots.ts';
+import { commonsFeatures } from './commons.ts';
 import type { Emitter } from './emitter.ts';
+import { gardenFeatures } from './gardens.ts';
 
 /** Maps a plot cell to its index in the chunk file; signs carry it as their variant so the game finds the DID. */
 export type PlotRef = (cx: number, cz: number) => number;
@@ -41,11 +44,15 @@ export function plotFeatures(
         continue;
       }
       const y = cellHeight(ctx, bx, bz, ix, iz);
-      retainingWalls(ctx, e, x0, z0, y);
       const cx = bx * BLOCK_X + ix;
       const cz = bz * BLOCK_Z + iz;
-      if (((mask >> (ix + BLOCK_X * iz)) & 1) === 1) {
+      const isPlot = ((mask >> (ix + BLOCK_X * iz)) & 1) === 1;
+      if (isPlot) {
+        // only plots stand on terraces; empty cells follow the street surface (city.ts) and need no walls
+        retainingWalls(ctx, e, x0, z0, y);
         plot(e, cx, cz, x0, z0, y, iz === 0, plotRef);
+      } else if (lot === LOT.HOUSES) {
+        commonsFeatures(ctx, e, bx, bz, mask, ix, iz, x0, z0, y);
       } else if (lot === LOT.HOMESTEAD && !homesteadPlowed(e.seed, cx, cz)) {
         garden(e, cx, cz, x0, z0, y);
       }
@@ -88,15 +95,7 @@ function plot(e: Emitter, cx: number, cz: number, x0: number, z0: number, y: num
   // sign next to the gate, facing out of the plot
   const out = south ? -1 : 1;
   e.point(K.SIGN, mid + 2.4, gz - out * 0.6, y, 0, out, 1, plotRef(cx, cz), true);
-  // decoration, a stand-in for customization: a bush or small tree in a back corner of 40 % of plots
-  const d = hash32(7, cx, cz, 11);
-  if (d % 5 < 2) {
-    const tree = (d >>> 5) % 3 === 0;
-    const px = d & 8 ? x0 + 2.8 : x0 + CELL - 2.8;
-    const pz = south ? z0 + CELL - 2.8 : z0 + 2.8;
-    const kindD = tree ? K.BROADLEAF : K.BUSH;
-    e.point(kindD, px, pz, y, 1, 0, tree ? 0.5 + ((d >>> 8) & 7) / 28 : 0.8, d & 255, true);
-  }
+  gardenFeatures(e, cx, cz, x0, z0, y, south);
 }
 
 /** Fruit trees in a homestead garden cell. */
@@ -109,6 +108,7 @@ function garden(e: Emitter, cx: number, cz: number, x0: number, z0: number, y: n
   }
 }
 
+/** Retaining walls on the sides of a terraced cell where the street surface steps away from it. */
 function retainingWalls(ctx: Ctx, e: Emitter, x0: number, z0: number, y: number) {
   const x1 = x0 + CELL;
   const z1 = z0 + CELL;

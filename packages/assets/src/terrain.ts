@@ -54,9 +54,13 @@ export interface TerrainMesh {
   /** Chunk-local positions. */
   position: Float32Array;
   normal: Float32Array;
-  /** Texture layer weights (grass, dirt, stone, path) and tint, normalized bytes. */
-  weights: Uint8Array;
+  /** Biome tint per vertex, normalized bytes (rgb and an unused byte). */
   tint: Uint8Array;
+  /**
+   * The ground control map: (segs + 1)^2 texels of 4 bytes over the grid (not the skirt), uploaded as a texture. The
+   * shader reads it at the fragment's position, so the ground is not tied to how vertices interpolate.
+   */
+  control: Uint8Array;
   minY: number;
   maxY: number;
 }
@@ -67,7 +71,6 @@ export function terrainMesh(g: TerrainGrid): TerrainMesh {
   const count = vertexCount(segs);
   const position = new Float32Array(count * 3);
   const normal = new Float32Array(count * 3);
-  const weights = new Uint8Array(count * 4);
   const tint = new Uint8Array(count * 4);
   let minY = Number.POSITIVE_INFINITY;
   let maxY = Number.NEGATIVE_INFINITY;
@@ -83,7 +86,6 @@ export function terrainMesh(g: TerrainGrid): TerrainMesh {
     }
   }
   normal.set(g.normals);
-  weights.set(g.weights);
   tint.set(g.tint);
   const loop = borderLoop(segs);
   for (let k = 0; k < loop.length; k++) {
@@ -93,10 +95,9 @@ export function terrainMesh(g: TerrainGrid): TerrainMesh {
     position[dst * 3 + 1] = position[src * 3 + 1] - SKIRT_DEPTH;
     position[dst * 3 + 2] = position[src * 3 + 2];
     normal.copyWithin(dst * 3, src * 3, src * 3 + 3);
-    weights.copyWithin(dst * 4, src * 4, src * 4 + 4);
     tint.copyWithin(dst * 4, src * 4, src * 4 + 4);
   }
-  return { position, normal, weights, tint, minY: minY - SKIRT_DEPTH, maxY };
+  return { position, normal, tint, control: g.control, minY: minY - SKIRT_DEPTH, maxY };
 }
 
 /** Height of the rendered surface (bilinear on the grid) at a chunk-local point. */

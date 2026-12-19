@@ -149,7 +149,7 @@
       }
     },
     {
-      "includes": ["**/vitest.config.ts", "**/src/env.ts", "packages/map/src/cli/**"],
+      "includes": ["**/vitest.config.ts", "**/src/env.ts", "packages/map/src/cli/**", "packages/assets/scripts/**"],
       "linter": {
         "rules": {
           "style": {

@@ -3,6 +3,7 @@
 // y from 0 to 1 as the instance height. Only colours and shapes count: the baker turns the meshes into templates and
 // ignores every other material property.
 import type { ReactNode } from 'react';
+import { SWAY_KEY } from './sway.ts';
 
 export interface AssetProps {
   /** 0 near, 1 mid, 2 far. */
@@ -19,6 +20,14 @@ export const Body = ({ children }: PartProps) => <group name="body">{children}</
 export const Span = ({ children }: PartProps) => <group name="span">{children}</group>;
 /** The part of an edge kind repeated along it. */
 export const Post = ({ children }: PartProps) => <group name="post">{children}</group>;
+
+/**
+ * Meshes inside move in the wind (leaves, needles, grass, flowers). `amount` scales the motion (1: a leafy crown); a
+ * vertex moves more the higher it sits in its part, so stems and bases stay put.
+ */
+export const Sway = ({ amount = 1, children }: PartProps & { amount?: number }) => (
+  <group userData={{ [SWAY_KEY]: amount }}>{children}</group>
+);
 
 export const Paint = ({ color }: { color: string }) => <meshBasicMaterial color={color} />;
 

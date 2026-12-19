@@ -2,9 +2,9 @@ import { encodeElev, fnv1a, type Macro, RENDER_CHUNK } from '@profile-garden/cor
 import { describe, expect, it } from 'vitest';
 import { buildGrid, type ChunkTerrainData, chunkFeatures, createCtx, createWorld, STRIDE } from '../src/index.ts';
 
-// The golden hash covers heights, normals, texture weights, tint and features of a few chunks of a small synthetic
+// The golden hash covers heights, normals, ground control texels, tint and features of a few chunks of a small synthetic
 // world. It must be identical in every JS engine. A change means a change of the world rules: bump WORLDGEN_VERSION.
-const GOLDEN = '2735a14d';
+const GOLDEN = '0074c9c5';
 
 /** A 32 x 32 macro raster built from integers only, so the test does not depend on a bake. */
 function goldenMacro(): Macro {
@@ -58,14 +58,14 @@ const CHUNKS: [number, number, number][] = [
 ];
 
 function goldenHash(): { hash: string; features: number } {
-  const world = createWorld(20261209, goldenMacro());
+  const world = createWorld(20261209, goldenMacro(), []);
   let h = 0x811c9dc5;
   let features = 0;
   for (const [cx, cz, segs] of CHUNKS) {
     const ctx = createCtx(world, data);
     const g = buildGrid(ctx, cx * RENDER_CHUNK, cz * RENDER_CHUNK, RENDER_CHUNK, segs);
     h = fnv1a(new Uint8Array(g.heights.buffer), h);
-    h = fnv1a(g.weights, h);
+    h = fnv1a(g.control, h);
     h = fnv1a(new Uint8Array(g.normals.buffer), h);
     h = fnv1a(g.tint, h);
     const f = chunkFeatures(ctx, cx * RENDER_CHUNK, cz * RENDER_CHUNK, RENDER_CHUNK, (x, z) => x * 31 + z);

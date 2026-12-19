@@ -5,21 +5,20 @@
 // - point kinds: (ax, az) is a facing direction, scale a size factor
 // - edge kinds (fence, hedge, wall): (x, z) is the start, (ax, az) the vector to the end, y the base height, scale
 //   the height
-// collider: the physics shape for the chunks around the player.
+// Physics shapes belong to the asset (PLACEMENTS in @profile-garden/assets).
 
 export interface FeatureKind {
   readonly name: string;
   readonly edge?: true;
-  readonly collider?: 'trunk' | 'ball';
 }
 
 /** Indexed by the values of K. */
 export const FEATURE_KINDS = [
-  { name: 'conifer', collider: 'trunk' },
-  { name: 'broadleaf', collider: 'trunk' },
+  { name: 'conifer' },
+  { name: 'broadleaf' },
   { name: 'bush' },
   { name: 'rock' },
-  { name: 'boulder', collider: 'ball' },
+  { name: 'boulder' },
   { name: 'fence', edge: true },
   { name: 'hedge', edge: true },
   { name: 'wall', edge: true },
@@ -30,7 +29,13 @@ export const FEATURE_KINDS = [
   { name: 'pond' },
   { name: 'barn' },
   { name: 'shed' },
-  { name: 'fruit_tree', collider: 'trunk' },
+  { name: 'fruit_tree' },
+  { name: 'flowers' },
+  { name: 'flower_row', edge: true },
+  { name: 'veg_row', edge: true },
+  { name: 'table' },
+  { name: 'birdbath' },
+  { name: 'reeds' },
 ] as const satisfies readonly FeatureKind[];
 
 export type FeatureKindName = (typeof FEATURE_KINDS)[number]['name'];
@@ -53,6 +58,16 @@ export const K = {
   BARN: 13,
   SHED: 14,
   FRUIT_TREE: 15,
+  FLOWERS: 16,
+  FLOWER_ROW: 17,
+  VEG_ROW: 18,
+  TABLE: 19,
+  BIRDBATH: 20,
+  REEDS: 21,
 } as const;
 
 export const STRIDE = 8;
+
+/** Variant counts of the flower and vegetable kinds (PLACEMENTS in @profile-garden/assets uses them too). */
+export const FLOWER_COLOURS = 4;
+export const VEGETABLE_KINDS = 3;

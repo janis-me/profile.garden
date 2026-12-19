@@ -13,7 +13,7 @@
 import { z } from 'zod';
 import { fnv1aString } from './hash.ts';
 
-export const FORMAT_VERSION = 2;
+export const FORMAT_VERSION = 3;
 
 const did = z.string().regex(/^did:[a-z]+:[A-Za-z0-9._:%-]+$/);
 const int = z.number().int();
@@ -35,6 +35,15 @@ export const chunkGridSchema = z.object({
 });
 export type ChunkGrid = z.infer<typeof chunkGridSchema>;
 
+/**
+ * Land planned for the world rather than for an account (placement's landforms, contract E), in world meters.
+ * Worldgen builds on it: the spawn is the gathering place, a green with a plaza that the country roads lead to.
+ */
+export const landformSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('spawn'), x: z.number(), z: z.number(), radius: z.number().positive() }),
+]);
+export type Landform = z.infer<typeof landformSchema>;
+
 export const manifestSchema = z.object({
   formatVersion: z.literal(FORMAT_VERSION),
   snapshotVersion: z.string().min(1),
@@ -48,6 +57,7 @@ export const manifestSchema = z.object({
   chunks: chunkGridSchema,
   /** Default start position in meters. */
   spawn: z.object({ x: z.number(), z: z.number() }),
+  landforms: z.array(landformSchema),
   /** Number of DID index shards, a power of two (didShard). */
   didShards: int.positive(),
   accounts: int.nonnegative(),

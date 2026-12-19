@@ -4,20 +4,10 @@ import { flatHeight, POND_RX, POND_RZ, POND_WATER, streetSurface } from '../city
 import type { Ctx } from '../ctx.ts';
 import { K } from '../kinds.ts';
 import { LOT } from '../lots.ts';
+import { RING8 } from '../math.ts';
 import type { Emitter } from './emitter.ts';
 
 const SALT = 501;
-/** Unit directions of a ring (no trigonometry in worldgen). */
-const RING = [
-  [1, 0],
-  [Math.SQRT1_2, Math.SQRT1_2],
-  [0, 1],
-  [-Math.SQRT1_2, Math.SQRT1_2],
-  [-1, 0],
-  [-Math.SQRT1_2, -Math.SQRT1_2],
-  [0, -1],
-  [Math.SQRT1_2, -Math.SQRT1_2],
-] as const;
 const SQUARE_BENCHES = [
   [-9, 0, 1, 0],
   [9, 0, -1, 0],
@@ -62,7 +52,7 @@ function square(e: Emitter, cx: number, cz: number, y: number, h: number) {
 
 function pond(e: Emitter, cx: number, cz: number, y: number, h: number) {
   e.point(K.POND, cx, cz, y - POND_WATER, POND_RX, POND_RZ, 1, h & 255);
-  RING.forEach(([dx, dz], k) => {
+  RING8.forEach(([dx, dz], k) => {
     const r = 1.12 + 0.1 * hash01(hash32(h, k, 0, 2));
     if (hash01(hash32(h, k, 1, 2)) < 0.7) {
       e.point(K.BUSH, cx + dx * POND_RX * r, cz + dz * POND_RZ * r, y, 1, 0, 0.7, k);

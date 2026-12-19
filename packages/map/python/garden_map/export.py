@@ -6,6 +6,7 @@ bake needs no numpy or parquet reader. Row i of every array is the same account.
     export/
       export.json      counts, attribution, and the placement parameters the bake checks against core
       plots.i32        int32 (n, 2) lattice cells (contract E)
+      landforms.json   {landforms: [{kind: "spawn", cell: [cx, cz], radius_m}]} (contract E)
       dids.txt         one DID per line
       membership.i32   int32 (n, 3) group number per level: region, city, neighbourhood (contract C)
       groups.json      [{id, level, parent, size, name, keywords}]; id is "L<level>-<number>"
@@ -17,6 +18,7 @@ named and reviewed; until then they are empty.
 from __future__ import annotations
 
 import json
+import shutil
 import time
 from pathlib import Path
 
@@ -34,6 +36,7 @@ def run(build: Build) -> Path:
     out.mkdir(exist_ok=True)
 
     plots = build.load("plots").astype(np.int32)
+    shutil.copyfile(build.path("landforms.json"), out / "landforms.json")
     membership = build.load("membership").astype(np.int32)
     eligible = build.eligible()
     plots.tofile(out / "plots.i32")

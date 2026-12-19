@@ -14,6 +14,8 @@ export interface Noise {
   moisture(x: number, z: number): number;
   /** Small dirt patches in grass. */
   patches(x: number, z: number): number;
+  /** Metre-scale wobble of the edges of painted surfaces (paths, beds, street strips). */
+  edges(x: number, z: number): number;
   /** Forest clustering for scatter, also the varied outer edge of farmland. */
   forest(x: number, z: number): number;
   /** Bake only: gentle variation of the base elevation. */
@@ -42,6 +44,7 @@ export function createNoise(seed: number): Noise {
   const temperature = field(seed + 3, 1 / 5000, FractalType.FBm, 2);
   const moisture = field(seed + 4, 1 / 4000, FractalType.FBm, 2);
   const patches = field(seed + 5, 1 / 40, FractalType.FBm, 2);
+  const edges = field(seed + 12, 1 / 6, FractalType.FBm, 2);
   const forest = field(seed + 9, 1 / 260, FractalType.FBm, 3);
   const macro = field(seed + 6, 1 / 3500, FractalType.FBm, 3);
   const wet = field(seed + 10, 1 / 1800, FractalType.FBm, 2);
@@ -54,6 +57,7 @@ export function createNoise(seed: number): Noise {
     temperature: (x, z) => temperature.GetNoise(x, z),
     moisture: (x, z) => moisture.GetNoise(x, z),
     patches: (x, z) => patches.GetNoise(x, z),
+    edges: (x, z) => edges.GetNoise(x, z),
     forest: (x, z) => forest.GetNoise(x, z),
     macro: (x, z) => macro.GetNoise(x, z),
     wet: (x, z) => wet.GetNoise(x, z),

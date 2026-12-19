@@ -1,17 +1,22 @@
 // Streams render chunks around a focus point, outside React: a pool of workers builds them (nearest first), and the
-// main thread integrates a few finished chunks per frame. Every chunk is one terrain mesh plus one merged prop mesh.
+// main thread integrates a few finished chunks per frame. Every chunk is one terrain mesh plus one merged prop mesh,
+// and its ground control map in a slot of the shared control atlas.
 import { LODS, type Lod, type SignAnchor, type TemplateSet, terrainIndex } from '@profile-garden/assets';
 import { RENDER_CHUNK } from '@profile-garden/core';
 import * as Comlink from 'comlink';
 import * as THREE from 'three/webgpu';
 import type { Snapshot } from '../snapshot/snapshot.ts';
 import type { BuildResult, ChunkWorkerApi } from './chunk.worker.ts';
+import type { ControlSlot, GroundControl } from './ground/control.ts';
+import type { TerrainUserData } from './ground/material.ts';
 import { lodFor } from './lod.ts';
 
 export interface ChunkManagerOptions {
   snapshot: Snapshot;
   /** Asset templates from the asset components (assets/TemplateBaker.tsx). */
   templates: TemplateSet;
+  /** The control atlas the terrain material reads. */
+  ground: GroundControl;
   terrainMaterial: THREE.Material;
   propMaterial: THREE.Material;
   /** Meters from the focus to the farthest chunk. */
@@ -24,10 +29,22 @@ export interface ChunkManagerOptions {
 interface Loaded {
   lod: Lod;
   terrain: THREE.Mesh;
+  slot: ControlSlot;
   props: THREE.Mesh | null;
   signs: SignAnchor[];
   heightfield: Float32Array | null;
   solids: Float32Array;
+  /** LOD 0 only: the grid's control texels and tint (4 bytes per vertex each), for ground cover. */
+  ground: { control: Uint8Array; tint: Uint8Array } | null;
+}
+
+/** What ground cover needs from a chunk at full detail. */
+export interface NearChunk {
+  /** Rapier order (z + x * n), n = LODS[0] + 1. */
+  heightfield: Float32Array;
+  /** Row major (z rows, x columns), 4 bytes per texel. */
+  control: Uint8Array;
+  tint: Uint8Array;
 }
 
 interface Job {
@@ -53,6 +70,8 @@ export class ChunkManager {
   private queue: Job[] = [];
   private centre = { cx: Number.NaN, cz: Number.NaN };
   private disposed = false;
+  /** Changes whenever a chunk at LOD 0 arrives or leaves, so ground cover knows when to refresh. */
+  public nearVersion = 0;
 
   public constructor(options: ChunkManagerOptions) {
     this.options = {
@@ -69,14 +88,16 @@ export class ChunkManager {
       Array.from({ length: this.options.workers }, async () => {
         const worker = new Worker(new URL('./chunk.worker.ts', import.meta.url), { type: 'module' });
         const api = Comlink.wrap<ChunkWorkerApi>(worker);
+        // listed before init resolves, so dispose() also stops a worker whose init failed
+        this.workers.push({ api, worker, busy: 0 });
         await api.init(
           snapshot.url,
           snapshot.manifest.chunks,
           snapshot.manifest.seed,
           snapshot.macro.slice(0),
+          snapshot.manifest.landforms,
           this.options.templates,
         );
-        this.workers.push({ api, worker, busy: 0 });
       }),
     );
   }
@@ -90,6 +111,9 @@ export class ChunkManager {
     for (const [k, l] of this.loaded) {
       this.unload(k, l);
     }
+    this.options.ground.dispose();
+    this.options.terrainMaterial.dispose();
+    this.options.propMaterial.dispose();
   }
 
   /** Chunks still to build or integrate. */
@@ -104,6 +128,12 @@ export class ChunkManager {
   /** Heightfield of a chunk loaded at LOD 0, or null. */
   public heightfield(cx: number, cz: number): Float32Array | null {
     return this.loaded.get(key(cx, cz))?.heightfield ?? null;
+  }
+
+  /** Heights, control texels and tint of a chunk loaded at LOD 0, or null. */
+  public nearChunk(cx: number, cz: number): NearChunk | null {
+    const l = this.loaded.get(key(cx, cz));
+    return l?.heightfield && l.ground ? { heightfield: l.heightfield, ...l.ground } : null;
   }
 
   /** Trunk and boulder shapes of a chunk loaded at LOD 0, or null. */
@@ -128,15 +158,15 @@ export class ChunkManager {
     return out;
   }
 
-  /** Call once per frame with the point the world should be built around. */
-  public update(x: number, z: number): void {
+  /** Call once per frame with the point the world should be built around; the renderer uploads control maps. */
+  public update(x: number, z: number, renderer: THREE.WebGPURenderer): void {
     const cx = Math.floor(x / RENDER_CHUNK);
     const cz = Math.floor(z / RENDER_CHUNK);
     if (cx !== this.centre.cx || cz !== this.centre.cz) {
       this.retarget(cx, cz, x, z);
     }
     this.dispatch();
-    this.integrate();
+    this.integrate(renderer);
   }
 
   private retarget(cx: number, cz: number, x: number, z: number): void {
@@ -201,7 +231,7 @@ export class ChunkManager {
     }
   }
 
-  private integrate(): void {
+  private integrate(renderer: THREE.WebGPURenderer): void {
     for (let n = 0; n < this.options.uploadBudget && !this.disposed; ) {
       const res = this.ready.shift();
       if (!res) {
@@ -213,22 +243,26 @@ export class ChunkManager {
         this.inFlight.delete(k);
       }
       if (this.wanted.get(k) === mesh.lod) {
-        this.add(k, res);
+        this.add(k, res, renderer);
         n++;
       }
     }
   }
 
-  private add(k: string, { mesh }: BuildResult): void {
+  private add(k: string, { mesh }: BuildResult, renderer: THREE.WebGPURenderer): void {
     const old = this.loaded.get(k);
     if (old) {
       this.unload(k, old);
     }
     const t = mesh.terrain;
+    const slot = this.options.ground.upload(renderer, mesh.lod, t.control);
+    if (!slot) {
+      console.warn(`chunk ${k}: the ground control atlas is full`);
+      return;
+    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(t.position, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(t.normal, 3));
-    geo.setAttribute('weights', new THREE.BufferAttribute(t.weights, 4, true));
     geo.setAttribute('tint', new THREE.BufferAttribute(t.tint, 4, true));
     const index = this.indices[mesh.lod];
     if (index) {
@@ -240,6 +274,10 @@ export class ChunkManager {
     );
     geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere());
     const terrain = this.place(new THREE.Mesh(geo, this.options.terrainMaterial), mesh.cx, mesh.cz);
+    terrain.userData = { groundSlot: slot } satisfies TerrainUserData;
+    terrain.receiveShadow = true;
+    // hills shade the ground only near the player; the far rings are past the last shadow cascade anyway
+    terrain.castShadow = mesh.lod === 0;
     let props: THREE.Mesh | null = null;
     const p = mesh.props;
     if (p.position.length) {
@@ -249,15 +287,22 @@ export class ChunkManager {
       pg.setAttribute('color', new THREE.BufferAttribute(p.color, 4, true));
       pg.computeBoundingSphere();
       props = this.place(new THREE.Mesh(pg, this.options.propMaterial), mesh.cx, mesh.cz);
+      props.castShadow = mesh.lod < 2;
+      props.receiveShadow = true;
     }
     this.loaded.set(k, {
       lod: mesh.lod,
       terrain,
+      slot,
       props,
       signs: mesh.signs,
       heightfield: mesh.heightfield,
       solids: mesh.solids,
+      ground: mesh.lod === 0 ? { control: t.control, tint: t.tint } : null,
     });
+    if (mesh.lod === 0 || old?.lod === 0) {
+      this.nearVersion++;
+    }
   }
 
   private place(m: THREE.Mesh, cx: number, cz: number): THREE.Mesh {
@@ -273,10 +318,14 @@ export class ChunkManager {
     // the index buffer is shared per LOD; dispose() would delete its GPU buffer for every chunk
     l.terrain.geometry.setIndex(null);
     l.terrain.geometry.dispose();
+    this.options.ground.release(l.lod, l.slot);
     if (l.props) {
       this.group.remove(l.props);
       l.props.geometry.dispose();
     }
     this.loaded.delete(k);
+    if (l.lod === 0) {
+      this.nearVersion++;
+    }
   }
 }

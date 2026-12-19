@@ -22,6 +22,8 @@ import {
   chunkFeatures,
   createCtx,
   createWorld,
+  K,
+  PLAZA_RADIUS,
   type World,
 } from '@profile-garden/worldgen';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -30,7 +32,7 @@ import { type BakeInput, readExport } from '../src/bake/input.ts';
 
 const SEED = 7;
 
-/** Two towns of plots on the cell lattice, grouped by town (city) and half-town (neighbourhood). */
+/** Two towns of plots on the cell lattice, grouped by town (city) and half-town (neighbourhood), and a spawn between. */
 function syntheticInput(): BakeInput {
   const cells: number[] = [];
   const dids: string[] = [];
@@ -72,6 +74,7 @@ function syntheticInput(): BakeInput {
       ...[0, 1, 2, 3].map(n => group(2, n, `L1-${n >> 1}`)),
     ],
     attribution: ['test data'],
+    landforms: [{ kind: 'spawn', cell: [48, 20], radius_m: 60 }],
   };
 }
 
@@ -86,6 +89,7 @@ beforeAll(() => {
   world = createWorld(
     SEED,
     readMacro(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer),
+    snap.manifest.landforms,
   );
 });
 
@@ -119,13 +123,52 @@ describe('bake', () => {
     });
   });
 
-  it('labels every group on one of its own plots and spawns in front of the largest city', () => {
+  it('labels every group on one of its own plots', () => {
     const groups = snap.labels.groups;
     expect(groups.map(g => [g.id, g.size])).toEqual(
       input.groups.map(g => [g.id, g.level === 0 ? input.accounts : expect.any(Number)]),
     );
-    const largest = groups.filter(g => g.level === 1).sort((a, b) => b.size - a.size)[0];
+  });
+
+  it('starts the player on the spawn green, which the roads from both towns lead to', () => {
+    const [green] = snap.manifest.landforms;
+    expect(green?.kind).toBe('spawn');
     const { x, z } = snap.manifest.spawn;
+    const gx = green?.x ?? 0;
+    const gz = green?.z ?? 0;
+    expect(Math.hypot(x - gx, z - gz)).toBeLessThan(PLAZA_RADIUS + 6);
+    const ends = new Set<number>();
+    for (const c of snap.chunks.values()) {
+      for (const [id, x0, z0] of c.roads) {
+        if (Math.hypot(x0 / 10 - gx, z0 / 10 - gz) < PLAZA_RADIUS) {
+          ends.add(id);
+        }
+      }
+    }
+    expect(ends.size).toBe(2);
+  });
+
+  it('puts a fountain in the middle of the spawn plaza', () => {
+    const [green] = snap.manifest.landforms;
+    const x = green?.x ?? 0;
+    const z = green?.z ?? 0;
+    const x0 = Math.floor(x / RENDER_CHUNK) * RENDER_CHUNK;
+    const z0 = Math.floor(z / RENDER_CHUNK) * RENDER_CHUNK;
+    const ctx = createCtx(
+      world,
+      snap.chunks.get(`${Math.floor(x / DATA_CHUNK)}_${Math.floor(z / DATA_CHUNK)}`) ?? null,
+    );
+    const f = chunkFeatures(ctx, x0, z0, RENDER_CHUNK, () => 0);
+    const kinds = Array.from({ length: f.length / 8 }, (_, i) => f[i * 8]);
+    expect(kinds).toContain(K.FOUNTAIN);
+    expect(kinds).toContain(K.BENCH);
+  });
+
+  it('starts the player in front of the largest city without a planned spawn', () => {
+    const plain = bake({ ...input, landforms: [] }, { seed: SEED, snapshotVersion: 'test' });
+    const largest = plain.labels.groups.filter(g => g.level === 1).sort((a, b) => b.size - a.size)[0];
+    const { x, z } = plain.manifest.spawn;
+    expect(plain.manifest.landforms).toEqual([]);
     expect(Math.hypot(x - (largest?.x ?? 0), z - (largest?.z ?? 0))).toBeLessThan(15);
   });
 });
@@ -213,12 +256,17 @@ describe('chunk locality', () => {
 });
 
 describe('readExport', () => {
-  it('rejects a placement made with another cell pitch', () => {
+  const exportWith = (placement: object) => {
     const dir = mkdtempSync(join(tmpdir(), 'export-'));
-    writeFileSync(
-      join(dir, 'export.json'),
-      JSON.stringify({ accounts: 0, attribution: [], placement: { cell_pitch: [18, 18] } }),
-    );
-    expect(() => readExport(dir)).toThrow('rerun placement');
+    writeFileSync(join(dir, 'export.json'), JSON.stringify({ accounts: 0, attribution: [], placement }));
+    return dir;
+  };
+
+  it('rejects a placement made with another cell pitch', () => {
+    expect(() => readExport(exportWith({ cell_pitch: [18, 18], block: [4, 2] }))).toThrow('rerun placement');
+  });
+
+  it('rejects a placement made with another block shape', () => {
+    expect(() => readExport(exportWith({ cell_pitch: [17.75, 19.875], block: [2, 2] }))).toThrow('rerun placement');
   });
 });

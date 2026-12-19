@@ -1,7 +1,7 @@
-import { type Chunk, encodeElev, type Macro, RENDER_CHUNK } from '@profile-garden/core';
+import { type Chunk, encodeElev, FORMAT_VERSION, type Macro, RENDER_CHUNK } from '@profile-garden/core';
 import { createWorld, FEATURE_KINDS, K } from '@profile-garden/worldgen';
 import { describe, expect, it } from 'vitest';
-import { buildChunk, transferables } from '../src/chunk.ts';
+import { buildChunk, SOLID, SOLID_STRIDE, transferables } from '../src/chunk.ts';
 import { type Instance, PLACEMENTS, stampInstance } from '../src/placement.ts';
 import { MeshWriter, newAffine, type TemplatePart, type TemplateSet } from '../src/template.ts';
 
@@ -92,6 +92,20 @@ describe('MeshWriter', () => {
     w.stamp(box(0, 0, -0.5, 1, 1, 0.5), m, 1);
     expect(outwardShare(w, 13, 4.75, 4)).toBe(1);
   });
+
+  it('writes the sway weight into the colour alpha, and 0 for rigid parts', () => {
+    const w = new MeshWriter();
+    const m = newAffine();
+    m.set([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
+    const rigid = box(0, 0, 0, 1, 1, 1);
+    const leafy = { ...rigid, sway: new Uint8Array(rigid.position.length / 3).fill(200) };
+    w.stamp(rigid, m, 1);
+    w.stamp(leafy, m, 1);
+    const alpha = w.col.filter((_, i) => i % 4 === 3);
+    const half = alpha.length / 2;
+    expect(alpha.slice(0, half).every(a => a === 0)).toBe(true);
+    expect(alpha.slice(half).every(a => a === 200)).toBe(true);
+  });
 });
 
 const ground = () => 2;
@@ -161,12 +175,12 @@ function flatWorld() {
     hill: new Uint8Array(n).fill(60),
     mtn: new Uint8Array(n),
   };
-  return createWorld(1, macro);
+  return createWorld(1, macro, []);
 }
 
 describe('buildChunk', () => {
   const data: Chunk = {
-    v: 2,
+    v: FORMAT_VERSION,
     plots: [
       [0, 0, 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'],
       [1, 1, 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb'],
@@ -187,6 +201,24 @@ describe('buildChunk', () => {
     expect(m.props.position.length).toBeGreaterThan(0);
     const buffers = transferables(m);
     expect(new Set(buffers).size).toBe(buffers.length);
+  });
+
+  it('gives plot borders and signs solid boxes along their edges', () => {
+    const m = buildChunk(flatWorld(), templates, data, 0, 0, 0);
+    const boxes = [];
+    for (let i = 0; i < m.solids.length; i += SOLID_STRIDE) {
+      if (m.solids[i] === SOLID.BOX) {
+        boxes.push(m.solids.subarray(i, i + SOLID_STRIDE));
+      }
+    }
+    // per plot: five border pieces (the gate splits the front) and a sign
+    expect(boxes.length).toBeGreaterThanOrEqual(2 * 6);
+    for (const [, , y, , hx, hy, hz] of boxes) {
+      expect(hx).toBeGreaterThan(0);
+      expect(hy).toBeGreaterThan(0);
+      expect(hz).toBeGreaterThan(0);
+      expect(y).toBeGreaterThan(hy);
+    }
   });
 
   it('skips the heightfield and colliders away from the player', () => {

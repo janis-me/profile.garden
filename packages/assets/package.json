@@ -7,7 +7,9 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "pack:ground": "node scripts/pack-ground.ts",
+    "credits": "node scripts/credits.ts"
   },
   "dependencies": {
     "@profile-garden/core": "workspace:*",

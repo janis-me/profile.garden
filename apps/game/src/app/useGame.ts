@@ -20,8 +20,10 @@ export function useGame(settings: Settings, templates: TemplateSet | null): Game
     let loaded: WorldData | null = null;
     loadWorld(settings, m => !cancelled && setState({ phase: 'loading', message: m }))
       .then(w => {
-        loaded = w;
-        if (!cancelled) {
+        if (cancelled) {
+          w.signs.dispose();
+        } else {
+          loaded = w;
           setWorld(w);
         }
       })
@@ -29,6 +31,7 @@ export function useGame(settings: Settings, templates: TemplateSet | null): Game
     return () => {
       cancelled = true;
       loaded?.signs.dispose();
+      setWorld(null);
     };
   }, [settings]);
 
@@ -40,10 +43,10 @@ export function useGame(settings: Settings, templates: TemplateSet | null): Game
     let game: Game | null = null;
     setState({ phase: 'loading', message: 'preparing the world' });
     startStreaming(world, settings, templates)
-      .then(manager => {
-        game = { ...world, manager };
+      .then(streaming => {
+        game = { ...world, ...streaming };
         if (cancelled) {
-          manager.dispose();
+          streaming.dispose();
         } else {
           setState({ phase: 'ready', game });
         }
@@ -51,7 +54,7 @@ export function useGame(settings: Settings, templates: TemplateSet | null): Game
       .catch((e: unknown) => !cancelled && setState({ phase: 'error', message: message(e) }));
     return () => {
       cancelled = true;
-      game?.manager.dispose();
+      game?.dispose();
     };
   }, [world, templates, settings]);
 

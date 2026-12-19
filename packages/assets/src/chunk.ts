@@ -2,7 +2,7 @@
 // mesh, sign anchors and physics shapes. A chunk never appears without its fences or signs.
 import { type Chunk, RENDER_CHUNK } from '@profile-garden/core';
 import { buildGrid, chunkFeatures, createCtx, FEATURE_KINDS, K, STRIDE, type World } from '@profile-garden/worldgen';
-import { PLACEMENTS, stampFeatures } from './placement.ts';
+import { type Ground, PLACEMENTS, type Placement, stampFeatures } from './placement.ts';
 import { MeshWriter, type TemplateSet } from './template.ts';
 import { LODS, surfaceHeight, type TerrainMesh, terrainMesh } from './terrain.ts';
 
@@ -21,7 +21,7 @@ export interface SignAnchor {
 export interface PropMesh {
   position: Float32Array;
   normal: Float32Array;
-  /** Linear rgba bytes. */
+  /** Linear rgb bytes and the sway weight (template.ts), 4 per vertex. */
   color: Uint8Array;
 }
 
@@ -34,7 +34,10 @@ export interface ChunkMesh {
   signs: SignAnchor[];
   /** LOD 0 only: terrain heights in Rapier heightfield order (column major, index z + x * n). */
   heightfield: Float32Array | null;
-  /** LOD 0 only: [shape (0 cylinder, 1 ball), x, y, z, radius, half height] per trunk or boulder. */
+  /**
+   * LOD 0 only: the physics shapes of the props, SOLID_STRIDE floats each: shape (SOLID), centre x, y, z, then
+   * cylinder: radius, half height; ball: radius; box: half extents x, y, z and the rotation about +y (rad).
+   */
   solids: Float32Array;
   stats: { instances: number; triangles: number };
 }
@@ -43,7 +46,8 @@ const PLACEMENT_BY_KIND = FEATURE_KINDS.map(k => PLACEMENTS[k.name]);
 
 /** Height of the sign's label centre above the pad. */
 const SIGN_LABEL_Y = 1.75;
-export const SOLID_STRIDE = 6;
+export const SOLID_STRIDE = 8;
+export const SOLID = { CYLINDER: 0, BALL: 1, BOX: 2 } as const;
 
 export function buildChunk(
   world: World,
@@ -68,6 +72,7 @@ export function buildChunk(
 
   // features stand on the rendered surface of this LOD; trunks sink 0.3 m into it
   const ground = (x: number, z: number) => surfaceHeight(terrain, segs, RENDER_CHUNK, x, z);
+  const worldGround: Ground = (wx, wz) => ground(wx - x0, wz - z0);
   const b = new MeshWriter();
   const triangles = stampFeatures(b, templates, PLACEMENT_BY_KIND, inst, x0, z0, lod, ground);
   const stats = { instances: inst.length / STRIDE, triangles };
@@ -85,8 +90,9 @@ export function buildChunk(
         const nz = inst[k + 5] / l;
         signs.push({ x: x + nx * 0.05, y: inst[k + 2] + SIGN_LABEL_Y, z: z + nz * 0.05, nx, nz, did: plot[2] });
       }
-    } else if (lod === 0) {
-      addSolid(solids, kind, x, ground(x - x0, z - z0), z, inst[k + 6]);
+    }
+    if (lod === 0) {
+      addSolid(solids, PLACEMENT_BY_KIND[kind], inst, k, worldGround);
     }
   }
   return {
@@ -102,13 +108,49 @@ export function buildChunk(
   };
 }
 
-function addSolid(out: number[], kind: number, x: number, y: number, z: number, scale: number): void {
-  const k = FEATURE_KINDS[kind];
-  const collider = 'collider' in k ? k.collider : undefined;
-  if (collider === 'trunk') {
-    out.push(0, x, y + 1.5, z, (kind === K.FRUIT_TREE ? 0.18 : 0.32) * scale, 1.5);
-  } else if (collider === 'ball') {
-    out.push(1, x, y + 0.15 * scale, z, 0.75 * scale, 0);
+/** The physics shape of instance k (world coordinates) as one row of `solids`. */
+function addSolid(out: number[], placement: Placement, inst: Float32Array, k: number, ground: Ground): void {
+  const solid = placement.solid?.(inst[k + 7]);
+  if (!solid) {
+    return;
+  }
+  const { rule } = placement;
+  const x = inst[k + 1];
+  const z = inst[k + 3];
+  const ax = inst[k + 4];
+  const az = inst[k + 5];
+  const scale = inst[k + 6];
+  // Rapier turns local +x to (cos a, 0, -sin a) for a rotation a about +y
+  const yaw = Math.atan2(-az, ax);
+  if (rule.shape === 'edge') {
+    if (solid.shape !== 'wall') {
+      return;
+    }
+    const follow = rule.follow(inst[k + 7]);
+    const ya = follow ? ground(x, z) : inst[k + 2];
+    const yb = follow ? ground(x + ax, z + az) : inst[k + 2];
+    const base = Math.min(ya, yb);
+    const half = (scale + Math.abs(ya - yb)) / 2;
+    const len = Math.hypot(ax, az);
+    out.push(SOLID.BOX, x + ax / 2, base + half, z + az / 2, len / 2, half, solid.thickness / 2, yaw);
+    return;
+  }
+  const y = rule.base === 'ground' ? ground(x, z) : inst[k + 2];
+  switch (solid.shape) {
+    case 'cylinder': {
+      const half = (solid.height * scale) / 2;
+      out.push(SOLID.CYLINDER, x, y + half, z, solid.radius * scale, half, 0, 0);
+      break;
+    }
+    case 'ball':
+      out.push(SOLID.BALL, x, y + solid.lift * scale, z, solid.radius * scale, 0, 0, 0);
+      break;
+    case 'box': {
+      const [sx, sy, sz] = solid.size;
+      out.push(SOLID.BOX, x, y + (sy * scale) / 2, z, (sx * scale) / 2, (sy * scale) / 2, (sz * scale) / 2, yaw);
+      break;
+    }
+    default:
   }
 }
 
@@ -128,8 +170,8 @@ export function transferables(m: ChunkMesh): ArrayBuffer[] {
   const views = [
     m.terrain.position,
     m.terrain.normal,
-    m.terrain.weights,
     m.terrain.tint,
+    m.terrain.control,
     m.props.position,
     m.props.normal,
     m.props.color,

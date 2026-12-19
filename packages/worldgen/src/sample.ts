@@ -1,12 +1,13 @@
 // Layer "ground": height and ground fields at a world point, combining the layers in order:
 //   terrain (natural height, climate) -> districts (city weight, farmland weight from the macro distance)
-//   -> streets and lots (city.ts) -> fields (fields.ts) -> roads.
+//   -> streets and lots (city.ts) -> fields (fields.ts) -> planned land (landforms.ts) -> roads.
 // Features and scatter read the result through `sample` (directly or via the rule grid).
 import { type P2, ROAD_FALLOFF, toLattice } from '@profile-garden/core';
 import { type BiomeBlend, newBlend } from './biomes.ts';
 import { cityGround, cityWeight } from './city.ts';
 import type { Ctx } from './ctx.ts';
 import { EDGE, FIELD, FIELD_KINDS, fieldKind, type NearestEdge, nearestEdge, newParcel, parcelAt } from './fields.ts';
+import { greenWeight, spawnDistance, spawnGround } from './landforms.ts';
 import { LOT } from './lots.ts';
 import { type MacroSample, newMacroSample, sampleMacro } from './macro.ts';
 import { clamp01, smooth } from './math.ts';
@@ -32,6 +33,11 @@ export interface Sample {
   /** Top surface painted by lots, fields and dirt streets, and its coverage. */
   surf: number;
   cover: number;
+  /** A small surface painted over the lot surface (garden paths and beds, worn paths), and its coverage. */
+  mark: number;
+  markCover: number;
+  /** Edge wobble of painted surfaces near the city, about -1 to 1 (noise.edges). */
+  jitter: number;
   farm: number;
   /** Field kind, or -1. */
   field: number;
@@ -54,6 +60,9 @@ export function newSample(): Sample {
     lot: 0,
     surf: 0,
     cover: 0,
+    mark: 0,
+    markCover: 0,
+    jitter: 0,
     farm: 0,
     field: -1,
     fieldEdge: 0,
@@ -81,6 +90,7 @@ export function sample(ctx: Ctx, x: number, z: number, s: Sample): Sample {
   const near = ms.dist < FARM_MAX;
   if (near) {
     toLattice(world.seed, x, z, lp);
+    s.jitter = world.noise.edges(x, z);
   }
   const city = ms.dist < CITY_MAX ? cityWeight(ctx, lp.x, lp.z) : 0;
   let h: number;
@@ -92,11 +102,17 @@ export function sample(ctx: Ctx, x: number, z: number, s: Sample): Sample {
     s.paved *= city;
     s.pad *= city;
     s.cover *= city;
+    s.markCover *= city;
   } else {
     h = naturalWith(world.noise, x, z, ms, s.blend.amp);
   }
+  const sp = world.spawn;
+  const sd = sp ? spawnDistance(sp, x, z) : -1;
   if (near && ms.dist > FARM_MIN && s.city < 1) {
-    fields(world, x, z, ms, s);
+    fields(world, x, z, ms, s, sp ? greenWeight(sp, sd) : 0);
+  }
+  if (sp && sd >= 0) {
+    spawnGround(sp, world.noise, x, z, sd, s);
   }
   h = roads(ctx, x, z, h, s);
   s.h = Math.fround(h);
@@ -115,6 +131,9 @@ function reset(s: Sample): void {
   s.lot = LOT.NONE;
   s.surf = SURF.NONE;
   s.cover = 0;
+  s.mark = SURF.NONE;
+  s.markCover = 0;
+  s.jitter = 0;
   s.field = -1;
   s.fieldEdge = 1e9;
   s.edgeKind = EDGE.OPEN;
@@ -132,9 +151,9 @@ function farmWeight(world: World, x: number, z: number, m: MacroSample): number 
 const parcel = newParcel();
 const edge: NearestEdge = { d: 0, kind: 0 };
 
-/** Fields where the city has faded: parcel, field kind, border distance and the painted surface. */
-function fields(world: World, x: number, z: number, m: MacroSample, s: Sample): void {
-  const farm = farmWeight(world, x, z, m) * (1 - s.city);
+/** Fields where the city and the spawn green (weight `green`) leave room: parcel, field kind, border distance and the painted surface. */
+function fields(world: World, x: number, z: number, m: MacroSample, s: Sample, green: number): void {
+  const farm = farmWeight(world, x, z, m) * (1 - s.city) * (1 - green);
   s.farm = farm;
   if (farm <= 0.02) {
     return;
@@ -150,10 +169,10 @@ function fields(world: World, x: number, z: number, m: MacroSample, s: Sample): 
   }
   if (edge.kind === EDGE.TRACK && edge.d < TRACK_WIDTH) {
     s.surf = SURF.DIRT;
-    s.cover = farm * smooth(clamp01((TRACK_WIDTH - edge.d) / 0.6));
+    s.cover = farm * smooth(clamp01((TRACK_WIDTH - edge.d + s.jitter * 0.5) / 0.6));
   } else if (fk !== FIELD.COPSE) {
     s.surf = FIELD_KINDS[fk].surface;
-    s.cover = farm * smooth(clamp01((edge.d - 1.2) / 1.5));
+    s.cover = farm * smooth(clamp01((edge.d - 1.2 + s.jitter * 0.6) / 1.5));
   }
 }
 

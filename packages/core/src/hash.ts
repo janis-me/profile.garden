@@ -17,6 +17,12 @@ export function hash32(seed: number, x: number, z: number, salt: number): number
 /** A 32-bit hash mapped to [0, 1). */
 export const hash01 = (h: number): number => h / 4294967296;
 
+/** A seeded random function: k -> [0, 1), from the hash of a seed and a salt. */
+export const rand =
+  (seed: number, salt: number) =>
+  (k: number): number =>
+    hash01(hash32(seed, k, 0, salt));
+
 const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
 

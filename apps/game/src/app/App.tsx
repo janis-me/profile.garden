@@ -1,8 +1,10 @@
 import type { TemplateSet } from '@profile-garden/assets';
 import { Canvas, extend, type ThreeToJSXElements, useFrame, useThree } from '@react-three/fiber';
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three/webgpu';
 import { TemplateBaker } from '../assets/TemplateBaker.tsx';
+import { Atmosphere } from '../look/Atmosphere.tsx';
+import { createRenderPipeline, type PostOptions } from '../look/postprocessing.ts';
 import { FlyCamera } from '../player/FlyCamera.tsx';
 import type { Settings } from '../settings.ts';
 import { World } from '../world/World.tsx';
@@ -20,10 +22,7 @@ extend(THREE as never);
 // physics and the character controller are large and only needed for walking
 const Walker = lazy(() => import('../player/Walker.tsx').then(m => ({ default: m.Walker })));
 
-const SKY = new THREE.Color('#b9d3e6');
-/** Fog starts and ends at these shares of the view distance; the far plane sits a little beyond. */
-const FOG_NEAR = 0.68;
-const FOG_FAR = 1.03;
+/** The far plane sits a little beyond the view distance, where the fog is already opaque. */
 const FAR_PLANE = 1.2;
 
 export function App({ settings }: { settings: Settings }) {
@@ -32,11 +31,14 @@ export function App({ settings }: { settings: Settings }) {
   const state = useGame(settings, templates);
 
   const view = settings.viewDistance;
+  const high = settings.quality === 'high';
+  const post = useMemo<PostOptions>(() => ({ ao: high, smaa: high }), [high]);
   const createRenderer = useCallback(
     async (props: object) => {
       const renderer = new THREE.WebGPURenderer({
         ...(props as ConstructorParameters<typeof THREE.WebGPURenderer>[0]),
-        antialias: true,
+        // anti-aliasing happens in post (SMAA or FXAA), after the scene pass
+        antialias: false,
         forceWebGL: settings.forceWebGL,
         powerPreference: 'high-performance',
       });
@@ -50,11 +52,10 @@ export function App({ settings }: { settings: Settings }) {
       <Canvas
         camera={{ fov: 60, near: 0.5, far: view * FAR_PLANE }}
         gl={createRenderer}
-        scene={{ background: SKY, fog: new THREE.Fog(SKY, view * FOG_NEAR, view * FOG_FAR) }}
+        shadows={high ? 'percentage' : false}
       >
-        <hemisphereLight args={['#dfefff', '#6b5a3a', 1.4]} />
-        <directionalLight position={[300, 400, 150]} intensity={2.2} color="#fff2dc" />
-        <RenderLoop stats={stats} />
+        <Atmosphere viewDistance={view} shadows={high} />
+        <RenderLoop stats={stats} post={post} />
         {templates === null && <TemplateBaker onBaked={setTemplates} />}
         {state.phase === 'ready' && <Scene game={state.game} settings={settings} />}
       </Canvas>
@@ -70,7 +71,7 @@ export function App({ settings }: { settings: Settings }) {
 function Scene({ game, settings }: { game: Game; settings: Settings }) {
   return (
     <>
-      <World manager={game.manager} signs={game.signs} player={game.player} />
+      <World manager={game.manager} cover={game.cover} signs={game.signs} player={game.player} />
       {settings.mode === 'walk' ? (
         <Suspense fallback={null}>
           <Walker manager={game.manager} player={game.player} />
@@ -83,11 +84,14 @@ function Scene({ game, settings }: { game: Game; settings: Settings }) {
 }
 
 /**
- * Renders the frame itself (a frame callback with a priority replaces R3F's own render), so the renderer's counters can be
- * read right after the render, before the next frame resets them.
+ * Renders the frame itself through the post-processing pipeline (a frame callback with a priority replaces R3F's own
+ * render), so the renderer's counters can be read right after the render, before the next frame resets them.
  */
-function RenderLoop({ stats }: { stats: FrameStats }) {
+function RenderLoop({ stats, post }: { stats: FrameStats; post: PostOptions }) {
   const { gl, scene, camera } = useThree();
+  const renderer = gl as unknown as THREE.WebGPURenderer;
+  const pipeline = useMemo(() => createRenderPipeline(renderer, scene, camera, post), [renderer, scene, camera, post]);
+  useEffect(() => () => pipeline.dispose(), [pipeline]);
   useEffect(() => {
     if (!import.meta.env.DEV) {
       return;
@@ -95,16 +99,15 @@ function RenderLoop({ stats }: { stats: FrameStats }) {
     // automated screenshots: page.screenshot() does not capture a WebGPU canvas in headless Chromium
     const w = window as { __capture?: () => string };
     w.__capture = () => {
-      gl.render(scene, camera);
-      return gl.domElement.toDataURL('image/png');
+      pipeline.render();
+      return renderer.domElement.toDataURL('image/png');
     };
     return () => {
       delete w.__capture;
     };
-  }, [gl, scene, camera]);
+  }, [renderer, pipeline]);
   useFrame((_, delta) => {
-    gl.render(scene, camera);
-    const renderer = gl as unknown as THREE.WebGPURenderer;
+    pipeline.render();
     const backend = renderer.backend as { isWebGPUBackend?: boolean };
     stats.backend = backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2';
     stats.fps = stats.fps * 0.95 + (1 / Math.max(delta, 1e-3)) * 0.05;

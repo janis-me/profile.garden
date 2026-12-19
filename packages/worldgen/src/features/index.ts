@@ -1,7 +1,7 @@
 // Features of one render chunk: everything placed on the ground, as one instance list (layout in kinds.ts).
 // Generators run in layer order and each reads only (seed, macro, chunk data) and earlier layers:
 //   plots (borders, signs, retaining walls) -> lots (squares, ponds, parks, allotments) -> street furniture
-//   -> fields (hedgerows, walls, orchards, farms) -> scatter.
+//   -> fields (hedgerows, walls, orchards, farms) -> the spawn green -> scatter.
 // Ownership: plot and cell features belong to the chunk that contains the warped cell centre, all others to the chunk
 // that contains their own (start) point. Every input of a feature lies in the chunk file's ring (CHUNK_RING), so
 // neighbouring chunks agree.
@@ -14,6 +14,7 @@ import { fieldFeatures } from './fields.ts';
 import { lotFeatures } from './lots.ts';
 import { type PlotRef, plotFeatures } from './plots.ts';
 import { scatter } from './scatter.ts';
+import { spawnFeatures } from './spawn.ts';
 import { streetFurniture } from './streets.ts';
 
 export type { PlotRef } from './plots.ts';
@@ -41,6 +42,7 @@ export function chunkFeatures(ctx: Ctx, x0: number, z0: number, size: number, pl
     }
   }
   fieldFeatures(e, rules, x0 - MARGIN, z0 - MARGIN, x0 + size + MARGIN, z0 + size + MARGIN);
+  spawnFeatures(ctx, e, rules);
   scatter(ctx, rules, x0, z0, size, e.out);
   return new Float32Array(e.out);
 }

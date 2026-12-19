@@ -1,6 +1,7 @@
 // Layer "terrain": natural height and climate from the seed and the macro raster, before any city, field or road.
-import type { Macro } from '@profile-garden/core';
+import type { Landform, Macro } from '@profile-garden/core';
 import { type BiomeBlend, blendBiomes, newBlend } from './biomes.ts';
+import { type SpawnLandform, spawnOf } from './landforms.ts';
 import { type MacroSample, newMacroSample, sampleMacro } from './macro.ts';
 import { clamp01, smooth } from './math.ts';
 import { createNoise, type Noise } from './noise.ts';
@@ -9,10 +10,13 @@ export interface World {
   readonly seed: number;
   readonly noise: Noise;
   readonly macro: Macro;
+  /** Planned land from the manifest (landforms.ts). */
+  readonly landforms: readonly Landform[];
+  readonly spawn: SpawnLandform | null;
 }
 
-export function createWorld(seed: number, macro: Macro): World {
-  return { seed, noise: createNoise(seed), macro };
+export function createWorld(seed: number, macro: Macro, landforms: readonly Landform[]): World {
+  return { seed, noise: createNoise(seed), macro, landforms, spawn: spawnOf(landforms) };
 }
 
 const HILLS_AMP = 14;

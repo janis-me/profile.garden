@@ -6,6 +6,7 @@ import type { ComponentType } from 'react';
 import { Fence, Hedge, Wall } from './borders.tsx';
 import { Barn, Shed } from './buildings.tsx';
 import { Bench, Fountain, Lamp, Pond, Sign } from './furniture.tsx';
+import { Birdbath, FlowerRow, Flowers, Reeds, Table, VegRow } from './garden.tsx';
 import type { AssetProps } from './parts.tsx';
 import { Boulder, Rock } from './stones.tsx';
 import { Broadleaf, Bush, Conifer, FruitTree } from './trees.tsx';
@@ -27,4 +28,10 @@ export const ASSET_COMPONENTS: Readonly<Record<FeatureKindName, ComponentType<As
   pond: Pond,
   barn: Barn,
   shed: Shed,
+  flowers: Flowers,
+  flower_row: FlowerRow,
+  veg_row: VegRow,
+  table: Table,
+  birdbath: Birdbath,
+  reeds: Reeds,
 };

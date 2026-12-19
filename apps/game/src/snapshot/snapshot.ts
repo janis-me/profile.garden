@@ -10,6 +10,7 @@ import {
   didShard,
   didShardFile,
   didShardSchema,
+  FORMAT_VERSION,
   type Labels,
   labelsSchema,
   type Manifest,
@@ -42,6 +43,13 @@ export async function loadSnapshot(url: string, fetchFn: Fetch = fetch): Promise
     get(new URL('labels.json', url).href, fetchFn).then(r => r.json()),
     get(new URL('macro.bin', url).href, fetchFn).then(r => r.arrayBuffer()),
   ]);
+  // Check the format first: a snapshot of another format fails the schema with an error that does not say why.
+  const format = (manifestJson as { formatVersion?: unknown }).formatVersion;
+  if (format !== FORMAT_VERSION) {
+    throw new Error(
+      `snapshot at ${url} has format ${String(format)}, this game reads format ${FORMAT_VERSION}; re-bake it`,
+    );
+  }
   const manifest = manifestSchema.parse(manifestJson);
   if (manifest.worldSpecVersion !== WORLD_SPEC_VERSION || manifest.worldgenVersion !== WORLDGEN_VERSION) {
     throw new Error(

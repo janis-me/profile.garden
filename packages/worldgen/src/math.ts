@@ -16,3 +16,31 @@ export function pickWeighted(weights: readonly number[], total: number, r: numbe
   }
   return fallback;
 }
+
+/** Twelve unit directions, 30 degrees apart (no trigonometry in worldgen). */
+export const RING = [
+  [1, 0],
+  [0.866, 0.5],
+  [0.5, 0.866],
+  [0, 1],
+  [-0.5, 0.866],
+  [-0.866, 0.5],
+  [-1, 0],
+  [-0.866, -0.5],
+  [-0.5, -0.866],
+  [0, -1],
+  [0.5, -0.866],
+  [0.866, -0.5],
+] as const;
+
+/** Eight unit directions, 45 degrees apart. */
+export const RING8 = [
+  [1, 0],
+  [Math.SQRT1_2, Math.SQRT1_2],
+  [0, 1],
+  [-Math.SQRT1_2, Math.SQRT1_2],
+  [-1, 0],
+  [-Math.SQRT1_2, -Math.SQRT1_2],
+  [0, -1],
+  [Math.SQRT1_2, -Math.SQRT1_2],
+] as const;

@@ -7,6 +7,8 @@ export interface TemplatePart {
   normal: Float32Array;
   /** Linear rgb bytes, 3 per vertex. */
   color: Uint8Array;
+  /** How much each vertex moves in the wind, 0 (rigid) to 255; one byte per vertex. Absent: rigid. */
+  sway?: Uint8Array;
 }
 
 /**
@@ -30,7 +32,10 @@ export type Affine = Float64Array;
 
 export const newAffine = (): Affine => new Float64Array(12);
 
-/** Appends transformed copies of template parts to one merged, vertex-coloured triangle list. */
+/**
+ * Appends transformed copies of template parts to one merged, vertex-coloured triangle list. The colour's fourth byte
+ * carries the vertex's sway weight for the wind shader.
+ */
 export class MeshWriter {
   public readonly pos: number[] = [];
   public readonly nor: number[] = [];
@@ -40,7 +45,7 @@ export class MeshWriter {
   /** Appends `part` transformed by `m`, colours multiplied by `tint`. */
   public stamp(part: TemplatePart, m: Affine, tint: number): void {
     this.normalMatrix(m);
-    const { position: p, normal: q, color: c } = part;
+    const { position: p, normal: q, color: c, sway } = part;
     const n = this.n;
     for (let v = 0; v < p.length / 3; v++) {
       const x = p[v * 3];
@@ -63,7 +68,7 @@ export class MeshWriter {
         Math.min(255, Math.round(c[v * 3] * tint)),
         Math.min(255, Math.round(c[v * 3 + 1] * tint)),
         Math.min(255, Math.round(c[v * 3 + 2] * tint)),
-        255,
+        sway ? sway[v] : 0,
       );
     }
   }

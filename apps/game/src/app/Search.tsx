@@ -1,6 +1,6 @@
 // Go to an account's plot by handle or DID. "/" focuses the field, Enter jumps, Escape leaves it.
 import { type SyntheticEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { groundAt } from '../snapshot/ground.ts';
+import { groundAt } from '../snapshot/groundHeight.ts';
 import { resolveSpawn } from '../snapshot/spawn.ts';
 import type { WorldData } from './load.ts';
 

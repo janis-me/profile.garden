@@ -17,6 +17,7 @@ import {
 import { blockRow, type Ctx } from '../ctx.ts';
 import { FIELD, fieldKind, newParcel, parcelAt } from '../fields.ts';
 import { K } from '../kinds.ts';
+import { greenWeight, spawnDistance } from '../landforms.ts';
 import { isPlotLot, LOT } from '../lots.ts';
 import { clamp01, smooth } from '../math.ts';
 import type { RuleGrid, Rules } from '../rulegrid.ts';
@@ -47,7 +48,7 @@ const la = newLocated();
 const lb = newLocated();
 const parcel = newParcel();
 
-/** Lattice use at a world point: plot pads, pad edges, fence lines, squares and ponds stay clear. */
+/** Lattice use at a world point: plot pads, pad edges, fence lines, squares, ponds and commons stay clear. */
 function latticeUse(ctx: Ctx, x: number, z: number): number {
   toLattice(ctx.world.seed, x, z, lp);
   locate(AXIS_X, lp.x, la);
@@ -69,6 +70,10 @@ function latticeUse(ctx: Ctx, x: number, z: number): number {
   const iz = Math.floor(lb.off / CELL);
   if (((row.mask >> (ix + BLOCK_X * iz)) & 1) === 1) {
     return USE.PLOT;
+  }
+  // empty cells of house blocks are commons, which place their own trees (commons.ts)
+  if (row.lot === LOT.HOUSES) {
+    return USE.CLEAR;
   }
   // keep 2 m off the neighbouring fences and walls
   const ex = la.off - ix * CELL;
@@ -232,6 +237,11 @@ function place(ctx: Ctx, rules: RuleGrid, layer: Layer, h0: number, gx: number, 
     p = bushDensity(ctx, site);
   } else {
     p = stoneDensity(site, layer.kind);
+  }
+  const sp = ctx.world.spawn;
+  if (sp) {
+    // the spawn green stays open; its own trees come from features/spawn.ts
+    p *= 1 - greenWeight(sp, spawnDistance(sp, x, z));
   }
   if (keep >= p) {
     return;

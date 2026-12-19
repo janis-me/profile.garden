@@ -16,7 +16,7 @@ without touching the others. Only placement knows about density and world size; 
 | Similarity  | B: vectors, cosine = alike                     | two-sided TF-IDF SVD of the follow graph                         |
 | Grouping    | C: nested groups region > city > neighbourhood | Leiden on a 15-NN graph, levels aggregated bottom-up             |
 | Arrangement | D: 2D points, unitless                         | openTSNE on the kNN graph                                        |
-| Placement   | E: one unique lattice cell per account         | global scale, even empty cells, per-block LAP                    |
+| Placement   | E: one lattice cell per account, landforms     | global scale, planned empty space and spawn, per-block LAP       |
 | Naming      | L: names and keywords per group                | anchor-account cards, named by an LLM agent, reviewed by a human |
 | Bake        | F: snapshot (manifest, chunk files, labels)    | TypeScript, uses worldgen for baked heights                      |
 
@@ -52,8 +52,9 @@ Measured on 2.43M accounts, one machine (32 threads, 30 GB RAM, CPU only): about
 - Grouping: resolutions 20 / 5 / 0.5 give 591 neighbourhoods (median 3.6k accounts), 245 cities and 84 regions.
   Choose resolutions with a resolution scan and several seeds, not by eye. Neighbourhood borders are partly arbitrary
   (seed-to-seed ARI 0.56); accepted, because plot positions do not depend on them.
-- Placement: 16 m plots, occupancy 0.7. The world is about 51 x 50 km (world spec 2). 56 % of each account's 10
-  nearest neighbours in the arrangement stay among its 10 nearest plots.
+- Placement: 16 m plots, occupancy 0.9: most of the empty land is whole empty blocks spread evenly, the rest single
+  empty cells, and a spawn green near the middle on a border between cities (landforms). The world is about 44 x 43 km
+  (world spec 2). 56 % of each account's 10 nearest neighbours in the arrangement stay among its 10 nearest plots.
 - Naming: groups are described by anchor accounts (accounts the members follow, scored with c-TF-IDF, with reach),
   not by their most famous members. Topics come from Bluesky's own interest categories. A Claude Code agent on Haiku
   writes names from the cards; the owner reviews them; corrections live in an overrides file.
@@ -76,6 +77,10 @@ Measured on 2.43M accounts, one machine (32 threads, 30 GB RAM, CPU only): about
   feature kind is one registry row, one generator line and one asset in `@profile-garden/assets`; the asset registry
   is typed by kind, so a missing asset does not compile. The bake keeps only what needs global context or is
   expensive: block heights (relaxed to a 5 % street slope), plot masks, roads, the macro raster, labels.
+- Landforms: land that placement plans for the world rather than for an account (`landforms.json` in contract E,
+  `manifest.landforms` in world meters, snapshot format 3). Each kind is planned by placement, shaped at large scale
+  by the bake (macro raster, roads) and finished by worldgen (`landforms.ts` and a feature generator). The only kind
+  so far is the spawn green, where new players start (`spawnStart`).
 - Determinism: all gameplay-relevant world generation runs on the CPU in TypeScript and may use only `+ - * /`,
   `sqrt`, the floor family, `Math.fround` and `Math.imul`. `Math.sin`, `cos`, `pow`, `hypot` and `**` differ between
   JS engines. Noise is a vendored FastNoise Lite. The golden hash is identical in Node, Chromium and Firefox
@@ -85,7 +90,15 @@ Measured on 2.43M accounts, one machine (32 threads, 30 GB RAM, CPU only): about
 ## Game
 
 - three.js with `WebGPURenderer` and its automatic WebGL2 fallback, all shaders in TSL. React Three Fiber 9 (v10 is
-  in beta and not yet supported by the Rapier bindings). No post-processing in v1.
+  in beta and not yet supported by the Rapier bindings). Post-processing uses three's own `RenderPipeline` (GTAO,
+  bloom, a colour grade, SMAA), which runs on both backends; `@react-three/postprocessing` is WebGL-only and not used.
+  `?quality=low` turns off shadows, AO, grass and SMAA (FXAA instead).
+- Ground: worldgen writes a control map per chunk (two strongest of seven ground materials, their share, flags), packed
+  into one atlas texture. The terrain material blends the two materials by height, with normal maps, world-space UVs
+  and side projection on steep faces. Textures come from `@profile-garden/assets`. Grass blades are one instanced mesh
+  wrapped around the camera; they read height and grass share from a near-ground texture built from the LOD 0
+  chunks. Wind is done in the vertex shader: templates carry a sway weight in the vertex colour alpha (`<Sway>` in
+  the asset components).
 - Character: ecctrl with Rapier, a 1.8 m capsule, jumping, a first-person toggle. ecctrl 2.0.2 does not read drei
   `KeyboardControls`, so keys are forwarded to `setMovement` every frame. Touch controls are in v1 scope.
 - Assets are R3F components (`apps/game/src/assets`, one per feature kind, with detail levels and variants). At
@@ -105,8 +118,8 @@ Measured on 2.43M accounts, one machine (32 threads, 30 GB RAM, CPU only): about
   shard of the DID index, and the player starts or jumps in front of that plot, facing it. Minimap and fast travel
   (planned): Leaflet with `CRS.Simple` over baked image tiles.
 - Measured on an RTX 5070 Ti: about 7 ms to build a chunk in a worker, 1.3 ms of main-thread work per frame. An
-  integrated GPU (Firefox, WebGL2) keeps 60 fps standing but stutters when moving fast; a low quality preset is
-  still missing.
+  integrated GPU (Firefox, WebGL2) keeps 60 fps standing but stutters when moving fast; the low quality preset
+  (`?quality=low`) is not measured on that GPU yet.
 
 ## Backend (decided, not built yet)
 

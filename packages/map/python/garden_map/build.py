@@ -17,6 +17,7 @@ Layout of a build directory:
     groups.parquet    contract C: id, level, parent, size, cohesion
     arrangement.npz   contract D: float64 (n, 2), unitless, longer bbox axis spans [0, 1]
     plots.npz         contract E: int32 (n, 2) lattice cells, unique
+    landforms.json    contract E: land planned for the world, not for an account (the spawn green; placement.py)
     <step>.json       parameters and metrics of each step, for the methods log
 """
 
@@ -146,10 +147,27 @@ def validate_aligned(build: Build) -> list[str]:
         p = build.load("plots").astype(np.int64)
         if len(np.unique(p[:, 0] * (1 << 32) + p[:, 1])) != n:
             raise ContractError("plots: cells are not unique")
+        _validate_landforms(build, p)
     if "membership" in checked:
         _validate_groups(build, build.load("membership"))
         checked.append("groups")
     return checked
+
+
+def _validate_landforms(build: Build, plots: np.ndarray) -> None:
+    """landforms.json belongs to contract E with the plots: known kinds, positive radius, never on a plot cell."""
+    file = build.path("landforms.json")
+    if not file.exists():
+        raise ContractError("landforms: landforms.json is missing; rerun placement")
+    taken = {(int(x), int(z)) for x, z in plots}
+    for f in json.loads(file.read_text())["landforms"]:
+        cell = f.get("cell")
+        if f.get("kind") != "spawn" or not (isinstance(cell, list) and len(cell) == 2):
+            raise ContractError(f"landforms: unknown or malformed entry {f}")
+        if not f.get("radius_m", 0) > 0:
+            raise ContractError(f"landforms: radius_m must be positive in {f}")
+        if tuple(cell) in taken:
+            raise ContractError(f"landforms: {f['kind']} lies on a plot cell {cell}")
 
 
 def _validate_groups(build: Build, membership: np.ndarray) -> None:

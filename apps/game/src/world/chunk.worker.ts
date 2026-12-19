@@ -1,7 +1,7 @@
 // Builds render chunks off the main thread: fetches data chunk files, runs worldgen and the asset registry, and
 // transfers the finished buffers.
 import { buildChunk, type ChunkMesh, type Lod, type TemplateSet, transferables } from '@profile-garden/assets';
-import { type Chunk, type ChunkGrid, DATA_CHUNK, RENDER_CHUNK, readMacro } from '@profile-garden/core';
+import { type Chunk, type ChunkGrid, DATA_CHUNK, type Landform, RENDER_CHUNK, readMacro } from '@profile-garden/core';
 import { createWorld, type World } from '@profile-garden/worldgen';
 import * as Comlink from 'comlink';
 import { ChunkDirectory } from '../snapshot/snapshot.ts';
@@ -44,10 +44,17 @@ export interface BuildResult {
 }
 
 const api = {
-  init(snapshotUrl: string, grid: ChunkGrid, seed: number, macro: ArrayBuffer, assets: TemplateSet): void {
+  init(
+    snapshotUrl: string,
+    grid: ChunkGrid,
+    seed: number,
+    macro: ArrayBuffer,
+    landforms: readonly Landform[],
+    assets: TemplateSet,
+  ): void {
     templates = assets;
     directory = new ChunkDirectory(snapshotUrl, grid);
-    world = createWorld(seed, readMacro(macro));
+    world = createWorld(seed, readMacro(macro), landforms);
   },
 
   async build(cx: number, cz: number, lod: Lod): Promise<BuildResult> {

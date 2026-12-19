@@ -29,6 +29,9 @@ __pycache__/
 packages/map/data/
 **/public/snapshot*
 
+# Downloaded art sources (the packed files in packages/assets are tracked)
+packages/assets/.cache/
+
 # Editors and OS
 .vscode/
 .idea/

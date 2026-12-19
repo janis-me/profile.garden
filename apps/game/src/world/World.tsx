@@ -1,4 +1,4 @@
-// The world in the scene: chunk streaming around the player, name signs, and the water plane.
+// The world in the scene: chunk streaming around the player, ground cover, name signs, and the water plane.
 import { WATER_LEVEL } from '@profile-garden/core';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
@@ -6,6 +6,7 @@ import type * as THREE from 'three/webgpu';
 import type { PlayerState } from '../player/state.ts';
 import type { SignPool } from '../signs/SignPool.ts';
 import type { ChunkManager } from './ChunkManager.ts';
+import type { GroundCover } from './ground/cover.ts';
 
 /** Signs are re-ranked this often (ms) within this radius (m). */
 const SIGN_INTERVAL = 200;
@@ -14,19 +15,28 @@ const SIGN_RADIUS = 80;
 const WATER_SNAP = 64;
 const WATER_SIZE = 2400;
 
-export function World({ manager, signs, player }: { manager: ChunkManager; signs: SignPool; player: PlayerState }) {
-  const { scene } = useThree();
+interface WorldProps {
+  manager: ChunkManager;
+  cover: GroundCover | null;
+  signs: SignPool;
+  player: PlayerState;
+}
+
+export function World({ manager, cover, signs, player }: WorldProps) {
+  const { scene, gl } = useThree();
   const lastSigns = useRef(0);
 
   useEffect(() => {
-    scene.add(manager.group, signs.mesh);
+    const objects = [manager.group, signs.mesh, ...(cover ? [cover.grass] : [])];
+    scene.add(...objects);
     return () => {
-      scene.remove(manager.group, signs.mesh);
+      scene.remove(...objects);
     };
-  }, [scene, manager, signs]);
+  }, [scene, manager, signs, cover]);
 
   useFrame(() => {
-    manager.update(player.x, player.z);
+    manager.update(player.x, player.z, gl as unknown as THREE.WebGPURenderer);
+    cover?.update(manager, player.x, player.z);
     const now = performance.now();
     if (now - lastSigns.current > SIGN_INTERVAL) {
       lastSigns.current = now;
