@@ -1,0 +1,307 @@
+/* The card over a plot and its menu (PlotCard.tsx, CardMenu.tsx), and the editor's panel (EditPanel.tsx). */
+@layer app {
+  .editor {
+    position: fixed;
+    z-index: var(--z-panel);
+    top: var(--space-2);
+    right: var(--space-2);
+    bottom: var(--space-4);
+    width: 344px;
+    max-width: calc(100vw - 28px);
+  }
+
+  .preview {
+    width: 100%;
+    height: 150px;
+    overflow: hidden;
+    background: #cfe6b4;
+    box-shadow: inset 0 -44px 0 #9fce74;
+  }
+
+  /* the anchor follows the gate post (PlotFocus.tsx), the card hangs above it */
+  .plot-card-anchor {
+    position: fixed;
+    z-index: var(--z-hud);
+    top: 0;
+    left: 0;
+    will-change: transform;
+  }
+
+  .plot-card {
+    font: var(--text-m) / 1.1 var(--font-body);
+    font-size-adjust: from-font;
+    color: var(--color-ink);
+    background: var(--color-paper);
+    box-shadow: var(--frame);
+    transform: translate(-50%, calc(-100% - 18px));
+    transform-origin: 50% 100%;
+    animation: card-in 340ms var(--spring) backwards;
+  }
+
+  .plot-card[data-leaving="true"] {
+    animation: card-out 180ms ease-in forwards;
+  }
+
+  /* the peg down to the post, in the frame's wood */
+  .plot-card::after {
+    content: "";
+    position: absolute;
+    top: calc(100% + 2 * var(--px));
+    left: calc(50% - 6px);
+    width: 12px;
+    height: 12px;
+    background:
+      linear-gradient(var(--color-wood), var(--color-wood)) center / 6px 100% no-repeat var(--color-wood-dark);
+  }
+
+  /* the box that changes size between the card's views (CardMenu.tsx animates it) */
+  .plot-card__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    box-sizing: border-box;
+    min-width: 230px;
+    max-width: 320px;
+    padding: var(--space-3);
+    overflow: hidden;
+  }
+
+  .plot-card__head > * {
+    animation: rise 300ms var(--spring) backwards;
+  }
+
+  .plot-card__head > :nth-child(2) {
+    animation-delay: 30ms;
+  }
+
+  .plot-card__name {
+    margin: 0;
+    overflow: hidden;
+    font: var(--text-l) / 1.1 var(--font-title);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .plot-card__handle {
+    display: flex;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--text-s);
+    color: var(--color-ink-muted);
+  }
+
+  .plot-card__badge {
+    color: var(--color-leaf-shade);
+  }
+
+  /* the card's menu: rows with their key first, like an interaction prompt */
+  .menu-title {
+    margin: 0;
+    padding-top: var(--space-2);
+    font-size: var(--text-s);
+    color: var(--color-ink-muted);
+    border-top: var(--px) solid var(--color-paper-line);
+    animation: rise 300ms var(--spring) backwards;
+  }
+
+  .menu-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 340px;
+    margin: 0 calc(-1 * var(--space-2));
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+    scrollbar-color: var(--color-wood) var(--color-paper-raised);
+  }
+
+  .menu-rows > li {
+    animation: rise 300ms var(--spring) backwards;
+  }
+
+  .menu-rows > li:nth-child(2) {
+    animation-delay: 30ms;
+  }
+
+  .menu-rows > li:nth-child(3) {
+    animation-delay: 60ms;
+  }
+
+  .menu-rows > li:nth-child(n + 4) {
+    animation-delay: 90ms;
+  }
+
+  .menu-rows__back {
+    margin-top: var(--space-1);
+    padding-top: var(--space-1);
+    border-top: var(--px) solid var(--color-paper-line);
+  }
+
+  .menu-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    min-width: 230px;
+    padding: 5px var(--space-2);
+    font: inherit;
+    color: var(--color-ink);
+    text-align: left;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .menu-row:hover {
+    background: var(--color-paper-hover);
+  }
+
+  .menu-row:focus-visible {
+    outline: var(--px) solid var(--color-focus);
+    outline-offset: calc(-1 * var(--px));
+  }
+
+  /* the key cap: a fixed column, so the labels line up */
+  .menu-row__key {
+    --px: 2px;
+    --fill: #fffaea;
+    --shade: var(--color-paper-line);
+
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    margin: var(--px) calc(var(--px) + 2px) var(--px) var(--px);
+    padding-bottom: calc(2 * var(--px));
+    font: var(--text-m) / 1 var(--font-body);
+    background: var(--fill);
+    box-shadow:
+      var(--outline),
+      inset 0 calc(-2 * var(--px)) 0 var(--shade);
+    box-sizing: border-box;
+  }
+
+  .menu-row__key:empty {
+    visibility: hidden;
+  }
+
+  .menu-row[data-primary="true"] .menu-row__key {
+    --fill: var(--color-marigold);
+    --shade: var(--color-marigold-shade);
+  }
+
+  .menu-row__icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    font: var(--text-l) / 1 var(--font-title);
+    color: var(--color-on-leaf);
+    background: var(--color-leaf);
+    box-shadow: inset 0 calc(-1 * var(--px)) 0 var(--color-leaf-shade);
+  }
+
+  .menu-row__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .menu-row__detail {
+    overflow: hidden;
+    font-size: var(--text-s);
+    color: var(--color-ink-muted);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .menu-row__more {
+    flex: none;
+    color: var(--color-wood);
+  }
+
+  .menu-row[aria-disabled="true"] {
+    cursor: default;
+  }
+
+  .menu-row[aria-disabled="true"] :is(.menu-row__key, .menu-row__label) {
+    opacity: 0.45;
+  }
+
+  .menu-row[aria-disabled="true"]:hover {
+    background: transparent;
+  }
+
+  /* a key press shows on its row: the key goes down; a row that cannot run shakes */
+  .menu-row[data-pressed="yes"] {
+    background: var(--color-paper-hover);
+  }
+
+  .menu-row[data-pressed="yes"] .menu-row__key {
+    padding: calc(2 * var(--px)) 0 0;
+    box-shadow:
+      var(--outline),
+      inset 0 calc(2 * var(--px)) 0 var(--shade);
+  }
+
+  .menu-row[data-pressed="refused"] {
+    animation: menu-row-refused 200ms ease-out;
+  }
+
+  .menu-loading {
+    margin: 0;
+    font-size: var(--text-s);
+    color: var(--color-ink-muted);
+    animation: fade-in var(--fade);
+  }
+
+  @keyframes menu-row-refused {
+    25% {
+      transform: translateX(-4px);
+    }
+
+    75% {
+      transform: translateX(4px);
+    }
+  }
+
+  @keyframes card-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, calc(-100% + 6px)) scale(0.88);
+    }
+
+    40% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes card-out {
+    to {
+      opacity: 0;
+      transform: translate(-50%, calc(-100% - 8px)) scale(0.94);
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .plot-card,
+    .plot-card[data-leaving="true"],
+    .plot-card__head > *,
+    .menu-title,
+    .menu-rows > li,
+    .menu-row[data-pressed="refused"] {
+      animation: none;
+    }
+  }
+}

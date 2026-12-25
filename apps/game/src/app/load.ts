@@ -106,8 +106,8 @@ export async function startStreaming(
   const editor = new PlotEditor({ snapshot: world.snapshot, player: world.player, layer: plots });
   void editor.init();
   if (import.meta.env.DEV) {
-    // lets browser automation drive the editor without a real sign-in, like __capture in App.tsx
-    (window as { __editor?: PlotEditor }).__editor = editor;
+    // lets browser automation drive the game without a real sign-in, like __capture in App.tsx
+    (window as { __game?: Game }).__game = { ...world, manager, cover: grass, plots, editor, items, dispose };
   }
   if (options.appview) {
     loadPublishedPlots(world.snapshot, plots, undefined, published.signal).catch((e: unknown) =>

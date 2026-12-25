@@ -8,7 +8,7 @@ import { isDid } from '@atcute/lexicons/syntax';
 import type { PlotAnchor } from '@profile-garden/assets';
 import { type AtprotoApp, appsUsed, convoUrl, convoWith } from '@profile-garden/core';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { releaseLook } from '../app/ui.ts';
+import { errorText, notify, releaseLook } from '../app/ui.ts';
 import type { ProfileFeed } from '../profiles/ProfileFeed.ts';
 import type { Profile } from '../profiles/ProfileStore.ts';
 import { type Account, ensureSession } from './auth.ts';
@@ -20,20 +20,12 @@ import { appsOf } from './profileApps.ts';
 import { useStore } from './store.ts';
 
 const PROFILE_POLL_MS = 250;
-/** Length of the fade-out when the player walks away (ms); matches `card-out` in styles.css. */
+/** Length of the fade-out when the player walks away (ms); matches `card-out` in plot.css. */
 const LEAVE_MS = 180;
 
 type View = 'actions' | 'profiles';
 
-export function PlotCard({
-  profiles,
-  editor,
-  onNotice,
-}: {
-  profiles: ProfileFeed;
-  editor: PlotEditor;
-  onNotice: (text: string) => void;
-}) {
+export function PlotCard({ profiles, editor }: { profiles: ProfileFeed; editor: PlotEditor }) {
   const anchor = useFocus(s => s.anchor);
   // the last focused plot stays a moment after the focus is gone, for the fade-out
   const [shown, setShown] = useState(anchor);
@@ -66,7 +58,6 @@ export function PlotCard({
         leaving={leaving}
         profiles={profiles}
         editor={editor}
-        onNotice={onNotice}
       />
     </div>
   );
@@ -90,13 +81,11 @@ function Card({
   leaving,
   profiles,
   editor,
-  onNotice,
 }: {
   anchor: PlotAnchor;
   leaving: boolean;
   profiles: ProfileFeed;
   editor: PlotEditor;
-  onNotice: (text: string) => void;
 }) {
   const profile = useProfile(profiles, anchor.did);
   const account = useStore(editor.store, s => s.account);
@@ -173,13 +162,13 @@ function Card({
             id: 'message',
             key: 'KeyM',
             label: 'Message',
-            detail: account ? 'A chat on Bluesky' : 'Sign in from the menu to send messages',
+            detail: account ? 'A chat on Bluesky' : 'Sign in to message them',
             disabled: !account,
-            run: () => account && void openChat(account, anchor.did, onNotice),
+            run: () => account && void openChat(account, anchor.did),
           },
         ];
     return { id: 'actions', items };
-  }, [profile, view, apps, own, account, anchor.did, editor, onNotice, showActions]);
+  }, [profile, view, apps, own, account, anchor.did, editor, showActions]);
 
   if (!(profile && page)) {
     return null;
@@ -213,7 +202,7 @@ function openTab(url: string): void {
  * Opens the chat with an account on bsky.app. The tab opens at once (a popup opened after an await is blocked) and
  * gets its address when the chat service has answered.
  */
-async function openChat(account: Account, did: string, onNotice: (text: string) => void): Promise<void> {
+async function openChat(account: Account, did: string): Promise<void> {
   if (!isDid(did)) {
     return;
   }
@@ -232,8 +221,6 @@ async function openChat(account: Account, did: string, onNotice: (text: string) 
     }
   } catch (e) {
     tab?.close();
-    onNotice(
-      `Could not open the chat (${e instanceof Error ? e.message : String(e)}). Signing out and in again allows messages.`,
-    );
+    notify(`Could not open the chat (${errorText(e)}). Signing out and in again allows messages.`);
   }
 }

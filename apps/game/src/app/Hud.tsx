@@ -1,67 +1,60 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { EditPanel } from '../plot/EditPanel.tsx';
 import { PlotCard } from '../plot/PlotCard.tsx';
 import { useStore } from '../plot/store.ts';
 import { type UrlOptions, usePrefs } from '../settings.ts';
 import { Button } from '../ui/Button.tsx';
+import { Icon } from '../ui/Icon.tsx';
 import { Kbd } from '../ui/Panel.tsx';
 import type { Game } from './load.ts';
-import { Menu } from './Menu.tsx';
-import { useMenuKeys } from './menuKeys.ts';
 import type { FrameStats } from './stats.ts';
-import { travelTo } from './travel.ts';
-import { useUi } from './ui.ts';
+import { notify, useUi } from './ui.ts';
+import { useWindowKeys } from './windowKeys.ts';
+import { Windows } from './windows/Windows.tsx';
 
-const openMenu = () => useUi.getState().setMenu(true);
+const openHub = () => useUi.getState().openWindow('hub');
 
 export function Hud({ game, stats, options }: { game: Game; stats: FrameStats; options: UrlOptions }) {
-  // the counter restarts the notice's timer when the same text comes again
-  const [notice, setNotice] = useState(game.note === null ? null : { text: game.note, n: 0 });
-  const showNotice = useCallback((t: string) => setNotice(prev => ({ text: t, n: (prev?.n ?? 0) + 1 })), []);
   const editing = useStore(game.editor.store, s => s.phase !== 'off');
   const showStats = usePrefs(s => s.debug.stats);
-  const menu = useUi(s => s.menu);
-  // the free camera has its own controls
-  const lookHint = useUi(s => s.camera === 'walk' && !s.looking && !s.dialog);
-  useMenuKeys(!editing);
-  const goHome = useCallback(() => {
-    const did = game.editor.store.get().account?.did;
-    if (did) {
-      travelTo(game, did)
-        .then(note => note && showNotice(note))
-        .catch((e: unknown) => showNotice(`could not go to your plot: ${e instanceof Error ? e.message : String(e)}`));
+  const windows = useUi(s => s.windows.length > 0);
+  const notice = useUi(s => s.notice);
+  const lookHint = useUi(s => !(s.looking || s.dialog));
+  useWindowKeys(!editing);
+  useEffect(() => {
+    if (game.note !== null) {
+      notify(game.note);
     }
-  }, [game, showNotice]);
+  }, [game]);
   return (
     <>
       {showStats ? <DebugStats game={game} stats={stats} /> : null}
-      {editing || menu ? null : (
+      {editing || windows ? null : (
         <>
           {/* touch screens have no Esc key */}
-          <Button className="menu-button" variant="ghost" onClick={openMenu}>
-            Menu
+          <Button className="menu-button" iconOnly aria-label="Menu" onClick={openHub}>
+            <Icon name="flower" />
           </Button>
-          <PlotCard profiles={game.profiles} editor={game.editor} onNotice={showNotice} />
+          <PlotCard profiles={game.profiles} editor={game.editor} />
           {lookHint ? (
-            <p className="look-hint">
-              Click to look around, <Kbd>Esc</Kbd> for the menu
+            <p className="sign look-hint">
+              Click to look around <Kbd>Esc</Kbd> Menu
             </p>
           ) : null}
         </>
       )}
-      {editing ? <EditHelp /> : null}
+      {editing ? <EditHelp /> : <Windows game={game} />}
       <EditPanel editor={game.editor} geoms={game.items} forceWebGL={options.forceWebGL} />
-      <Menu editor={game.editor} world={game} onHome={goHome} onNotice={showNotice} />
-      {notice !== null && <Notice key={notice.n} text={notice.text} />}
+      {notice === null ? null : <Notice key={notice.n} text={notice.text} />}
     </>
   );
 }
 
 function EditHelp() {
   return (
-    <p className="overlay help">
-      Drag to turn the view, wheel to zoom, right-drag to pan. <Kbd>Q</Kbd> <Kbd>E</Kbd> turn, <Kbd>Del</Kbd> removes,{' '}
-      <Kbd>Ctrl Z</Kbd> undo, <Kbd>Esc</Kbd> back.
+    <p className="sign help">
+      Drag to turn the view, wheel to zoom <Kbd>Q</Kbd> <Kbd>E</Kbd> Turn the item <Kbd>Del</Kbd> Remove{' '}
+      <Kbd>Ctrl Z</Kbd> Undo <Kbd>Esc</Kbd> Back
     </p>
   );
 }
@@ -84,7 +77,7 @@ function DebugStats({ game, stats }: { game: Game; stats: FrameStats }) {
     }, 250);
     return () => clearInterval(id);
   }, [game, stats, camera]);
-  return <pre className="overlay stats">{text}</pre>;
+  return <pre className="sign stats">{text}</pre>;
 }
 
 /** A message at the top of the screen that goes away after a while, for example why the spawn was not found. */
@@ -94,7 +87,11 @@ function Notice({ text }: { text: string }) {
     const id = setTimeout(() => setShown(false), NOTICE_MS);
     return () => clearTimeout(id);
   }, []);
-  return shown ? <p className="overlay notice">{text}</p> : null;
+  return shown ? (
+    <p className="sign notice" role="status">
+      {text}
+    </p>
+  ) : null;
 }
 
 const NOTICE_MS = 10_000;

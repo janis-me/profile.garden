@@ -192,6 +192,13 @@ catalogs:
     zod:
       specifier: ^4.6.7
       version: 4.6.7
+  fonts:
+    '@fontsource/jersey-10':
+      specifier: ^5.3.1
+      version: 5.3.1
+    '@fontsource/jersey-15':
+      specifier: ^5.3.1
+      version: 5.3.1
   misc:
     '@types/node':
       specifier: ^26.6.11
@@ -297,6 +304,12 @@ importers:
       '@atcute/oauth-browser-client':
         specifier: catalog:atproto
         version: 6.0.1(@atcute/identity-resolver@3.0.1(@atcute/identity@3.0.1(@atcute/lexicons@3.0.0)(typescript@7.0.2))(@atcute/lexicons@3.0.0)(typescript@7.0.2))(@atcute/lexicons@3.0.0)(typescript@7.0.2)
+      '@fontsource/jersey-10':
+        specifier: catalog:fonts
+        version: 5.3.1
+      '@fontsource/jersey-15':
+        specifier: catalog:fonts
+        version: 5.3.1
       '@profile-garden/assets':
         specifier: workspace:*
         version: link:../../packages/assets
@@ -677,6 +690,12 @@ packages:
 
   '@emnapi/wasi-threads@2.2.0':
     resolution: {integrity: sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw==}
+
+  '@fontsource/jersey-10@5.3.1':
+    resolution: {integrity: sha512-tJhUYIMt3QXXpifrnu30Vd3INe4Pp6ReY8oNITJeNDXlyyN+BXGclkRDnvBHpfaMonF1LDol3uWXaNuYxii2Uw==}
+
+  '@fontsource/jersey-15@5.3.1':
+    resolution: {integrity: sha512-uzPNz0PiLJb1YoyfC6rszDonu+WqzZtQoKCuwa4O9ELb4zfP65EhbmtZjQN81mHkIxbOc0T0qYJKPn0Oy6Sqow==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -2215,6 +2234,10 @@ snapshots:
     dependencies:
       tslib: 2.9.1
     optional: true
+
+  '@fontsource/jersey-10@5.3.1': {}
+
+  '@fontsource/jersey-15@5.3.1': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 

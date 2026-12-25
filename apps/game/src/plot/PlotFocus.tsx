@@ -9,13 +9,13 @@ import type { ChunkManager } from '../world/ChunkManager.ts';
 import { cardAnchor, pickFocus, RELEASE_RADIUS, useFocus } from './focus.ts';
 
 const PICK_MS = 120;
-/** The card's pointer sits this far above the top of the post (m). */
+/** The card's peg sits this far above the top of the post (m). */
 const LIFT = 0.35;
-/** The card stays this far (px) inside the left and right edges; it is at most 300 px wide. */
-const EDGE_X = 150;
-/** Its top stays below the menu button of touch screens (px); the anchor is the card's pointer, 12 px below it. */
+/** The card stays this far (px) inside the left and right edges; it is at most 332 px wide with its frame. */
+const EDGE_X = 170;
+/** Its top stays below the menu button of touch screens (px); the anchor is the card's peg, 18 px below it. */
 const EDGE_TOP = 60;
-const POINTER = 12;
+const POINTER = 18;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 

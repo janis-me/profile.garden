@@ -2,9 +2,10 @@
 // as the world is ready (the nearest chunks stream in behind it within a few frames); there is no "join" step.
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '../ui/Button.tsx';
+import { Icon } from '../ui/Icon.tsx';
 import type { GameState } from './useGame.ts';
 
-/** Matches the fade in styles.css. */
+/** Matches the fade in hud.css. */
 const FADE_MS = 250;
 
 const reload = () => location.reload();
@@ -43,7 +44,13 @@ export function LoadingScreen({ state }: { state: GameState }) {
           <p className="loading__status" role="status">
             {status}
           </p>
-          <div className="loading__bar" />
+          <div className="loading__row" aria-hidden="true">
+            <Icon name="leaf" scale={3} />
+            <Icon name="flower" scale={3} />
+            <Icon name="leaf" scale={3} />
+            <Icon name="flower" scale={3} />
+            <Icon name="leaf" scale={3} />
+          </div>
         </>
       )}
     </div>

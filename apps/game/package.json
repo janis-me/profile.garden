@@ -14,6 +14,8 @@
     "@atcute/identity-resolver": "catalog:atproto",
     "@atcute/lexicons": "catalog:atproto",
     "@atcute/oauth-browser-client": "catalog:atproto",
+    "@fontsource/jersey-10": "catalog:fonts",
+    "@fontsource/jersey-15": "catalog:fonts",
     "@profile-garden/assets": "workspace:*",
     "@profile-garden/core": "workspace:*",
     "@profile-garden/worldgen": "workspace:*",

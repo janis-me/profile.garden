@@ -10,7 +10,8 @@
     },
     "apps/game": {
       "entry": ["src/main.tsx", "src/**/*.worker.ts"],
-      "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts"]
+      "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts"],
+      "ignoreDependencies": ["@fontsource/.+"]
     },
     "packages/core": {
       "project": ["src/**/*.ts", "tests/**/*.ts"]

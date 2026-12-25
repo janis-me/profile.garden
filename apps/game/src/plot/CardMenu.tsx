@@ -6,12 +6,13 @@
 // also a button, for touch screens and a free cursor. The card's size follows its page with a short animation.
 import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { inputBlocked, look, useUi } from '../app/ui.ts';
+import { Icon } from '../ui/Icon.tsx';
 import type { MenuItem, MenuPage } from './menu.ts';
 
 /** Length of the size change between pages (ms). */
 const MORPH_MS = 260;
 const MORPH_EASING = 'cubic-bezier(0.2, 0.9, 0.3, 1)';
-/** How long a row shows that its key was pressed (ms); matches `menu-row-refused` in styles.css. */
+/** How long a row shows that its key was pressed (ms); matches `menu-row-refused` in plot.css. */
 const PRESS_MS = 200;
 
 const BACK: Pick<MenuItem, 'id' | 'key' | 'label'> = { id: 'back', key: 'KeyB', label: 'Back' };
@@ -138,8 +139,8 @@ function Row({
         {item.detail ? <span className="menu-row__detail">{item.detail}</span> : null}
       </span>
       {item.opens ? (
-        <span className="menu-row__more" aria-hidden="true">
-          ›
+        <span className="menu-row__more">
+          <Icon name="next" />
         </span>
       ) : null}
     </button>

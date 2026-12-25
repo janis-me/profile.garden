@@ -1,61 +1,99 @@
 /*
  * Design tokens: every colour, size and font the UI uses, in one place. Components read only these custom properties,
  * so a theme is a different set of values here.
+ *
+ * The look is a garden almanac: cream paper in a chunky wooden frame with stepped pixel corners, dark brown ink, leaf
+ * green for the main action and marigold for what is selected. The game's world is low-poly and hand-painted, so the UI
+ * is drawn in big pixels, without gradients, blur or round corners.
  */
 @layer tokens {
   :root {
-    /* surfaces: translucent dark glass over the 3D view */
-    --color-surface: rgb(20 26 22 / 84%);
-    --color-surface-raised: rgb(255 255 255 / 8%);
-    --color-surface-hover: rgb(255 255 255 / 14%);
-    --color-border: rgb(255 255 255 / 14%);
-    --color-text: #f3f1ea;
-    --color-text-muted: rgb(243 241 234 / 64%);
+    /* paper: the surface of every panel */
+    --color-paper: #fbf1d5;
+    --color-paper-raised: #f3e1b4;
+    --color-paper-hover: #ffe9a8;
+    --color-paper-line: #dfc48f;
+    --color-ink: #4a2f1d;
+    --color-ink-muted: #7a5a3e;
+
+    /* wood: frames, title bars and the small signs over the world */
+    --color-wood: #8a5a34;
+    --color-wood-light: #a9733f;
+    --color-wood-dark: #3b2314;
+    --color-on-wood: #fff3d2;
+    --color-on-wood-muted: #e2c493;
+
+    /* accents: a fill, its shaded lower edge and the text on it */
+    --color-leaf: #84c354;
+    --color-leaf-light: #aede7c;
+    --color-leaf-shade: #4f8a35;
+    --color-on-leaf: #1c3411;
+    --color-marigold: #ffc93f;
+    --color-marigold-light: #ffe28a;
+    --color-marigold-shade: #cf8a1c;
+    --color-on-marigold: #4a2f1d;
+    --color-rose: #dd5f48;
+    --color-rose-light: #f18d72;
+    --color-rose-shade: #983422;
+    --color-on-rose: #fff3e4;
+    --color-error: #a8321f;
+    --color-focus: #2f7fc4;
+
     --color-backdrop: #b9d3e6;
-    /* text straight on the sky, without a panel behind it */
-    --color-ink: #1f3a28;
+    --color-scrim: rgb(43 28 14 / 32%);
 
-    /* accents */
-    --color-accent: #ffd34d;
-    --color-accent-text: #2b2410;
-    --color-primary: #7ec88a;
-    --color-primary-text: #102414;
-    --color-danger: #e0604f;
-    --color-danger-surface: rgb(120 40 20 / 80%);
-    --color-focus: #8fc7ff;
-    --color-field: rgb(0 0 0 / 26%);
-    --color-field-hover: rgb(0 0 0 / 34%);
-    --color-scrim: rgb(10 16 12 / 40%);
-    --color-switch-off: rgb(255 255 255 / 22%);
-
-    --font-ui: system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-mono: ui-monospace, "SF Mono", monospace;
-    --text-xs: 11px;
-    --text-s: 12px;
-    --text-m: 13px;
-    --text-l: 15px;
+    /* Jersey has small letters for its size; font-size-adjust brings the system font (other scripts) to the same height */
+    --font-body: "Jersey 15", system-ui, sans-serif;
+    --font-title: "Jersey 10", "Jersey 15", system-ui, sans-serif;
+    --text-s: 17px;
+    --text-m: 20px;
+    --text-l: 26px;
+    --text-xl: 34px;
 
     --space-1: 4px;
     --space-2: 8px;
     --space-3: 12px;
     --space-4: 16px;
+    --space-5: 24px;
 
-    --radius-s: 4px;
-    --radius-m: 8px;
-    --radius-l: 12px;
+    /* one drawn pixel of frames and buttons */
+    --px: 3px;
 
-    --shadow: 0 6px 24px rgb(0 0 0 / 28%);
-    --blur: blur(10px);
-    --ease: 120ms ease-out;
-    --fade: 250ms ease-out;
+    --fade: 200ms ease-out;
     /* a quick overshoot for things that pop in */
-    --spring: cubic-bezier(0.2, 1.4, 0.4, 1);
-    --pop: 180ms var(--spring);
+    --spring: cubic-bezier(0.2, 1.5, 0.4, 1);
+    --pop: 260ms var(--spring);
 
     /* stacking order of the overlays */
     --z-hud: 10;
     --z-panel: 20;
-    --z-menu: 30;
+    --z-window: 30;
+    --z-notice: 35;
     --z-loading: 40;
+  }
+  /*
+   * Set on every element, not on the root: a custom property is resolved where it is declared, and these follow the
+   * --px of the element that uses them.
+   */
+  *,
+  *::before,
+  *::after {
+    /*
+     * A frame of two rings with stepped corners around a box, drawn with shadows so it takes the theme's colours: wood,
+     * then its dark outline. It reaches 2 * --px outside the box; --frame-shadow falls on the world behind it.
+     */
+    --frame:
+      0 calc(-1 * var(--px)) 0 var(--color-wood), 0 var(--px) 0 var(--color-wood),
+      calc(-1 * var(--px)) 0 0 var(--color-wood), var(--px) 0 0 var(--color-wood),
+      0 calc(-2 * var(--px)) 0 var(--color-wood-dark), 0 calc(2 * var(--px)) 0 var(--color-wood-dark),
+      calc(-2 * var(--px)) 0 0 var(--color-wood-dark), calc(2 * var(--px)) 0 0 var(--color-wood-dark),
+      calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--color-wood-dark),
+      var(--px) var(--px) 0 var(--color-wood-dark), calc(-1 * var(--px)) var(--px) 0 var(--color-wood-dark),
+      var(--px) calc(-1 * var(--px)) 0 var(--color-wood-dark);
+    --frame-shadow: 0 calc(4 * var(--px)) 0 rgb(43 28 14 / 30%);
+    /* a single dark ring with stepped corners, for small parts */
+    --outline:
+      0 calc(-1 * var(--px)) 0 var(--color-wood-dark), 0 var(--px) 0 var(--color-wood-dark),
+      calc(-1 * var(--px)) 0 0 var(--color-wood-dark), var(--px) 0 0 var(--color-wood-dark);
   }
 }

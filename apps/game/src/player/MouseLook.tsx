@@ -1,7 +1,7 @@
 // Mouse look for the walking camera (pointer lock): the mouse turns the camera without dragging and the cursor is
 // hidden. A click on the world or a movement key starts it. Esc (the browser's key for leaving pointer lock) ends it
-// and opens the menu, or goes back out of the plot card's list when that is open. After the menu, a text field or a
-// new tab took the cursor, mouse look comes back by itself: at once if the browser allows it (the menu was closed by a
+// and opens the hub, or goes back out of the plot card's list when that is open. After a window, a text field or a new
+// tab took the cursor, mouse look comes back by itself: at once if the browser allows it (the window was closed by a
 // click), else on the next movement key. Touch keeps dragging to turn.
 import type { CameraControlsImpl } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
@@ -23,9 +23,9 @@ const RESUME_KEYS = new Set([
 ]);
 
 /**
- * Closing the menu locks the pointer again at once only if a click this recent closed it (ms). Closed by Esc, a lock
+ * Closing the windows locks the pointer again at once only if a click this recent closed them (ms). Closed by Esc, a lock
  * request would be granted and then ended by the browser's own handling of that Esc, which reads as a new Esc and
- * opens the menu again; mouse look then waits for the next movement key instead.
+ * opens the hub again; mouse look then waits for the next movement key instead.
  */
 const CLOSING_CLICK_MS = 1000;
 /**
@@ -70,7 +70,7 @@ export function MouseLook({ controls }: { controls: RefObject<CameraControlsImpl
         return;
       }
       const ui = useUi.getState();
-      if (!ui.menu && RESUME_KEYS.has(e.code)) {
+      if (ui.windows.length === 0 && RESUME_KEYS.has(e.code)) {
         lock();
       }
     };
@@ -93,16 +93,15 @@ export function MouseLook({ controls }: { controls: RefObject<CameraControlsImpl
         // no lock was seen: a lock that ended before this event was handled
         look.releasing = false;
       } else if (look.releasing) {
-        // the game ended it (menu, text field, new tab)
+        // the game ended it (a window, a text field, a new tab)
         look.releasing = false;
       } else if (performance.now() - lockedAt >= REFUSED_MS && performance.now() - look.escUsedAt >= REFUSED_MS) {
-        // Esc: it goes back out of an open panel (if the panel did not see the key), else the menu opens; closing the
-        // menu comes back here
+        // Esc: it goes back out of an open panel (if the panel did not see the key), else the hub opens
         look.endedAt = performance.now();
         if (ui.dialog) {
           ui.dialog();
         } else {
-          ui.setMenu(true);
+          ui.openWindow('hub');
         }
       }
     };
@@ -112,10 +111,11 @@ export function MouseLook({ controls }: { controls: RefObject<CameraControlsImpl
         releaseLook();
       }
     };
-    const offMenu = useUi.subscribe((s, prev) => {
-      if (s.menu && !prev.menu && document.pointerLockElement) {
+    const offWindows = useUi.subscribe((s, prev) => {
+      const open = s.windows.length > 0;
+      if (open && document.pointerLockElement) {
         releaseLook();
-      } else if (!s.menu && prev.menu && performance.now() - lastClick < CLOSING_CLICK_MS) {
+      } else if (!open && prev.windows.length > 0 && performance.now() - lastClick < CLOSING_CLICK_MS) {
         lock();
       }
     });
@@ -130,7 +130,7 @@ export function MouseLook({ controls }: { controls: RefObject<CameraControlsImpl
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('pointerlockchange', onChange);
       document.removeEventListener('focusin', onFocus);
-      offMenu();
+      offWindows();
       // edit mode replaces the walker; mouse look comes back with the next movement key after it. The lock change may
       // arrive after the listener is gone; `releasing` then waits for the next mount
       releaseLook();

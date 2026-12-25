@@ -1,8 +1,9 @@
-// The DOM side of the plot editor: the account box (sign in, edit, sign out) and the side panel while editing. Every
-// control runs one Action through `run`, so components get stable callbacks and the panel has one place that maps
-// clicks to editor calls.
-import { type ReactNode, type SyntheticEvent, useCallback, useEffect, useRef, useState } from 'react';
+// The side panel of the plot editor. Every control runs one Action through `run`, so components get stable callbacks and
+// the panel has one place that maps clicks to editor calls.
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Button, type ButtonProps } from '../ui/Button.tsx';
+import { Icon } from '../ui/Icon.tsx';
+import type { IconName } from '../ui/icons.ts';
 import { Hint, Kbd, Message, Panel, Row, Section } from '../ui/Panel.tsx';
 import { Swatch } from '../ui/Swatch.tsx';
 import { Tile, Tiles } from '../ui/Tile.tsx';
@@ -31,7 +32,7 @@ type Action =
   | { type: 'ground'; style: string }
   | { type: 'pick'; kind: string }
   | { type: 'turn'; degrees: number }
-  | { type: 'remove' | 'undo' | 'redo' | 'save' | 'close' | 'latest' | 'overwrite' | 'signOut' };
+  | { type: 'remove' | 'undo' | 'redo' | 'save' | 'close' | 'latest' | 'overwrite' };
 
 function draftEdit(a: Action): ((d: Draft) => Draft) | null {
   switch (a.type) {
@@ -54,7 +55,6 @@ const COMMANDS: Partial<Record<Action['type'], (editor: PlotEditor) => unknown>>
   save: e => e.save(),
   latest: e => e.loadLatest(),
   overwrite: e => e.overwrite(),
-  signOut: e => e.signOut(),
 };
 
 function run(editor: PlotEditor, a: Action): void {
@@ -79,7 +79,6 @@ function ActionButton({ editor, action, ...rest }: { editor: PlotEditor; action:
 }
 
 const A = {
-  signOut: { type: 'signOut' },
   turnLeft: { type: 'turn', degrees: -TURN },
   turnRight: { type: 'turn', degrees: TURN },
   remove: { type: 'remove' },
@@ -96,59 +95,6 @@ const PAINT_ACTIONS = FENCE_COLOURS.map(c => ({ c, action: { type: 'paint', colo
 const GROUND_ACTIONS = GROUND_STYLES.map(g => ({ g, action: { type: 'ground', style: g.id } satisfies Action }));
 const PICK_ACTIONS = new Map(DECORATIONS.map(d => [d.id, { type: 'pick', kind: d.id } satisfies Action]));
 
-/**
- * Sign in, or go to the account's plot and sign out (in the menu). Editing starts from the plot card at the account's
- * plot (PlotCard.tsx).
- */
-export function AccountControls({ editor, onHome }: { editor: PlotEditor; onHome: () => void }) {
-  const account = useStore(editor.store, s => s.account);
-  const home = useStore(editor.store, s => s.home);
-  const message = useStore(editor.store, s => s.message);
-  const input = useRef<HTMLInputElement>(null);
-
-  const submit = useCallback(
-    (e: SyntheticEvent) => {
-      e.preventDefault();
-      const handle = input.current?.value.trim() ?? '';
-      if (handle) {
-        void editor.signIn(handle);
-      }
-    },
-    [editor],
-  );
-
-  return (
-    <>
-      {account ? (
-        <Row>
-          <Button variant="primary" disabled={home === null} onClick={onHome}>
-            Go to my plot
-          </Button>
-          <ActionButton editor={editor} action={A.signOut} variant="ghost" title={account.did}>
-            Sign out
-          </ActionButton>
-        </Row>
-      ) : (
-        <form className="ui-row ui-row--fill" onSubmit={submit}>
-          <input
-            ref={input}
-            className="ui-field"
-            placeholder="you.bsky.social"
-            aria-label="Your handle"
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-          />
-          <Button submit variant="primary">
-            Sign in
-          </Button>
-        </form>
-      )}
-      {message === null ? null : <Message>{message}</Message>}
-    </>
-  );
-}
-
 /** The side panel in edit mode. */
 export function EditPanel({
   editor,
@@ -160,6 +106,7 @@ export function EditPanel({
   forceWebGL: boolean;
 }) {
   const s = useStore(editor.store, x => x);
+  const close = useAction(editor, A.close);
 
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
@@ -176,47 +123,96 @@ export function EditPanel({
   }
   if (s.phase === 'loading') {
     return (
-      <Panel className="editor" title="Your plot">
+      <Panel className="editor" title="Your plot" icon="pencil">
         <Hint>Loading your plot</Hint>
       </Panel>
     );
   }
   const editing = s.phase === 'editing';
   return (
-    <Panel className="editor" title="Your plot">
+    <Panel
+      className="editor"
+      title="Your plot"
+      icon="pencil"
+      onClose={s.phase === 'saving' ? undefined : close}
+      foot={
+        <>
+          {s.message === null ? null : (
+            <Message tone={s.message.startsWith('could not') ? 'error' : undefined}>{s.message}</Message>
+          )}
+          <Row align="between">
+            <Row>
+              <IconButton
+                editor={editor}
+                action={A.undo}
+                icon="undo"
+                label="Undo (Ctrl+Z)"
+                off={!editing || !s.past.length}
+              />
+              <IconButton
+                editor={editor}
+                action={A.redo}
+                icon="redo"
+                label="Redo (Ctrl+Shift+Z)"
+                off={!editing || !s.future.length}
+              />
+            </Row>
+            {s.phase === 'conflict' ? (
+              <Row>
+                <ActionButton editor={editor} action={A.latest}>
+                  Load latest
+                </ActionButton>
+                <ActionButton editor={editor} action={A.overwrite} variant="danger">
+                  Overwrite
+                </ActionButton>
+              </Row>
+            ) : (
+              <ActionButton
+                editor={editor}
+                action={A.save}
+                variant="primary"
+                disabled={!editing || s.draft === s.saved}
+              >
+                {saveLabel(s)}
+              </ActionButton>
+            )}
+          </Row>
+        </>
+      }
+    >
       <Looks editor={editor} s={s} />
       <Decorations editor={editor} s={s} geoms={geoms} forceWebGL={forceWebGL} />
-      <Row>
-        <ActionButton editor={editor} action={A.undo} disabled={!editing || s.past.length === 0} title="Ctrl+Z">
-          Undo
-        </ActionButton>
-        <ActionButton editor={editor} action={A.redo} disabled={!editing || s.future.length === 0} title="Ctrl+Shift+Z">
-          Redo
-        </ActionButton>
-      </Row>
-      {s.phase === 'conflict' ? (
-        <Row align="end">
-          <ActionButton editor={editor} action={A.latest}>
-            Load latest
-          </ActionButton>
-          <ActionButton editor={editor} action={A.overwrite} variant="danger">
-            Overwrite
-          </ActionButton>
-        </Row>
-      ) : (
-        <Row align="end">
-          <ActionButton editor={editor} action={A.close} variant="ghost" disabled={s.phase === 'saving'} title="Esc">
-            Close
-          </ActionButton>
-          <ActionButton editor={editor} action={A.save} variant="primary" disabled={!editing || s.draft === s.saved}>
-            {saveLabel(s)}
-          </ActionButton>
-        </Row>
-      )}
-      {s.message === null ? null : (
-        <Message tone={s.message.startsWith('could not') ? 'error' : undefined}>{s.message}</Message>
-      )}
     </Panel>
+  );
+}
+
+function IconButton({
+  editor,
+  action,
+  icon,
+  label,
+  off,
+  variant,
+}: {
+  editor: PlotEditor;
+  action: Action;
+  icon: IconName;
+  label: string;
+  off: boolean;
+  variant?: ButtonProps['variant'];
+}) {
+  return (
+    <ActionButton
+      editor={editor}
+      action={action}
+      iconOnly
+      aria-label={label}
+      title={label}
+      disabled={off}
+      variant={variant}
+    >
+      <Icon name={icon} />
+    </ActionButton>
   );
 }
 
@@ -343,7 +339,7 @@ function Decorations({
   const full = count >= MAX_ITEMS;
 
   return (
-    <Section title="Decorations" aside={<span>{`${count} / ${MAX_ITEMS}`}</span>} disabled={s.phase !== 'editing'}>
+    <Section title="Decorations" aside={`${count} / ${MAX_ITEMS}`} disabled={s.phase !== 'editing'}>
       <ItemPreview
         geoms={geoms}
         shown={shown}
@@ -366,22 +362,28 @@ function Decorations({
       </Tiles>
       <ToolHint placing={placing !== null} full={full} />
       <Row>
-        <ActionButton editor={editor} action={A.turnLeft} size="small" disabled={!(placing || selected)} title="Q">
-          Turn left
-        </ActionButton>
-        <ActionButton editor={editor} action={A.turnRight} size="small" disabled={!(placing || selected)} title="E">
-          Turn right
-        </ActionButton>
-        <ActionButton
+        <IconButton
+          editor={editor}
+          action={A.turnLeft}
+          icon="turnLeft"
+          label="Turn left (Q)"
+          off={!(placing || selected)}
+        />
+        <IconButton
+          editor={editor}
+          action={A.turnRight}
+          icon="turnRight"
+          label="Turn right (E)"
+          off={!(placing || selected)}
+        />
+        <IconButton
           editor={editor}
           action={A.remove}
-          size="small"
+          icon="trash"
+          label="Remove (Delete)"
+          off={!selected}
           variant="danger"
-          disabled={!selected}
-          title="Delete"
-        >
-          Remove
-        </ActionButton>
+        />
       </Row>
     </Section>
   );
