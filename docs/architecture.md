@@ -114,10 +114,11 @@ Measured on 2.43M accounts, one machine (32 threads, 30 GB RAM, CPU only): about
 - Plot cards instead of name signs: worldgen places an invisible plot anchor on the gate post on the lattice +x side
   of each gate, and the game shows a card with the owner's name and actions over the nearest one (it moves to another
   plot once that one is 1 m nearer). Names come from a `ProfileSource` (now the public AppView through core's
-  `fetchProfiles`; later possibly the backend), requested for the plots around the player. Hidden, deleted and unknown accounts get no card, so the game does not single them out.
-- Spawn and teleport: `?plot=<handle or DID>` and the search field (`/`) resolve the handle (`resolveHandle`), read one
-  shard of the DID index, and the player starts or jumps in front of that plot, facing it. Minimap and fast travel
-  (planned): Leaflet with `CRS.Simple` over baked image tiles.
+  `fetchProfiles`; later possibly the backend), requested for the plots around the player. Hidden, deleted and
+  unknown accounts get no card, so the game does not single them out.
+- Spawn and teleport: `?plot=<handle or DID>` and the search field in the menu (`/`) resolve the handle
+  (`resolveHandle`), read one shard of the DID index, and the player starts or jumps in front of that plot, facing it.
+  Minimap and fast travel (planned): Leaflet with `CRS.Simple` over baked image tiles.
 - Measured on an RTX 5070 Ti: about 7 ms to build a chunk in a worker, 1.3 ms of main-thread work per frame. An
   integrated GPU (Firefox, WebGL2) keeps 60 fps standing but stutters when moving fast; the low quality preset
   (`?quality=low`) is not measured on that GPU yet.

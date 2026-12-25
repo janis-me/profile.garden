@@ -58,6 +58,12 @@ describe('createPdsLocator', () => {
     expect(await locate('did:plc:aaaaaaaaaaaaaaaaaaaaaaaa')).toBeNull();
     expect(await locate('alice.example.com')).toBeNull();
   });
+
+  it('ignores a PDS that is not served over https', async () => {
+    const plain = { ...didDoc, service: [{ ...didDoc.service[0], serviceEndpoint: 'http://192.168.0.1' }] };
+    const fetch = () => Promise.resolve(Response.json(plain));
+    expect(await createPdsLocator({ fetch })(DID)).toBeNull();
+  });
 });
 
 describe('fetchPlot', () => {

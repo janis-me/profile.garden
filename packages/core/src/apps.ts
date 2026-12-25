@@ -2,10 +2,10 @@
 // a collection under one of the app's lexicon prefixes (`com.atproto.repo.describeRepo` on its PDS, no auth). Profile
 // URL patterns were checked against each app's live pages or routes in December 2026.
 import type {} from '@atcute/atproto';
-import { Client, ok, simpleFetchHandler } from '@atcute/client';
+import { ok } from '@atcute/client';
 import type { Did } from '@atcute/lexicons';
 import { isDid } from '@atcute/lexicons/syntax';
-import type { PdsLocator } from './plots.ts';
+import { clientFor, type PdsLocator } from './plots.ts';
 
 export interface AtprotoApp {
   id: string;
@@ -75,9 +75,7 @@ export async function repoCollections(
   if (!(pds && isDid(did))) {
     return null;
   }
-  const client = new Client({
-    handler: simpleFetchHandler(options.fetch ? { service: pds, fetch: options.fetch } : { service: pds }),
-  });
+  const client = clientFor(pds, options);
   const repo = await ok(client.get('com.atproto.repo.describeRepo', { params: { repo: did as Did } }));
   return repo.collections;
 }

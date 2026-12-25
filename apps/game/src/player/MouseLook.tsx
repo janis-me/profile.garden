@@ -1,15 +1,15 @@
-// Mouse look for the walking camera (pointer lock): the mouse turns the camera without dragging, the cursor is hidden
-// and the controls on screen fade out (Hud.tsx). A click on the world or Enter starts it; Enter again frees the cursor
-// and shows the controls, like an inventory screen. Esc (the browser's key for leaving pointer lock) ends it and
-// opens the menu. After the menu or a text field took the cursor, mouse look comes back by itself: at once if the
-// browser allows it (the menu was closed by a click), else on the next movement key. Touch keeps dragging to turn.
+// Mouse look for the walking camera (pointer lock): the mouse turns the camera without dragging and the cursor is
+// hidden. A click on the world or a movement key starts it. Esc (the browser's key for leaving pointer lock) ends it
+// and opens the menu, or goes back out of the plot card's list when that is open. After the menu, a text field or a
+// new tab took the cursor, mouse look comes back by itself: at once if the browser allows it (the menu was closed by a
+// click), else on the next movement key. Touch keeps dragging to turn.
 import type { CameraControlsImpl } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { type RefObject, useEffect } from 'react';
 import { inputBlocked, look, releaseLook, useUi } from '../app/ui.ts';
 import { typing } from './state.ts';
 
-/** Keys that bring mouse look back when it should resume: the player starts to move. */
+/** Keys that bring mouse look back: the player starts to move. */
 const RESUME_KEYS = new Set([
   'KeyW',
   'KeyA',
@@ -61,29 +61,16 @@ export function MouseLook({ controls }: { controls: RefObject<CameraControlsImpl
       }
     };
     const onKey = (e: KeyboardEvent) => {
+      // a focused button would take Space and Enter; Tab must not focus one while the cursor is hidden
+      if (e.code === 'Tab' && document.pointerLockElement) {
+        e.preventDefault();
+        return;
+      }
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing()) {
         return;
       }
       const ui = useUi.getState();
-      if (ui.menu || ui.dialog) {
-        return;
-      }
-      if (e.code === 'Enter') {
-        // Enter on a focused button or link presses it
-        if (
-          document.activeElement instanceof HTMLButtonElement ||
-          document.activeElement instanceof HTMLAnchorElement
-        ) {
-          return;
-        }
-        e.preventDefault();
-        if (document.pointerLockElement) {
-          look.resume = false;
-          releaseLook();
-        } else {
-          lock();
-        }
-      } else if (look.resume && RESUME_KEYS.has(e.code)) {
+      if (!ui.menu && RESUME_KEYS.has(e.code)) {
         lock();
       }
     };
@@ -94,43 +81,41 @@ export function MouseLook({ controls }: { controls: RefObject<CameraControlsImpl
       const ui = useUi.getState();
       ui.setLooking(on);
       if (on) {
-        look.resume = false;
         look.releasing = false;
         lockedAt = performance.now();
+        // a button clicked before keeps the focus, and Space (jump) would press it
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
         return;
       }
       if (!was) {
         // no lock was seen: a lock that ended before this event was handled
-        look.resume = true;
         look.releasing = false;
       } else if (look.releasing) {
-        // the game ended it (Enter, menu, text field, new tab) and set `resume` itself
+        // the game ended it (menu, text field, new tab)
         look.releasing = false;
-      } else if (performance.now() - lockedAt < REFUSED_MS) {
-        look.resume = true;
-      } else {
-        // Esc: the menu opens, and closing it comes back here
+      } else if (performance.now() - lockedAt >= REFUSED_MS && performance.now() - look.escUsedAt >= REFUSED_MS) {
+        // Esc: it goes back out of an open panel (if the panel did not see the key), else the menu opens; closing the
+        // menu comes back here
         look.endedAt = performance.now();
-        look.resume = true;
-        ui.setMenu(true);
+        if (ui.dialog) {
+          ui.dialog();
+        } else {
+          ui.setMenu(true);
+        }
       }
-    };
-    // a refused lock (no recent click or key, or right after Esc) is tried again on the next movement key
-    const onError = () => {
-      look.resume = true;
     };
     const onFocus = (e: FocusEvent) => {
       const field = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
       if (field && document.pointerLockElement) {
-        look.resume = true;
         releaseLook();
       }
     };
     const offMenu = useUi.subscribe((s, prev) => {
       if (s.menu && !prev.menu && document.pointerLockElement) {
-        look.resume = true;
         releaseLook();
-      } else if (!s.menu && prev.menu && look.resume && performance.now() - lastClick < CLOSING_CLICK_MS) {
+      } else if (!s.menu && prev.menu && performance.now() - lastClick < CLOSING_CLICK_MS) {
         lock();
       }
     });
@@ -138,21 +123,16 @@ export function MouseLook({ controls }: { controls: RefObject<CameraControlsImpl
     window.addEventListener('pointerdown', onAnyDown, { capture: true });
     window.addEventListener('keydown', onKey);
     document.addEventListener('pointerlockchange', onChange);
-    document.addEventListener('pointerlockerror', onError);
     document.addEventListener('focusin', onFocus);
     return () => {
       canvas.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointerdown', onAnyDown, { capture: true });
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('pointerlockchange', onChange);
-      document.removeEventListener('pointerlockerror', onError);
       document.removeEventListener('focusin', onFocus);
       offMenu();
-      // edit mode replaces the walker; mouse look comes back with the next movement key after it
-      if (document.pointerLockElement) {
-        look.resume = true;
-      }
-      // the lock change may arrive after the listener is gone; `releasing` then waits for the next mount
+      // edit mode replaces the walker; mouse look comes back with the next movement key after it. The lock change may
+      // arrive after the listener is gone; `releasing` then waits for the next mount
       releaseLook();
       useUi.getState().setLooking(false);
     };

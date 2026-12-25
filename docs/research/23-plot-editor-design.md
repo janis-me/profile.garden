@@ -8,12 +8,14 @@ the implementation took a simpler route in two places, listed first. Code: `pack
 
 - **One render path.** Ground, fence and decorations all go through worldgen: `CustomPlot` carries the surface, the
   border kind and paint, and the props in plot-frame units with direction vectors (the game converts rotations, so
-  worldgen still needs no trigonometry). `plotFeatures` emits them instead of the generated garden; `buildChunk`
-  stamps them like every other feature, so LOD, shadows, wind and colliders come for free. Every draft change
-  rebuilds the up to 4 chunks that touch the plot (`ChunkManager.setCustomPlots`, debounced 100 ms in `PlotLayer`).
-  The old chunk stays until the new one arrives; there is no main-thread `buildProps` and no `PlotColliders`.
-  Paint: a negative feature variant carries the sRGB colour (`paintedVariant`), and `stampInstance` multiplies a white
-  template by it.
+  worldgen still needs no trigonometry). A prop of an edge kind (flower and vegetable rows) is a row from its position
+  along its vector; the editor's beds (flowers, cabbages, lettuce, beans; 3 x 3 cells) are three such rows across the
+  way the bed faces (`rows` in `plot/catalog.ts`). `plotFeatures` emits them instead of the generated garden;
+  `buildChunk` stamps them like every other feature, so LOD, shadows, wind and colliders come for free. Every draft
+  change rebuilds the up to 4 chunks that touch the plot (`ChunkManager.setCustomPlots`, debounced 100 ms in
+  `PlotLayer`). The old chunk stays until the new one arrives; there is no main-thread `buildProps` and no
+  `PlotColliders`. Paint: a negative feature variant carries the sRGB colour (`paintedVariant`), and `stampInstance`
+  multiplies a white template by it.
 - **No `suspended` prop.** Edit mode unmounts the walker or fly camera and mounts `EditMode` (drei `CameraControls`);
   on leaving, the editor teleports the player to the street in front of the plot and the controller mounts again.
 - **No zustand.** A 30-line `Store` with `useSyncExternalStore` (`plot/store.ts`).
@@ -38,29 +40,42 @@ the implementation took a simpler route in two places, listed first. Code: `pack
   thumbnail (`toDataURL`) for the palette tiles, then spins the hovered or chosen item. One canvas, not one per tile,
   because each canvas is its own WebGPU device and context.
 - **Plot card.** There are no name signs. Worldgen places an invisible plot anchor (`plot_anchor`, WORLDGEN_VERSION
-  1.4.0) on the post right of each gate, with the post's height. Near one (within 7 m, released at 9 m so it does
-  not flicker), a floating card hangs over the post (`plot/focus.ts`, `plot/PlotFocus.tsx`, `plot/PlotCard.tsx`) with
-  the name and handle and the actions Edit plot (E, own plot only), Message (M, other plots) and Profiles (P).
-  Plots whose owner has no profile to show get no card. Every action is also a button, so touch works without
-  hotkeys. The editor opens only from here; "Go to my plot" in the account box and the menu takes the player there.
-  With the sign gone, no grid cells are blocked any more.
-- **Profiles.** P morphs the card into a list of the owner's pages in atproto apps (`plot/PlotCard.tsx`,
-  `plot/profileApps.ts`, core `apps.ts`): Bluesky always, other apps when the owner's repo has records under their
-  lexicon prefixes (`com.atproto.repo.describeRepo` on the owner's PDS, no auth, CORS `*`). W and S or the arrows
-  choose, Enter or 1 to 9 open, P or Backspace go back. The card's size change is a Web Animations API animation
-  from the measured old size to the new one; the card fades and springs in near a plot and fades out when left.
+  1.4.0) on the gate post on the lattice +x side, with the post's height. Near one (within 7 m, released at 9 m so it
+  does not flicker), a floating card hangs over the post (`plot/focus.ts`, `plot/PlotFocus.tsx`, `plot/PlotCard.tsx`)
+  with the name and handle and a menu (`plot/CardMenu.tsx`, data in `plot/menu.ts`) laid out like an interaction prompt:
+  a vertical list of rows, the key first, then the label and a second line. The first row is the main action (E, its key
+  cap in the accent colour), the second has M. At another plot E opens the owner's profiles and M messages them; at your
+  own plot E edits it and M opens your profiles. A row that opens a page shows a chevron; a page lists any number of
+  rows (1 to 9 for the first nine) and ends with Back (B, or Esc). A row that cannot run now (Message when signed out)
+  stays dimmed with the reason as its second line and shakes when its key is pressed; a pressed key shows on its row.
+  The menu takes only the keys of its rows, so the player keeps walking. A card appears for the nearest plot and moves
+  to another one once that is 1 m nearer. Plots whose owner has no profile to show get no card. Every action is also a
+  button, so touch works without hotkeys. The editor opens only from here; "Go to my plot" in the menu takes the player
+  there. With the sign gone, no grid cells are blocked any more.
+- **Profiles.** The profiles action opens a page of the card's menu with the owner's pages in atproto apps
+  (`plot/PlotCard.tsx`, `plot/profileApps.ts`, core `apps.ts`): Bluesky always, other apps when the owner's repo has
+  records under their lexicon prefixes (`com.atproto.repo.describeRepo` on the owner's PDS, no auth, CORS `*`). The
+  card's size change is a Web Animations API animation from the measured old size to the new one; the card fades and
+  springs in near a plot and fades out when left.
 - **Messages.** bsky.app has no URL that opens a chat with a given account, so Message asks the chat service for the
   conversation (`chat.bsky.convo.getConvoForMembers` through the `did:web:api.bsky.chat#bsky_chat` proxy,
-  `core/src/chat.ts`) and opens `bsky.app/messages/<id>`. That needs the OAuth scope `transition:chat.bsky`, so
-  sessions from before it was added must sign in again. The access token is refreshed before the call: the OAuth
+  `core/src/chat.ts`) and opens `bsky.app/messages/<id>`. The OAuth scope is granular: `repo:garden.profile.plot`
+  for the plot record and `rpc:chat.bsky.convo.getConvoForMembers?aud=did:web:api.bsky.chat%23bsky_chat` for this one
+  chat call, nothing else. Sessions from before a scope change must sign in again. The access token is refreshed before the call: the OAuth
   agent renews it only on a 401 with `invalid_token` from the PDS, and a proxied call fails differently.
-- **Mouse look.** A click on the world or Enter locks the pointer (camera-controls' `lockPointer`): the mouse turns
-  the camera without dragging, and the controls on screen (menu button, search, account) fade out. Enter frees the
-  cursor and shows them again, like an inventory screen; the plot card stays and works by its keys either way. Esc
-  ends mouse look and opens the menu. After the menu, a text field or a new tab took the cursor, mouse look comes
-  back by itself: at once when the browser allows it (the menu was closed by a click), else with the next movement
-  key, because browsers lock the pointer only after a click or a key press other than Esc (`player/MouseLook.tsx`).
-  Touch screens keep dragging and always show the controls.
+- **Mouse look and the menu.** A click on the world or a movement key locks the pointer (camera-controls'
+  `lockPointer`): the mouse turns the camera without dragging, and the plot card works by its keys. There are no
+  other controls on screen: going to a handle (`/` opens the menu with the field focused), signing in, going to
+  your plot and signing out are on the menu's first page. Esc ends mouse look and opens the menu, or goes back out
+  of the card's list when that is open (the browser takes that Esc, so `ui.dialog` holds the way back). After the
+  menu, a text field or a new tab took the cursor, mouse look comes back by itself: at once when the browser allows
+  it (the menu was closed by a click), else with the next movement key, because browsers lock the pointer only after
+  a click or a key press other than Esc (`player/MouseLook.tsx`). Touch screens keep dragging and get a Menu button.
+- **Physics.** The character is ecctrl on Rapier. ecctrl runs its controller once per rendered frame and scales its
+  forces by `world.timestep`, so the world steps once per frame by that frame's time (`timeStep="vary"`); a fixed
+  step applied its float spring several times per step on fast displays, which pulled the character back down in a
+  jump. Until the colliders under the player exist (at the start and after a teleport), physics is paused and ecctrl
+  is disabled, so the character is not simulated before there is ground under it.
 
 Not done: the production OAuth client metadata file (dev uses the loopback client) and granular OAuth scopes.
 Verified in headless Chromium with the verify snapshot: editing, placing by click, dragging, rotating, undo, leaving,

@@ -15,7 +15,15 @@ import {
 import type { PlayerState } from '../player/state.ts';
 import { groundAt } from '../snapshot/groundHeight.ts';
 import { findPlot, type Snapshot } from '../snapshot/snapshot.ts';
-import { type Account, restoreAccount, signIn, signInBlocker, signOut } from './auth.ts';
+import {
+  type Account,
+  ensureSession,
+  restoreAccount,
+  SessionEndedError,
+  signIn,
+  signInBlocker,
+  signOut,
+} from './auth.ts';
 import { decorationById } from './catalog.ts';
 import { addDecoration, type Draft, forSaving, moveItem, removeItem, rotateItem } from './draft.ts';
 import { cellCentre, layout, MAX_ITEMS } from './grid.ts';
@@ -310,6 +318,7 @@ export class PlotEditor {
     this.store.set({ phase: 'saving', message: null });
     const record = forSaving(draft, new Date());
     try {
+      await ensureSession(account);
       const cid = await savePlot(account.client, account.did, record, swapCid === undefined ? base.cid : swapCid);
       this.store.set({
         phase: 'editing',
@@ -318,7 +327,10 @@ export class PlotEditor {
       });
       this.deps.layer.setPublished(home.cx, home.cz, record);
     } catch (e) {
-      if (e instanceof PlotConflictError) {
+      if (e instanceof SessionEndedError) {
+        // signed out now; the draft stays on screen until the editor closes
+        this.store.set({ phase: 'editing', account: null, message: e.message });
+      } else if (e instanceof PlotConflictError) {
         this.store.set({ phase: 'conflict', message: 'Your plot was changed somewhere else since you opened it' });
       } else {
         this.store.set({ phase: 'editing', message: `could not save: ${errorText(e)}` });

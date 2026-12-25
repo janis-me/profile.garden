@@ -1,0 +1,176 @@
+// The plot card's menu, laid out like an interaction prompt in a game: a vertical list of rows, each with its key
+// first, then the label and an optional second line. The first row is the main action. A row can open a page of
+// its own (a chevron shows that); a page lists any number of rows and ends with Back (B, or Esc). A row that cannot
+// run now stays in the list, dimmed, with the reason as its second line, and shakes when its key is pressed.
+// Keys work while the player walks: the menu takes only the keys of its rows, never the movement keys. Every row is
+// also a button, for touch screens and a free cursor. The card's size follows its page with a short animation.
+import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { inputBlocked, look, useUi } from '../app/ui.ts';
+import type { MenuItem, MenuPage } from './menu.ts';
+
+/** Length of the size change between pages (ms). */
+const MORPH_MS = 260;
+const MORPH_EASING = 'cubic-bezier(0.2, 0.9, 0.3, 1)';
+/** How long a row shows that its key was pressed (ms); matches `menu-row-refused` in styles.css. */
+const PRESS_MS = 200;
+
+const BACK: Pick<MenuItem, 'id' | 'key' | 'label'> = { id: 'back', key: 'KeyB', label: 'Back' };
+
+/** What a key cap shows for a `KeyboardEvent.code`. */
+function keyLabel(code: string): string {
+  return code.replace(/^Key|^Digit/, '').replace('Escape', 'Esc');
+}
+
+export function CardMenu({ page, live, head }: { page: MenuPage; live: boolean; head: ReactNode }) {
+  const body = useRef<HTMLDivElement>(null);
+  const [pressed, setPressed] = useState<{ id: string; refused: boolean } | null>(null);
+  useMorph(body, `${page.id}:${page.items.length}:${page.loading ?? ''}`);
+
+  const back = page.back;
+  const rows: MenuItem[] = back ? [...page.items, { ...BACK, run: back }] : [...page.items];
+
+  const press = useCallback((item: MenuItem) => {
+    setPressed({ id: item.id, refused: item.disabled === true });
+    if (!item.disabled) {
+      item.run();
+    }
+  }, []);
+  useEffect(() => {
+    if (!pressed) {
+      return;
+    }
+    const id = setTimeout(() => setPressed(null), PRESS_MS);
+    return () => clearTimeout(id);
+  }, [pressed]);
+
+  // Esc while the mouse looks around reaches the browser first, which ends mouse look; MouseLook then goes back
+  // through `ui.dialog` instead of opening the menu
+  useEffect(() => {
+    if (!back) {
+      return;
+    }
+    const ui = useUi.getState();
+    ui.setDialog(back);
+    return () => ui.setDialog(null);
+  }, [back]);
+
+  useEffect(() => {
+    if (!live) {
+      return;
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || inputBlocked()) {
+        return;
+      }
+      const item = rows.find(r => r.key === e.code);
+      if (item) {
+        e.preventDefault();
+        e.stopPropagation();
+        press(item);
+      } else if (e.code === 'Escape' && back) {
+        // capture: the menu must not see it; the browser may end mouse look with this press too, and MouseLook must
+        // not open the menu for it then
+        e.preventDefault();
+        e.stopPropagation();
+        look.escUsedAt = performance.now();
+        back();
+      }
+    };
+    window.addEventListener('keydown', onKey, { capture: true });
+    return () => window.removeEventListener('keydown', onKey, { capture: true });
+  });
+
+  return (
+    <div ref={body} className="plot-card__body">
+      {head}
+      {page.title ? (
+        <p key={`${page.id}:title`} className="menu-title">
+          {page.title}
+        </p>
+      ) : null}
+      <ul key={page.id} className="menu-rows">
+        {rows.map(item => (
+          <li key={item.id} className={item.id === BACK.id ? 'menu-rows__back' : undefined}>
+            <Row
+              item={item}
+              pressed={pressed?.id === item.id ? pressedAs(pressed.refused) : undefined}
+              onPress={press}
+            />
+          </li>
+        ))}
+      </ul>
+      {page.loading ? <p className="menu-loading">{page.loading}</p> : null}
+    </div>
+  );
+}
+
+const pressedAs = (refused: boolean): 'yes' | 'refused' => (refused ? 'refused' : 'yes');
+
+function Row({
+  item,
+  pressed,
+  onPress,
+}: {
+  item: MenuItem;
+  pressed: 'yes' | 'refused' | undefined;
+  onPress: (item: MenuItem) => void;
+}) {
+  const click = useCallback(() => onPress(item), [onPress, item]);
+  return (
+    <button
+      type="button"
+      className="menu-row"
+      data-primary={item.primary === true}
+      data-pressed={pressed}
+      aria-disabled={item.disabled === true}
+      onClick={click}
+    >
+      <span className="menu-row__key" aria-hidden={item.key === undefined}>
+        {item.key ? keyLabel(item.key) : null}
+      </span>
+      {item.icon ? (
+        <span className="menu-row__icon" aria-hidden="true">
+          {item.icon}
+        </span>
+      ) : null}
+      <span className="menu-row__text">
+        <span className="menu-row__label">{item.label}</span>
+        {item.detail ? <span className="menu-row__detail">{item.detail}</span> : null}
+      </span>
+      {item.opens ? (
+        <span className="menu-row__more" aria-hidden="true">
+          ›
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+/**
+ * Animates an element's size when `key` changes, from its size after the previous change to its new one. The size is
+ * read in the layout effect, before the browser paints the new content.
+ */
+function useMorph(ref: RefObject<HTMLElement | null>, key: string): void {
+  const last = useRef<{ w: number; h: number } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when `key` (what changes the size) changes
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) {
+      return;
+    }
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const f = last.current;
+    last.current = { w, h };
+    if (!f || (f.w === w && f.h === h) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    el.animate(
+      [
+        { width: `${f.w}px`, height: `${f.h}px` },
+        { width: `${w}px`, height: `${h}px` },
+      ],
+      { duration: MORPH_MS, easing: MORPH_EASING },
+    );
+  }, [ref, key]);
+}

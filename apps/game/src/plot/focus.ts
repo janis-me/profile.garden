@@ -11,7 +11,7 @@ export const RELEASE_RADIUS = 9;
  * Another anchor takes the focus once it is this much nearer than the current one (m), so the card does not flicker
  * between two plots when the player stands halfway.
  */
-export const SWITCH_MARGIN = 1;
+const SWITCH_MARGIN = 1;
 
 interface FocusStore {
   anchor: PlotAnchor | null;

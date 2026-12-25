@@ -61,7 +61,9 @@ export function createPdsLocator(options: FetchOptions = {}): PdsLocator {
       return null;
     }
     try {
-      return getPdsEndpoint(await resolver.resolve(did as Did<'plc' | 'web'>)) ?? null;
+      const pds = getPdsEndpoint(await resolver.resolve(did as Did<'plc' | 'web'>));
+      // the account owner writes the DID document: only a public https server counts as a PDS
+      return pds && isHttps(pds) ? pds : null;
     } catch {
       // not cached, so the next call tries again
       cache.delete(did);
@@ -78,8 +80,27 @@ export function createPdsLocator(options: FetchOptions = {}): PdsLocator {
   };
 }
 
-const clientFor = (service: string, options: FetchOptions): Client =>
-  new Client({ handler: simpleFetchHandler(options.fetch ? { service, fetch: options.fetch } : { service }) });
+/** A request to a PDS or the relay gives up after this long (ms), so a server that never answers does not hang. */
+const REQUEST_TIMEOUT_MS = 10_000;
+
+function isHttps(url: string): boolean {
+  try {
+    return new URL(url).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+/** A client for `service` whose requests time out after REQUEST_TIMEOUT_MS. */
+export function clientFor(service: string, options: FetchOptions = {}): Client {
+  const base = options.fetch ?? globalThis.fetch;
+  const fetch: typeof globalThis.fetch = (input, init) => {
+    const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+    const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+    return base(input, { ...init, signal });
+  };
+  return new Client({ handler: simpleFetchHandler({ service, fetch }) });
+}
 
 /**
  * DIDs of all accounts that have a plot record, from the relay's collection index (CORS `*`). Paginates until the
@@ -153,7 +174,9 @@ export async function savePlot(
     if (res.data.error === 'InvalidSwap') {
       throw new PlotConflictError();
     }
-    throw new Error(`putRecord failed: ${res.data.error}`);
+    throw new Error(
+      `putRecord failed (HTTP ${res.status}): ${res.data.error}${res.data.message ? `, ${res.data.message}` : ''}`,
+    );
   }
   return res.data.cid;
 }

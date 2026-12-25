@@ -13,7 +13,7 @@ const PICK_MS = 120;
 const LIFT = 0.35;
 /** The card stays this far (px) inside the left and right edges; it is at most 300 px wide. */
 const EDGE_X = 150;
-/** Its top stays below the menu button and search field (px); the anchor is the card's pointer, 12 px below it. */
+/** Its top stays below the menu button of touch screens (px); the anchor is the card's pointer, 12 px below it. */
 const EDGE_TOP = 60;
 const POINTER = 12;
 

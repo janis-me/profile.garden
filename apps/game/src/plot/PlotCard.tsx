@@ -1,41 +1,27 @@
-// The card over the plot the player stands at: the owner's name and what can be done there. It fades and springs in
-// when the player comes close and fades out when they leave. Keys: E edit (own plot), M message, P the owner's
-// profiles in other apps, which the card morphs into (W and S or the arrows choose, Enter or 1 to 9 open, P,
-// Backspace or Esc go back). Every action is also a button, so it works by touch and with a free cursor (Enter).
+// The card over the plot the player stands at: the owner's name and a menu of what can be done there (CardMenu.tsx).
+// It fades and springs in when the player comes close and fades out when they leave. E is the main action, M the
+// second: at another plot E opens the owner's profiles in other apps and M messages them (signed in); at your own plot
+// E edits it and M opens your profiles. The profiles are a page of the menu: 1 to 9 open one, B or Esc go back.
 // Plots whose owner has no profile to show get no card (PlotFocus.tsx passes them over).
 
 import { isDid } from '@atcute/lexicons/syntax';
 import type { PlotAnchor } from '@profile-garden/assets';
 import { type AtprotoApp, appsUsed, convoUrl, convoWith } from '@profile-garden/core';
-import {
-  type ReactNode,
-  type RefObject,
-  type SyntheticEvent,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { inputBlocked, pauseLook, useUi } from '../app/ui.ts';
-import { typing } from '../player/state.ts';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { releaseLook } from '../app/ui.ts';
 import type { ProfileFeed } from '../profiles/ProfileFeed.ts';
 import type { Profile } from '../profiles/ProfileStore.ts';
-import { Button } from '../ui/Button.tsx';
-import { Kbd } from '../ui/Panel.tsx';
-import type { Account } from './auth.ts';
+import { type Account, ensureSession } from './auth.ts';
+import { CardMenu } from './CardMenu.tsx';
 import type { PlotEditor } from './editor.ts';
 import { cardAnchor, useFocus } from './focus.ts';
+import { type MenuItem, type MenuPage, numberKey } from './menu.ts';
 import { appsOf } from './profileApps.ts';
 import { useStore } from './store.ts';
 
 const PROFILE_POLL_MS = 250;
 /** Length of the fade-out when the player walks away (ms); matches `card-out` in styles.css. */
 const LEAVE_MS = 180;
-/** Length of the size change between the card's views (ms). */
-const MORPH_MS = 260;
-const MORPH_EASING = 'cubic-bezier(0.2, 0.9, 0.3, 1)';
 
 type View = 'actions' | 'profiles';
 
@@ -99,47 +85,6 @@ function useProfile(profiles: ProfileFeed, did: string): Profile | null | undefi
   return profile;
 }
 
-/** The menu, the search field or a focused button (Enter, Space) has these keys, not the profile list. */
-function listKeysTaken(code: string): boolean {
-  const button = (code === 'Enter' || code === 'Space') && document.activeElement instanceof HTMLButtonElement;
-  return useUi.getState().menu || typing() || button;
-}
-
-/**
- * Animates an element's size from what it was before a change to what it is after: call `capture` right before the
- * state change, and the layout effect plays the change once React has updated the DOM.
- */
-function useMorph(ref: RefObject<HTMLElement | null>, key: unknown): () => void {
-  const from = useRef<{ w: number; h: number } | null>(null);
-  const capture = useCallback(() => {
-    const el = ref.current;
-    if (el) {
-      from.current = { w: el.offsetWidth, h: el.offsetHeight };
-    }
-  }, [ref]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when `key` (what changes the size) changes
-  useLayoutEffect(() => {
-    const el = ref.current;
-    const f = from.current;
-    from.current = null;
-    if (!(el && f) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return;
-    }
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    if (w !== f.w || h !== f.h) {
-      el.animate(
-        [
-          { width: `${f.w}px`, height: `${f.h}px` },
-          { width: `${w}px`, height: `${h}px` },
-        ],
-        { duration: MORPH_MS, easing: MORPH_EASING },
-      );
-    }
-  }, [ref, key]);
-  return capture;
-}
-
 function Card({
   anchor,
   leaving,
@@ -158,42 +103,10 @@ function Card({
   const own = account?.did === anchor.did;
   const [view, setView] = useState<View>('actions');
   const [apps, setApps] = useState<AtprotoApp[] | null>(null);
-  const [active, setActive] = useState(0);
-  const body = useRef<HTMLDivElement>(null);
-  const capture = useMorph(body, `${view}:${apps ? apps.length : 'loading'}`);
-  const list = useMemo(() => apps ?? appsUsed([]), [apps]);
 
-  const edit = useCallback(() => void editor.open(), [editor]);
-  const message = useCallback(() => {
-    if (!account) {
-      onNotice('Sign in to send messages');
-      return;
-    }
-    void openChat(account, anchor.did, onNotice);
-  }, [account, anchor.did, onNotice]);
-  const showProfiles = useCallback(() => {
-    capture();
-    setActive(0);
-    setView('profiles');
-  }, [capture]);
-  const showActions = useCallback(() => {
-    capture();
-    setView('actions');
-  }, [capture]);
-  const openApp = useCallback(
-    (app: AtprotoApp | undefined) => {
-      if (app && profile) {
-        // the new tab takes the focus, and with it the pointer lock
-        pauseLook();
-        window.open(app.url({ did: anchor.did, handle: profile.handle }), '_blank', 'noopener,noreferrer');
-      }
-    },
-    [anchor.did, profile],
-  );
-  const openRow = useCallback((e: SyntheticEvent<HTMLElement>) => openApp(list[rowOf(e)]), [openApp, list]);
-  const activateRow = useCallback((e: SyntheticEvent<HTMLElement>) => setActive(rowOf(e)), []);
+  const showActions = useCallback(() => setView('actions'), []);
 
-  // the owner's other apps, read when the list opens
+  // the owner's other apps, read when their page opens
   useEffect(() => {
     if (view !== 'profiles' || apps) {
       return;
@@ -201,169 +114,99 @@ function Card({
     let current = true;
     void appsOf(anchor.did).then(a => {
       if (current) {
-        capture();
         setApps(a);
       }
     });
     return () => {
       current = false;
     };
-  }, [view, apps, anchor.did, capture]);
+  }, [view, apps, anchor.did]);
 
-  // while the list is open it has the keys, and the player stands still
-  useEffect(() => {
-    if (view !== 'profiles') {
-      return;
+  const page = useMemo((): MenuPage | null => {
+    if (!profile) {
+      return null;
     }
-    const ui = useUi.getState();
-    ui.setDialog(true);
-    return () => ui.setDialog(false);
-  }, [view]);
-
-  const live = profile != null && !leaving;
-  useEffect(() => {
-    if (!live) {
-      return;
+    if (view === 'profiles') {
+      const list = apps ?? appsUsed([]);
+      return {
+        id: 'profiles',
+        title: own ? 'Your profiles' : 'Profiles',
+        items: list.map((app, i) => {
+          const url = app.url({ did: anchor.did, handle: profile.handle });
+          return {
+            id: app.id,
+            key: numberKey(i),
+            label: app.name,
+            detail: `${app.about}, ${new URL(url).host}`,
+            icon: app.name.charAt(0).toUpperCase(),
+            run: () => openTab(url),
+          };
+        }),
+        ...(apps ? {} : { loading: 'Looking for other apps...' }),
+        back: showActions,
+      };
     }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) {
-        return;
-      }
-      const act = view === 'actions' ? actionKey(e.code) : listKey(e.code);
-      if (act) {
-        e.preventDefault();
-        e.stopPropagation();
-        act();
-      }
-    };
-    const actionKey = (code: string): (() => void) | null => {
-      if (inputBlocked()) {
-        return null;
-      }
-      if (code === 'KeyE' && own) {
-        return edit;
-      }
-      if (code === 'KeyM' && !own) {
-        return message;
-      }
-      return code === 'KeyP' ? showProfiles : null;
-    };
-    const listKey = (code: string): (() => void) | null => {
-      if (listKeysTaken(code)) {
-        return null;
-      }
-      const n = list.length;
-      const digit = /^Digit([1-9])$/.exec(code)?.[1];
-      // with the pointer locked, Esc belongs to the browser (it ends mouse look and opens the menu)
-      if (code === 'KeyP' || code === 'Backspace' || (code === 'Escape' && !document.pointerLockElement)) {
-        return showActions;
-      }
-      if (code === 'ArrowDown' || code === 'KeyS') {
-        return () => setActive(i => (i + 1) % n);
-      }
-      if (code === 'ArrowUp' || code === 'KeyW') {
-        return () => setActive(i => (i - 1 + n) % n);
-      }
-      if (code === 'Enter' || code === 'Space') {
-        return () => openApp(list[active]);
-      }
-      return digit ? () => openApp(list[Number(digit) - 1]) : null;
-    };
-    // capture: the list's keys must not reach the menu (Esc), mouse look (Enter) or the walker
-    window.addEventListener('keydown', onKey, { capture: true });
-    return () => window.removeEventListener('keydown', onKey, { capture: true });
-  }, [live, view, own, edit, message, showProfiles, showActions, list, active, openApp]);
+    const profilesItem = (key: string, primary: boolean): MenuItem => ({
+      id: 'profiles',
+      key,
+      label: 'Profiles',
+      detail: own ? 'Your pages in other atproto apps' : 'Their pages in other atproto apps',
+      primary,
+      opens: true,
+      run: () => setView('profiles'),
+    });
+    const items: MenuItem[] = own
+      ? [
+          {
+            id: 'edit',
+            key: 'KeyE',
+            label: 'Edit plot',
+            detail: 'Fence, ground and items',
+            primary: true,
+            run: () => void editor.open(),
+          },
+          profilesItem('KeyM', false),
+        ]
+      : [
+          profilesItem('KeyE', true),
+          {
+            id: 'message',
+            key: 'KeyM',
+            label: 'Message',
+            detail: account ? 'A chat on Bluesky' : 'Sign in from the menu to send messages',
+            disabled: !account,
+            run: () => account && void openChat(account, anchor.did, onNotice),
+          },
+        ];
+    return { id: 'actions', items };
+  }, [profile, view, apps, own, account, anchor.did, editor, onNotice, showActions]);
 
-  if (profile == null) {
+  if (!(profile && page)) {
     return null;
   }
   const name = profile.displayName || profile.handle;
+  const head = (
+    <header className="plot-card__head">
+      <h2 className="plot-card__name">{name}</h2>
+      {profile.displayName || own ? (
+        <p className="plot-card__handle">
+          {profile.displayName ? `@${profile.handle}` : null}
+          {own ? <span className="plot-card__badge">Your plot</span> : null}
+        </p>
+      ) : null}
+    </header>
+  );
   return (
     <section className="plot-card" data-leaving={leaving} aria-label={`Plot of ${name}`}>
-      <div ref={body} className="plot-card__body">
-        <header className="plot-card__head">
-          <h2 className="plot-card__name">{name}</h2>
-          {profile.displayName ? <p className="plot-card__handle">@{profile.handle}</p> : null}
-          {own && view === 'actions' ? <p className="plot-card__badge">Your plot</p> : null}
-        </header>
-        {view === 'actions' ? (
-          <div key="actions" className="plot-card__view plot-card__actions">
-            {own ? (
-              <CardAction keyName="E" variant="primary" onClick={edit}>
-                Edit plot
-              </CardAction>
-            ) : (
-              <CardAction keyName="M" onClick={message}>
-                Message
-              </CardAction>
-            )}
-            <CardAction keyName="P" onClick={showProfiles}>
-              Profiles
-            </CardAction>
-          </div>
-        ) : (
-          <div key="profiles" className="plot-card__view">
-            <ul className="plot-card__apps">
-              {list.map((app, i) => (
-                <li key={app.id}>
-                  <button
-                    type="button"
-                    className="plot-card__app"
-                    data-index={i}
-                    data-active={i === active}
-                    onClick={openRow}
-                    onPointerEnter={activateRow}
-                  >
-                    <span className="plot-card__icon" aria-hidden="true">
-                      {app.name.charAt(0).toUpperCase()}
-                    </span>
-                    <span className="plot-card__app-text">
-                      <span className="plot-card__app-name">{app.name}</span>
-                      <span className="plot-card__app-about">
-                        {app.about}, {host(app.url({ did: anchor.did, handle: profile.handle }))}
-                      </span>
-                    </span>
-                    {i < 9 ? <Kbd>{i + 1}</Kbd> : null}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {apps === null ? <p className="plot-card__hint">Looking for other apps...</p> : null}
-            <div className="plot-card__foot">
-              <Button size="small" variant="ghost" onClick={showActions}>
-                Back <Kbd>P</Kbd>
-              </Button>
-              <p className="plot-card__hint plot-card__keys">
-                <Kbd>W</Kbd> <Kbd>S</Kbd> choose, <Kbd>Enter</Kbd> opens
-              </p>
-            </div>
-          </div>
-        )}
-      </div>
+      <CardMenu page={page} live={!leaving} head={head} />
     </section>
   );
 }
 
-const host = (url: string): string => new URL(url).host;
-const rowOf = (e: SyntheticEvent<HTMLElement>): number => Number(e.currentTarget.dataset.index);
-
-function CardAction({
-  keyName,
-  variant,
-  onClick,
-  children,
-}: {
-  keyName: string;
-  variant?: 'primary';
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <Button variant={variant ?? 'default'} onClick={onClick} title={`${keyName} key`}>
-      {children}
-      <Kbd>{keyName}</Kbd>
-    </Button>
-  );
+/** Opens a page in a new tab; the tab takes the focus, and with it the pointer lock. */
+function openTab(url: string): void {
+  releaseLook();
+  window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 /**
@@ -374,12 +217,12 @@ async function openChat(account: Account, did: string, onNotice: (text: string) 
   if (!isDid(did)) {
     return;
   }
-  pauseLook();
+  releaseLook();
   const tab = window.open('', '_blank');
   try {
     // The agent renews an expired access token only when the PDS answers 401 with `invalid_token`; a proxied call
     // to the chat service fails with a plain error instead, so the session is brought up to date first.
-    await account.agent.getSession();
+    await ensureSession(account);
     const id = await convoWith(account.client, did);
     if (tab) {
       tab.opener = null;

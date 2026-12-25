@@ -1,26 +1,31 @@
-// Go to an account's plot by handle or DID. "/" focuses the field, Enter jumps, Escape leaves it. The page URL follows
-// (`?plot=`), so it can be shared.
+// Go to an account's plot by handle or DID, in the menu. "/" opens the menu with this field focused, Enter jumps. The
+// page URL follows (`?plot=`), so it can be shared.
 import { type SyntheticEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Kbd } from '../ui/Panel.tsx';
 import type { WorldData } from './load.ts';
 import { travelTo } from './travel.ts';
+import { useUi } from './ui.ts';
 
-export function Search({ world, onNotice }: { world: WorldData; onNotice: (text: string) => void }) {
+export function Search({
+  world,
+  onNotice,
+  onDone,
+}: {
+  world: WorldData;
+  onNotice: (text: string) => void;
+  /** After the jump: the menu closes. */
+  onDone: () => void;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const focus = useUi(s => s.searchFocus);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === '/' && document.activeElement !== input.current) {
-        e.preventDefault();
-        input.current?.focus();
-      } else if (e.key === 'Escape' && document.activeElement === input.current) {
-        input.current?.blur();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+    if (focus) {
+      input.current?.focus();
+      useUi.getState().setSearchFocus(false);
+    }
+  }, [focus]);
 
   const go = useCallback(
     async (query: string) => {
@@ -29,12 +34,9 @@ export function Search({ world, onNotice }: { world: WorldData; onNotice: (text:
         onNotice(note);
         return;
       }
-      if (input.current) {
-        input.current.value = '';
-        input.current.blur();
-      }
+      onDone();
     },
-    [world, onNotice],
+    [world, onNotice, onDone],
   );
 
   const submit = useCallback(
@@ -55,7 +57,7 @@ export function Search({ world, onNotice }: { world: WorldData; onNotice: (text:
   );
 
   return (
-    <form className="ui-search search" onSubmit={submit} aria-busy={busy}>
+    <form className="ui-search" onSubmit={submit} aria-busy={busy}>
       <svg className="ui-search__icon" viewBox="0 0 16 16" aria-hidden="true">
         <circle cx="7" cy="7" r="4.5" />
         <path d="M10.5 10.5 14 14" />

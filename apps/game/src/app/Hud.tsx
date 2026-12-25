@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AccountBox, EditPanel } from '../plot/EditPanel.tsx';
+import { EditPanel } from '../plot/EditPanel.tsx';
 import { PlotCard } from '../plot/PlotCard.tsx';
 import { useStore } from '../plot/store.ts';
 import { type UrlOptions, usePrefs } from '../settings.ts';
@@ -8,7 +8,6 @@ import { Kbd } from '../ui/Panel.tsx';
 import type { Game } from './load.ts';
 import { Menu } from './Menu.tsx';
 import { useMenuKeys } from './menuKeys.ts';
-import { Search } from './Search.tsx';
 import type { FrameStats } from './stats.ts';
 import { travelTo } from './travel.ts';
 import { useUi } from './ui.ts';
@@ -22,8 +21,6 @@ export function Hud({ game, stats, options }: { game: Game; stats: FrameStats; o
   const editing = useStore(game.editor.store, s => s.phase !== 'off');
   const showStats = usePrefs(s => s.debug.stats);
   const menu = useUi(s => s.menu);
-  // while the mouse turns the camera, the controls on screen fade out (Enter brings them back)
-  const looking = useUi(s => s.looking);
   // the free camera has its own controls
   const lookHint = useUi(s => s.camera === 'walk' && !s.looking && !s.dialog);
   useMenuKeys(!editing);
@@ -40,24 +37,21 @@ export function Hud({ game, stats, options }: { game: Game; stats: FrameStats; o
       {showStats ? <DebugStats game={game} stats={stats} /> : null}
       {editing || menu ? null : (
         <>
-          <div className="chrome" data-hidden={looking}>
-            <Button className="menu-button" variant="ghost" onClick={openMenu} title="Esc">
-              Menu <Kbd>Esc</Kbd>
-            </Button>
-            <Search world={game} onNotice={showNotice} />
-            <AccountBox editor={game.editor} onHome={goHome} />
-          </div>
+          {/* touch screens have no Esc key */}
+          <Button className="menu-button" variant="ghost" onClick={openMenu}>
+            Menu
+          </Button>
           <PlotCard profiles={game.profiles} editor={game.editor} onNotice={showNotice} />
           {lookHint ? (
             <p className="look-hint">
-              Click the world or press <Kbd>Enter</Kbd> to look around with the mouse
+              Click to look around, <Kbd>Esc</Kbd> for the menu
             </p>
           ) : null}
         </>
       )}
       {editing ? <EditHelp /> : null}
       <EditPanel editor={game.editor} geoms={game.items} forceWebGL={options.forceWebGL} />
-      <Menu editor={game.editor} onHome={goHome} />
+      <Menu editor={game.editor} world={game} onHome={goHome} onNotice={showNotice} />
       {notice !== null && <Notice key={notice.n} text={notice.text} />}
     </>
   );

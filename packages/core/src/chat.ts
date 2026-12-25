@@ -1,6 +1,6 @@
 // Direct messages through Bluesky's chat service. bsky.app has no link that opens a chat with an account by DID or
 // handle, only by conversation id, so the id comes from the chat service first. Needs a signed-in client whose
-// session allows chat (OAuth scope `transition:chat.bsky`).
+// session allows this call (an `rpc:` OAuth scope for it).
 import type {} from '@atcute/bluesky';
 import { type Client, ok } from '@atcute/client';
 import type { Did } from '@atcute/lexicons';

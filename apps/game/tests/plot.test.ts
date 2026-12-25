@@ -107,6 +107,22 @@ describe('records to worldgen input', () => {
     expect(toCustomPlot(setFenceStyle(odd, 'none')).border).toBe(-1);
   });
 
+  it('turns a bed into three rows across the way it faces', () => {
+    const bed = { $type: 'garden.profile.plot', items: [{ item: deco('bean-bed'), x: 525, y: 525 }] } as PlotRecord;
+    const { props } = toCustomPlot(bed);
+    expect(props.length / 7).toBe(3);
+    const centre = cellCentre(10);
+    for (let k = 0; k < 3; k++) {
+      const [kind, x, y, dx, dy, scale, variant] = props.slice(k * 7, k * 7 + 7);
+      expect([kind, scale, variant]).toEqual([K.VEG_ROW, 1, 2]);
+      // facing the street (0, -1): the rows run along x, 2 m (125 units) long, and lie 0.8 m (50 units) apart in y
+      expect(dx).toBeCloseTo(125);
+      expect(dy).toBeCloseTo(0);
+      expect((x ?? 0) + (dx ?? 0) / 2).toBeCloseTo(centre);
+      expect(y).toBeCloseTo(centre + (k - 1) * -50);
+    }
+  });
+
   it('turns rotations clockwise from facing the street', () => {
     const near = (v: [number, number], w: [number, number]) => {
       expect(v[0]).toBeCloseTo(w[0]);

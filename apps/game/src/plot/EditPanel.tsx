@@ -97,22 +97,9 @@ const GROUND_ACTIONS = GROUND_STYLES.map(g => ({ g, action: { type: 'ground', st
 const PICK_ACTIONS = new Map(DECORATIONS.map(d => [d.id, { type: 'pick', kind: d.id } satisfies Action]));
 
 /**
- * Sign-in, top right under the search field (on small screens only in the menu). Signed in, it offers the way to the
- * account's plot; editing starts from the plot card there (PlotCard.tsx).
+ * Sign in, or go to the account's plot and sign out (in the menu). Editing starts from the plot card at the account's
+ * plot (PlotCard.tsx).
  */
-export function AccountBox({ editor, onHome }: { editor: PlotEditor; onHome: () => void }) {
-  const phase = useStore(editor.store, s => s.phase);
-  if (phase !== 'off') {
-    return null;
-  }
-  return (
-    <Panel className="account">
-      <AccountControls editor={editor} onHome={onHome} />
-    </Panel>
-  );
-}
-
-/** Sign in, or go to the account's plot and sign out. */
 export function AccountControls({ editor, onHome }: { editor: PlotEditor; onHome: () => void }) {
   const account = useStore(editor.store, s => s.account);
   const home = useStore(editor.store, s => s.home);

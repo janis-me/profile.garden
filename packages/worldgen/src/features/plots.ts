@@ -16,7 +16,7 @@ import {
 import { cellHeight, homesteadPlowed, streetSurface } from '../city.ts';
 import type { Ctx } from '../ctx.ts';
 import { CUSTOM_STRIDE, type CustomPlot, cellKey } from '../custom.ts';
-import { K } from '../kinds.ts';
+import { FEATURE_KINDS, K } from '../kinds.ts';
 import { LOT } from '../lots.ts';
 import { commonsFeatures } from './commons.ts';
 import type { Emitter } from './emitter.ts';
@@ -126,6 +126,9 @@ function plot(
   }
 }
 
+/** Feature kinds drawn along a line (rows, borders). */
+const EDGE_KINDS = new Set(FEATURE_KINDS.flatMap((f, i) => ('edge' in f ? [i] : [])));
+
 /** The props a player placed, mapped from the plot frame into the lattice. */
 function customProps(e: Emitter, cx: number, cz: number, y: number, custom: CustomPlot) {
   const a = plotAxes(cx, cz);
@@ -134,7 +137,13 @@ function customProps(e: Emitter, cx: number, cz: number, y: number, custom: Cust
   for (let k = 0; k + CUSTOM_STRIDE <= p.length; k += CUSTOM_STRIDE) {
     const px = a.ox + a.xx * p[k + 1] * s;
     const pz = a.oz + a.yz * p[k + 2] * s;
-    e.point(p[k], px, pz, y, a.xx * p[k + 3], a.yz * p[k + 4], p[k + 5], p[k + 6], true);
+    const dx = a.xx * p[k + 3];
+    const dz = a.yz * p[k + 4];
+    if (EDGE_KINDS.has(p[k])) {
+      e.edge(p[k], px, pz, px + dx * s, pz + dz * s, y, p[k + 5], p[k + 6], true);
+    } else {
+      e.point(p[k], px, pz, y, dx, dz, p[k + 5], p[k + 6], true);
+    }
   }
 }
 

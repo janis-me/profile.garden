@@ -204,6 +204,10 @@ export class ChunkManager {
         // not loaded yet: the normal queue builds it with the new plots
         continue;
       }
+      if (this.inFlight.get(k) === lod) {
+        // the build on its way is older than the new plots; integrate() queues it again when it arrives
+        continue;
+      }
       const [cx = 0, cz = 0] = k.split(',').map(Number);
       this.queue = this.queue.filter(j => j.key !== k);
       this.queue.unshift({ key: k, cx, cz, lod, d2: 0 });

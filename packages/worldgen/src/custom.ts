@@ -12,8 +12,9 @@ export interface CustomPlot {
   readonly borderHeight: number;
   readonly borderVariant: number;
   /**
-   * Props, CUSTOM_STRIDE numbers each: feature kind, x, y (plot frame units, core PLOT_UNITS), facing direction in
-   * the plot frame (dx, dy, any length), scale, variant.
+   * Props, CUSTOM_STRIDE numbers each: feature kind, x, y (plot frame units, core PLOT_UNITS), a direction in the plot
+   * frame (dx, dy), scale, variant. A point kind faces the direction (any length); an edge kind (a row of flowers or
+   * vegetables) runs from (x, y) to (x + dx, y + dy), and its scale is its height.
    */
   readonly props: readonly number[];
 }

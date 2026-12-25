@@ -1,4 +1,4 @@
-// Menu keys: Esc opens and closes the menu, F3 shows or hides the frame statistics.
+// Menu keys: Esc opens and closes the menu, / opens it at the search field, F3 shows or hides the frame statistics.
 import { useEffect } from 'react';
 import { typing } from '../player/state.ts';
 import { usePrefs } from '../settings.ts';
@@ -7,7 +7,7 @@ import { look, useUi } from './ui.ts';
 /** An Esc this soon after mouse look ended was the key that ended it (ms). */
 const LOOK_ESC_MS = 300;
 
-/** Opens and closes the menu with Esc and toggles the frame statistics with F3. */
+/** Opens and closes the menu with Esc (and /, for the search) and toggles the frame statistics with F3. */
 export function useMenuKeys(enabled: boolean): void {
   useEffect(() => {
     if (!enabled) {
@@ -15,25 +15,25 @@ export function useMenuKeys(enabled: boolean): void {
     }
     const onKey = (e: KeyboardEvent) => {
       const ui = useUi.getState();
-      // an open dialog handles its own keys
-      // a held key repeats: only the press itself opens or closes the menu
-      if (ui.dialog || e.repeat) {
-        return;
-      }
-      // Esc in the search field only leaves the field (Search blurs it, maybe before this runs)
-      if (e.code === 'Escape' && !ui.menu && isField(e.target)) {
+      // a held key repeats, and only the press itself opens or closes the menu (an open panel takes Esc first)
+      if (e.repeat) {
         return;
       }
       // with mouse look on, Esc belongs to the browser, which ends it; MouseLook opens the menu then
       if (e.code === 'Escape' && (document.pointerLockElement || performance.now() - look.endedAt < LOOK_ESC_MS)) {
         return;
       }
-      // Esc closes the menu even from its slider; a focused search field handles Esc itself
+      // Esc closes the menu even from its search field or a slider
       if (e.code === 'Escape' && (ui.menu || !typing())) {
         closeMenuOr(ui, !ui.menu);
         return;
       }
       if (typing()) {
+        return;
+      }
+      if (e.key === '/') {
+        e.preventDefault();
+        ui.openSearch();
         return;
       }
       if (e.code === 'F3') {
@@ -45,10 +45,6 @@ export function useMenuKeys(enabled: boolean): void {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [enabled]);
-}
-
-function isField(target: EventTarget | null): boolean {
-  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
 }
 
 /** Opens or closes the menu; closing gives the keyboard back to the game (a focused slider would keep it). */

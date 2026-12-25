@@ -19,14 +19,19 @@ import {
   getSession,
   listStoredSessions,
   OAuthUserAgent,
+  TokenRefreshError,
 } from '@atcute/oauth-browser-client';
 
 /**
- * Full repo access, because bsky.social did not list granular scopes (`repo:garden.profile.plot`) when this was
- * written. Narrow it to the plot collection once they work. `transition:generic` writes the plot record,
- * `transition:chat.bsky` opens a direct-message conversation from a plot.
+ * Granular permissions (atproto.com/specs/permission): write access to the plot collection only, and one chat call
+ * (find or create the conversation with an account) through the PDS proxy to Bluesky's chat service. Reads need no
+ * scope, they go to public endpoints. The `#` in the service id is escaped, as the spec requires inside a scope.
  */
-const SCOPE = 'atproto transition:generic transition:chat.bsky';
+const SCOPE = [
+  'atproto',
+  'repo:garden.profile.plot',
+  'rpc:chat.bsky.convo.getConvoForMembers?aud=did:web:api.bsky.chat%23bsky_chat',
+].join(' ');
 const APPVIEW = 'https://public.api.bsky.app';
 
 export interface Account {
@@ -120,13 +125,53 @@ async function restore(): Promise<Account | null> {
   if (!did) {
     return null;
   }
-  try {
-    return account(new OAuthUserAgent(await getSession(did, { allowStale: true })));
-  } catch {
-    deleteStoredSession(did);
+  const stored = await getSession(did, { allowStale: true });
+  if (isLegacyGrant(stored.token.scope)) {
+    // granted under the old broad scope: revoke it so it does not linger, and let the player sign in again
+    await signOut(account(new OAuthUserAgent(stored)));
     return null;
   }
+  try {
+    // refreshes the access token if it expires within a minute, so a session the server ended shows as signed out
+    // now rather than when the player saves
+    return account(new OAuthUserAgent(await getSession(did)));
+  } catch (e) {
+    if (e instanceof TokenRefreshError) {
+      deleteStoredSession(did);
+      return null;
+    }
+    // offline, or the authorization server did not answer: keep the session; the next write tries to refresh again
+    return account(new OAuthUserAgent(await getSession(did, { allowStale: true })));
+  }
 }
+
+/** The authorization server ended the session (it expired or was revoked): the player has to sign in again. */
+export class SessionEndedError extends Error {
+  public override name = 'SessionEndedError';
+}
+
+/**
+ * Makes sure the account's access token is valid for at least another minute before a write, refreshing it if not.
+ * The agent itself refreshes only after the PDS has turned a request down; asking first keeps a write from depending
+ * on that retry. Throws SessionEndedError, and forgets the session, if the refresh token no longer works.
+ */
+export async function ensureSession(a: Account): Promise<void> {
+  try {
+    await a.agent.getSession();
+  } catch (e) {
+    if (e instanceof TokenRefreshError) {
+      deleteStoredSession(a.did);
+      throw new SessionEndedError('Your sign-in has ended. Sign in again to save.', { cause: e });
+    }
+    throw e;
+  }
+}
+
+/**
+ * A session from before the granular scope (`transition:generic` is write access to the whole repo). Not an exact
+ * comparison with SCOPE: the server may write the granted scope differently (order, escaping).
+ */
+const isLegacyGrant = (scope: string): boolean => scope.split(' ').some(s => s.startsWith('transition:'));
 
 export async function signOut(a: Account): Promise<void> {
   restoring = Promise.resolve(null);

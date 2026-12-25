@@ -55,8 +55,29 @@ export interface Decoration {
   readonly scale: number;
   /** Grid cells it covers around its own: 0 for one cell, 1 for a 3 x 3 block (grid.ts). */
   readonly footprint: 0 | 1;
-  /** Whether the variant varies with the position (tree shapes, flower colours); otherwise 0. */
+  /** Whether the variant varies with the position (tree shapes, flower colours); otherwise `variant`. */
   readonly varied: boolean;
+  readonly variant: number;
+  /**
+   * For row kinds (flowers, vegetables): the rows of the bed, in metres in the item's own frame, where it faces +x.
+   * Each row runs along z.
+   */
+  readonly rows?: readonly BedRow[];
+}
+
+interface BedRow {
+  readonly x: number;
+  readonly z0: number;
+  readonly z1: number;
+}
+
+/** Three rows across a 3 x 3 cell block (2.4 m), like the beds of a kitchen garden. */
+const BED: readonly BedRow[] = [-0.8, 0, 0.8].map(x => ({ x, z0: -1, z1: 1 }));
+
+interface DecoOptions {
+  varied?: boolean;
+  variant?: number;
+  rows?: readonly BedRow[];
 }
 
 const deco = (
@@ -65,7 +86,7 @@ const deco = (
   kind: number,
   scale: number,
   footprint: 0 | 1,
-  varied = false,
+  { varied = false, variant = 0, rows }: DecoOptions = {},
 ): Decoration => ({
   id,
   label,
@@ -73,18 +94,29 @@ const deco = (
   scale,
   footprint,
   varied,
+  variant,
+  ...(rows ? { rows } : {}),
 });
 
+const VARIED = { varied: true };
+
 export const DECORATIONS: readonly Decoration[] = [
-  deco('broadleaf', 'Tree', K.BROADLEAF, 0.5, 1, true),
-  deco('conifer', 'Conifer', K.CONIFER, 0.4, 0, true),
-  deco('fruit-tree', 'Fruit tree', K.FRUIT_TREE, 0.85, 1, true),
-  deco('bush', 'Bush', K.BUSH, 0.8, 0, true),
-  deco('flowers', 'Flowers', K.FLOWERS, 1, 0, true),
-  deco('rock', 'Rock', K.ROCK, 0.5, 0, true),
-  deco('boulder', 'Boulder', K.BOULDER, 0.8, 0, true),
+  deco('broadleaf', 'Tree', K.BROADLEAF, 0.5, 1, VARIED),
+  deco('conifer', 'Conifer', K.CONIFER, 0.4, 0, VARIED),
+  deco('fruit-tree', 'Fruit tree', K.FRUIT_TREE, 0.85, 1, VARIED),
+  deco('bush', 'Bush', K.BUSH, 0.8, 0, VARIED),
+  deco('flowers', 'Flowers', K.FLOWERS, 1, 0, VARIED),
+  deco('flower-bed', 'Flower bed', K.FLOWER_ROW, 1, 1, { varied: true, rows: BED }),
+  // vegetable kinds are the variant (VegRow in the game's assets)
+  deco('cabbage-bed', 'Cabbages', K.VEG_ROW, 1, 1, { variant: 0, rows: BED }),
+  deco('lettuce-bed', 'Lettuce', K.VEG_ROW, 1, 1, { variant: 1, rows: BED }),
+  deco('bean-bed', 'Beans', K.VEG_ROW, 1, 1, { variant: 2, rows: BED }),
+  deco('rock', 'Rock', K.ROCK, 0.5, 0, VARIED),
+  deco('boulder', 'Boulder', K.BOULDER, 0.8, 0, VARIED),
   deco('bench', 'Bench', K.BENCH, 1, 0),
   deco('table', 'Table', K.TABLE, 1, 1),
+  // variant 1 of the table has a parasol
+  deco('table-parasol', 'Table with parasol', K.TABLE, 1, 1, { variant: 1 }),
   deco('lamp', 'Lamp', K.LAMP, 0.7, 0),
   deco('birdbath', 'Birdbath', K.BIRDBATH, 1, 0),
   deco('fountain', 'Fountain', K.FOUNTAIN, 0.4, 1),
@@ -103,7 +135,8 @@ export function itemKind(item: unknown): string | null {
 }
 
 /** Template variant of a decoration at a plot position: varied kinds change with it, so a row of trees differs. */
-export const variantAt = (d: Decoration, x: number, y: number): number => (d.varied ? (x * 7 + y * 13) & 255 : 0);
+export const variantAt = (d: Decoration, x: number, y: number): number =>
+  d.varied ? (x * 7 + y * 13) & 255 : d.variant;
 
 export const decorationById = new Map(DECORATIONS.map(d => [d.id, d]));
 export const fenceStyle = (id: string | undefined): FenceStyle =>

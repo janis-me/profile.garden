@@ -13,15 +13,11 @@ const flat = () => 0;
 function build(templates: TemplateSet, deco: Decoration, variant: number): THREE.BufferGeometry {
   const w = new MeshWriter();
   const placement = PLACEMENTS[FEATURE_KINDS[deco.kind].name];
-  stampInstance(
-    w,
-    templates,
-    deco.kind,
-    placement,
-    { x: 0, y: 0, z: 0, ax: 1, az: 0, scale: deco.scale, variant },
-    flat,
-    0,
-  );
+  // a bed is its rows, each an edge along z; anything else one instance facing +x
+  const parts = deco.rows?.map(r => ({ x: r.x, z: r.z0, ax: 0, az: r.z1 - r.z0 })) ?? [{ x: 0, z: 0, ax: 1, az: 0 }];
+  for (const p of parts) {
+    stampInstance(w, templates, deco.kind, placement, { ...p, y: 0, scale: deco.scale, variant }, flat, 0);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(w.pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(w.nor, 3));

@@ -1,0 +1,32 @@
+// The data of the plot card's menu (CardMenu.tsx): pages of rows.
+
+export interface MenuItem {
+  readonly id: string;
+  /** `KeyboardEvent.code` of the row's key; rows without one work by click only. */
+  readonly key?: string | undefined;
+  readonly label: string;
+  /** A second line: what the row does or where it leads; for a disabled row, why it cannot run. */
+  readonly detail?: string;
+  /** A short mark before the label (an app's initial). */
+  readonly icon?: string;
+  readonly primary?: boolean;
+  /** Opens a page of the menu. */
+  readonly opens?: boolean;
+  readonly disabled?: boolean;
+  readonly run: () => void;
+}
+
+export interface MenuPage {
+  /** Changes when the page changes; the size animation and the entrance of the rows follow it. */
+  readonly id: string;
+  /** Shown above the rows of every page but the first. */
+  readonly title?: string;
+  readonly items: readonly MenuItem[];
+  /** A line under the rows while more are coming. */
+  readonly loading?: string;
+  /** Leaves the page (the Back row, B and Esc); the first page has none. */
+  readonly back?: () => void;
+}
+
+/** `KeyboardEvent.code` of the number keys 1 to 9 for the first nine rows of a list, then none. */
+export const numberKey = (i: number): string | undefined => (i < 9 ? `Digit${i + 1}` : undefined);

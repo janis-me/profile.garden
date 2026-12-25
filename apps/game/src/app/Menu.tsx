@@ -1,5 +1,6 @@
-// The game menu (Esc, or the Menu button): pages for the game and account, graphics, controls and debug views.
-// Settings apply at once and are saved. On small screens the menu is a sheet from the bottom.
+// The game menu (Esc, or the Menu button on touch screens): the first page goes to a handle's plot and holds the
+// account (sign in, my plot, sign out); then graphics, controls and debug views. Settings apply at once and are saved.
+// On small screens the menu is a sheet from the bottom.
 import { type ReactNode, useCallback } from 'react';
 import { AccountControls } from '../plot/EditPanel.tsx';
 import type { PlotEditor } from '../plot/editor.ts';
@@ -10,7 +11,9 @@ import { Hint, Kbd, Section } from '../ui/Panel.tsx';
 import { Slider } from '../ui/Slider.tsx';
 import { type Tab, TabPanel, Tabs } from '../ui/Tabs.tsx';
 import { Toggle } from '../ui/Toggle.tsx';
+import type { WorldData } from './load.ts';
 import { closeMenuOr } from './menuKeys.ts';
+import { Search } from './Search.tsx';
 import { type MenuPage, useUi } from './ui.ts';
 
 const PAGES: readonly Tab<MenuPage>[] = [
@@ -34,22 +37,22 @@ const CONTROLS: readonly { title: string; keys: readonly [string, string][] }[] 
       ['Shift', 'Run'],
       ['V', 'First or third person'],
       ['Mouse', 'Look around (drag on touch screens)'],
-      ['Enter', 'Free the mouse and show the controls, or look around again'],
     ],
   },
   {
     title: 'At a plot',
     keys: [
-      ['E', 'Edit your plot'],
-      ['M', 'Message the owner'],
-      ['P', "The owner's profiles in other apps"],
+      ['E', "Main action: the owner's profiles, or edit your own plot"],
+      ['M', 'Second action: message the owner, or your own profiles'],
+      ['1 to 9', 'Open a profile from the list'],
+      ['B  Esc', 'Back'],
     ],
   },
   {
     title: 'Anywhere',
     keys: [
       ['/', 'Go to a handle'],
-      ['Esc', 'Menu'],
+      ['Esc', 'Menu, or back'],
       ['F3', 'Frame statistics'],
     ],
   },
@@ -58,7 +61,17 @@ const CONTROLS: readonly { title: string; keys: readonly [string, string][] }[] 
 const metres = (m: number) => `${m} m`;
 const close = () => closeMenuOr(useUi.getState(), false);
 
-export function Menu({ editor, onHome }: { editor: PlotEditor; onHome: () => void }) {
+export function Menu({
+  editor,
+  world,
+  onHome,
+  onNotice,
+}: {
+  editor: PlotEditor;
+  world: WorldData;
+  onHome: () => void;
+  onNotice: (text: string) => void;
+}) {
   const open = useUi(s => s.menu);
   const page = useUi(s => s.page);
   const setPage = useUi(s => s.setPage);
@@ -82,17 +95,24 @@ export function Menu({ editor, onHome }: { editor: PlotEditor; onHome: () => voi
         </header>
         <Tabs label="Menu pages" tabs={PAGES} value={page} onChange={setPage} />
         <TabPanel id={page}>
-          <Page page={page} editor={editor} onHome={home} />
+          <Page page={page} editor={editor} world={world} onHome={home} onNotice={onNotice} />
         </TabPanel>
       </section>
     </div>
   );
 }
 
-function Page({ page, editor, onHome }: { page: MenuPage; editor: PlotEditor; onHome: () => void }): ReactNode {
+interface GameProps {
+  editor: PlotEditor;
+  world: WorldData;
+  onHome: () => void;
+  onNotice: (text: string) => void;
+}
+
+function Page({ page, ...game }: GameProps & { page: MenuPage }): ReactNode {
   switch (page) {
     case 'game':
-      return <GamePage editor={editor} onHome={onHome} />;
+      return <GamePage {...game} />;
     case 'graphics':
       return <GraphicsPage />;
     case 'controls':
@@ -104,12 +124,16 @@ function Page({ page, editor, onHome }: { page: MenuPage; editor: PlotEditor; on
   }
 }
 
-function GamePage({ editor, onHome }: { editor: PlotEditor; onHome: () => void }) {
+function GamePage({ editor, world, onHome, onNotice }: GameProps) {
   return (
     <>
       <Button variant="primary" onClick={close}>
         Back to the garden
       </Button>
+      <Section title="Go to a plot">
+        <Search world={world} onNotice={onNotice} onDone={close} />
+        <Hint>A handle like alice.bsky.social, or a DID. The address of the page follows, so it can be shared.</Hint>
+      </Section>
       <Section title="Account">
         <AccountControls editor={editor} onHome={onHome} />
         <Hint>Sign in with your Bluesky account to edit your plot and to message other gardeners.</Hint>

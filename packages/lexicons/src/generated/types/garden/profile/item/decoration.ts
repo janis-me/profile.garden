@@ -8,7 +8,7 @@ const _mainSchema = /*#__PURE__*/ v.object(
 		 * @maxLength 64
 		 */
 		"kind": /*#__PURE__*/ v.constrain(
-			/*#__PURE__*/ v.string<"bench" | "birdbath" | "boulder" | "broadleaf" | "bush" | "conifer" | "flowers" | "fountain" | "fruit-tree" | "lamp" | "rock" | "shed" | "table" | (string & {})>(),
+			/*#__PURE__*/ v.string<"bean-bed" | "bench" | "birdbath" | "boulder" | "broadleaf" | "bush" | "cabbage-bed" | "conifer" | "flower-bed" | "flowers" | "fountain" | "fruit-tree" | "lamp" | "lettuce-bed" | "rock" | "shed" | "table" | "table-parasol" | (string & {})>(),
 			[/*#__PURE__*/ v.stringLength(0, 64)]
 		),
 	}

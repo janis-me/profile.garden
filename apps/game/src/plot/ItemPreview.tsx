@@ -54,7 +54,7 @@ function Scene({
     const out = new Map<string, string>();
     m.rotation.y = STILL_YAW;
     for (const d of DECORATIONS) {
-      const g = geoms.mesh(d, 0);
+      const g = geoms.mesh(d, d.variant);
       m.geometry = g;
       frame(cam, g);
       renderer.render(scene, cam);
@@ -70,7 +70,7 @@ function Scene({
     }
     m.visible = shown !== null;
     if (shown) {
-      m.geometry = geoms.mesh(shown, 0);
+      m.geometry = geoms.mesh(shown, shown.variant);
       m.rotation.y = STILL_YAW;
       frame(camera as THREE.PerspectiveCamera, m.geometry);
     }

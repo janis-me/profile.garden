@@ -76,20 +76,11 @@
     backdrop-filter: var(--blur);
   }
 
-  .search {
-    position: fixed;
-    z-index: var(--z-hud);
-    top: var(--space-2);
-    right: var(--space-2);
-    width: 260px;
-  }
-
-  .account {
-    position: fixed;
-    z-index: var(--z-hud);
-    top: 50px;
-    right: var(--space-2);
-    width: 260px;
+  /* with a mouse, Esc opens the menu */
+  @media (pointer: fine) {
+    .menu-button {
+      display: none;
+    }
   }
 
   .editor {
@@ -146,16 +137,6 @@
     justify-content: space-between;
   }
 
-  /* the controls on screen fade out while the mouse turns the camera (Enter brings them back) */
-  .chrome {
-    transition: opacity var(--fade);
-  }
-
-  .chrome[data-hidden="true"] {
-    opacity: 0;
-    pointer-events: none;
-  }
-
   /* the plot card: the anchor follows the gate post (PlotFocus.tsx), the card hangs above it */
   .plot-card-anchor {
     position: fixed;
@@ -208,25 +189,12 @@
     overflow: hidden;
   }
 
-  .plot-card__head > *,
-  .plot-card__view > * {
+  .plot-card__head > * {
     animation: rise 300ms var(--spring) backwards;
   }
 
   .plot-card__head > :nth-child(2) {
     animation-delay: 30ms;
-  }
-
-  .plot-card__head > :nth-child(3) {
-    animation-delay: 60ms;
-  }
-
-  .plot-card__view > :nth-child(2) {
-    animation-delay: 70ms;
-  }
-
-  .plot-card__view > :nth-child(3) {
-    animation-delay: 110ms;
   }
 
   .plot-card__name {
@@ -238,9 +206,9 @@
     text-overflow: ellipsis;
   }
 
-  .plot-card__handle,
-  .plot-card__badge,
-  .plot-card__hint {
+  .plot-card__handle {
+    display: flex;
+    gap: var(--space-2);
     margin: 0;
     font-size: var(--text-s);
     color: var(--color-text-muted);
@@ -250,99 +218,134 @@
     color: var(--color-accent);
   }
 
-  .plot-card__view {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .plot-card__actions {
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-  }
-
-  /* the owner's profiles in other apps */
-  .plot-card__apps {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+  /* the card's menu (CardMenu.tsx): rows with their key first, like an interaction prompt */
+  .menu-title {
     margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .plot-card__apps > li {
+    padding-top: var(--space-1);
+    font-size: var(--text-s);
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+    border-top: 1px solid var(--color-border);
     animation: rise 300ms var(--spring) backwards;
   }
 
-  .plot-card__apps > li:nth-child(2) {
+  .menu-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 340px;
+    margin: 0 calc(-1 * var(--space-1));
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .menu-rows > li {
+    animation: rise 300ms var(--spring) backwards;
+  }
+
+  .menu-rows > li:nth-child(2) {
     animation-delay: 30ms;
   }
 
-  .plot-card__apps > li:nth-child(3) {
+  .menu-rows > li:nth-child(3) {
     animation-delay: 60ms;
   }
 
-  .plot-card__apps > li:nth-child(n + 4) {
+  .menu-rows > li:nth-child(n + 4) {
     animation-delay: 90ms;
   }
 
-  .plot-card__app {
+  .menu-rows__back {
+    margin-top: var(--space-1);
+    padding-top: var(--space-1);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .menu-row {
     display: flex;
     align-items: center;
     gap: var(--space-2);
     width: 100%;
-    min-width: 240px;
-    padding: var(--space-1) var(--space-2);
+    min-width: 230px;
+    padding: 6px var(--space-1);
     font: inherit;
     color: var(--color-text);
     text-align: left;
     background: transparent;
-    border: 1px solid transparent;
+    border: 0;
     border-radius: var(--radius-m);
     cursor: pointer;
     transition:
       background 120ms ease-out,
-      border-color 120ms ease-out,
       transform 160ms var(--spring);
   }
 
-  .plot-card__app[data-active="true"] {
-    background: var(--color-field-hover);
-    border-color: var(--color-border);
-    transform: translateX(3px);
+  .menu-row:hover {
+    background: var(--color-surface-hover);
   }
 
-  .plot-card__app:focus-visible {
+  .menu-row:focus-visible {
     outline: 2px solid var(--color-focus);
-    outline-offset: 1px;
+    outline-offset: -2px;
   }
 
-  .plot-card__icon {
+  /* the key cap: a fixed column, so the labels line up */
+  .menu-row__key {
     display: grid;
     flex: none;
     place-items: center;
-    width: 28px;
-    height: 28px;
-    font-weight: 700;
+    width: 24px;
+    height: 24px;
+    font: 600 var(--text-s) / 1 var(--font-mono);
+    color: var(--color-text);
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    border-bottom-width: 3px;
+    border-radius: var(--radius-s);
+    box-sizing: border-box;
+  }
+
+  .menu-row__key:empty {
+    visibility: hidden;
+  }
+
+  .menu-row[data-primary="true"] .menu-row__key {
     color: var(--color-accent-text);
     background: var(--color-accent);
+    border-color: rgb(0 0 0 / 30%);
+  }
+
+  .menu-row__icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    font-weight: 700;
+    color: var(--color-ink);
+    background: var(--color-primary);
     border-radius: var(--radius-m);
   }
 
-  .plot-card__app-text {
+  .menu-row__text {
     display: flex;
     flex: 1;
     flex-direction: column;
     min-width: 0;
   }
 
-  .plot-card__app-name {
-    font-weight: 600;
+  .menu-row__label {
+    font-weight: 550;
   }
 
-  .plot-card__app-about {
+  .menu-row[data-primary="true"] .menu-row__label {
+    font-weight: 650;
+  }
+
+  .menu-row__detail {
     overflow: hidden;
     font-size: var(--text-s);
     color: var(--color-text-muted);
@@ -350,11 +353,55 @@
     text-overflow: ellipsis;
   }
 
-  .plot-card__foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
+  .menu-row__more {
+    flex: none;
+    padding-right: var(--space-1);
+    font-size: var(--text-l);
+    color: var(--color-text-muted);
+  }
+
+  .menu-row[aria-disabled="true"] {
+    cursor: default;
+  }
+
+  .menu-row[aria-disabled="true"] :is(.menu-row__key, .menu-row__label) {
+    opacity: 0.45;
+  }
+
+  .menu-row[aria-disabled="true"]:hover {
+    background: transparent;
+  }
+
+  /* a key press shows on its row: the key goes down; a row that cannot run shakes */
+  .menu-row[data-pressed="yes"] {
+    background: var(--color-surface-hover);
+  }
+
+  .menu-row[data-pressed="yes"] .menu-row__key {
+    border-bottom-width: 1px;
+    transform: translateY(2px);
+  }
+
+  .menu-row[data-pressed="refused"] {
+    animation: menu-row-refused 200ms ease-out;
+  }
+
+  @keyframes menu-row-refused {
+    25% {
+      transform: translateX(-4px);
+    }
+
+    75% {
+      transform: translateX(4px);
+    }
+  }
+
+  .menu-loading {
+    margin: 0;
+    padding-left: var(--space-1);
+    font-size: var(--text-s);
+    color: var(--color-text-muted);
+    animation: fade-in var(--fade);
   }
 
   /* a hint while the mouse does not turn the camera yet; touch screens drag instead */
@@ -377,8 +424,7 @@
   /* touch screens: no mouse look and no keys to show */
   @media (pointer: coarse) {
     .look-hint,
-    .plot-card__keys,
-    .plot-card__app .ui-kbd {
+    .menu-row__key {
       display: none;
     }
   }
@@ -435,14 +481,8 @@
       animation: sheet-in var(--pop);
     }
 
-    .account,
     .help {
       display: none;
-    }
-
-    .search {
-      left: 120px;
-      width: auto;
     }
   }
 
@@ -458,13 +498,13 @@
     .plot-card,
     .plot-card[data-leaving="true"],
     .plot-card__head > *,
-    .plot-card__view > *,
-    .plot-card__apps > li {
+    .menu-title,
+    .menu-rows > li,
+    .menu-row[data-pressed="refused"] {
       animation: none;
     }
 
-    .chrome,
-    .plot-card__app {
+    .menu-row {
       transition: none;
     }
   }

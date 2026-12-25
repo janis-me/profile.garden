@@ -1,4 +1,16 @@
-import { cellToWorld, encodeElev, type Macro, type P2, plotToWorld, RENDER_CHUNK } from '@profile-garden/core';
+import {
+  AXIS_X,
+  AXIS_Z,
+  CELL,
+  cellStart,
+  cellToWorld,
+  encodeElev,
+  type Macro,
+  type P2,
+  plotToWorld,
+  RENDER_CHUNK,
+  toWorld,
+} from '@profile-garden/core';
 import { describe, expect, it } from 'vitest';
 import {
   type ChunkTerrainData,
@@ -96,6 +108,50 @@ describe('customized plots', () => {
       expect(lamp[1]).toBeCloseTo(p.x, 3);
       expect(lamp[3]).toBeCloseTo(p.z, 3);
     }
+  });
+
+  it('put the plot anchor on the gate post on the lattice +x side, as high as the border', () => {
+    const FENCED: CustomPlot = { ...CUSTOM, border: K.FENCE, borderHeight: 1.2 };
+    // the gate is 1.5 m right of the centre of the front edge; the front edge is 0.6 m inside the cell
+    for (const [cz, south] of [
+      [0, true],
+      [1, false],
+    ] as const) {
+      const z0 = cellStart(AXIS_Z, cz);
+      const at = toWorld(SEED, cellStart(AXIS_X, 0) + CELL / 2 + 1.5, south ? z0 + 0.6 : z0 + CELL - 0.6, {
+        x: 0,
+        z: 0,
+      });
+      for (const [custom, height] of [
+        [FENCED, 1.2],
+        [CUSTOM, 0],
+      ] as const) {
+        const { inCell } = cellFeatures(0, cz, new Map([[cellKey(0, cz), custom]]));
+        const anchor = inCell.find(f => f[0] === K.PLOT_ANCHOR) ?? [];
+        expect(anchor[1]).toBeCloseTo(at.x, 3);
+        expect(anchor[3]).toBeCloseTo(at.z, 3);
+        expect(anchor[6]).toBeCloseTo(height, 5);
+        // facing out of the plot, towards its street: -z for the south row, +z for the north row
+        expect(Math.sign(anchor[5] ?? 0)).toBe(south ? -1 : 1);
+      }
+    }
+  });
+
+  it('draw an edge kind as a row from its position along its direction', () => {
+    // a row of beans from the plot frame's (300, 400) to (700, 400), 1 m high
+    const BEANS: CustomPlot = { ...CUSTOM, props: [K.VEG_ROW, 300, 400, 400, 0, 1, 2] };
+    const { inCell } = cellFeatures(0, 0, new Map([[cellKey(0, 0), BEANS]]));
+    const row = inCell.find(f => f[0] === K.VEG_ROW) ?? [];
+    const a: P2 = { x: 0, z: 0 };
+    const b: P2 = { x: 0, z: 0 };
+    plotToWorld(SEED, 0, 0, 300, 400, a);
+    plotToWorld(SEED, 0, 0, 700, 400, b);
+    expect(row[1]).toBeCloseTo(a.x, 2);
+    expect(row[3]).toBeCloseTo(a.z, 2);
+    expect(row[4]).toBeCloseTo(b.x - a.x, 2);
+    expect(row[5]).toBeCloseTo(b.z - a.z, 2);
+    expect(row[6]).toBe(1);
+    expect(row[7]).toBe(2);
   });
 
   it('paint their ground with the chosen surface', () => {
