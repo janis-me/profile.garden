@@ -5,4 +5,5 @@ export * from './hash.ts';
 export * from './macro.ts';
 export * from './plots.ts';
 export * from './snapshot.ts';
+export * from './sprites.ts';
 export * from './world.ts';

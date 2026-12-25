@@ -1,6 +1,7 @@
 // The hub (Esc): who is playing, and everything that can be done from here. The game's own places come first, the
 // settings and the help after them.
 import { type ReactNode, useCallback } from 'react';
+import { usePlayerFigure } from '../../avatar/usePlayerFigure.ts';
 import { useStore } from '../../plot/store.ts';
 import { useAccountProfile } from '../../profiles/accountProfile.ts';
 import { Button } from '../../ui/Button.tsx';
@@ -24,6 +25,7 @@ export function HubWindow({ game }: { game: Game }) {
         <ul className="ui-list">
           <ListRow icon="leaf" label="Back to the garden" aside={<Kbd>Esc</Kbd>} onClick={resume} />
           <HomeRow game={game} />
+          <WindowRow window="character" icon="person" label="Character" detail="Who you walk around as" />
         </ul>
         <hr className="hub__line" />
         <ul className="ui-list">
@@ -38,12 +40,11 @@ export function HubWindow({ game }: { game: Game }) {
 function PlayerCard({ game }: { game: Game }) {
   const account = useStore(game.editor.store, s => s.account);
   const profile = useAccountProfile(game.client, account?.did ?? null);
+  const me = usePlayerFigure(game);
   const signIn = useCallback(() => useUi.getState().selectWindow('account'), []);
   return (
     <div className="player-card">
-      <span className="player-card__portrait">
-        {profile?.avatar ? <img src={profile.avatar} alt="" /> : <Icon name="person" scale={4} />}
-      </span>
+      <span className="player-card__portrait">{me ? <img src={me.figure.picture} alt="" /> : null}</span>
       <div className="player-card__text">
         <strong className="player-card__name">{account ? profile?.displayName || 'Gardener' : 'Visitor'}</strong>
         <span className="player-card__detail">

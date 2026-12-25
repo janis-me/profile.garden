@@ -5,6 +5,7 @@ const keepFocus = (e: SyntheticEvent) => e.preventDefault();
 /** A picture choice in a grid of tiles (`ui-tiles`). */
 export function Tile({
   image,
+  pixelated = false,
   label,
   pressed,
   disabled = false,
@@ -12,6 +13,8 @@ export function Tile({
   onHover,
 }: {
   image: string | undefined;
+  /** Pixel art: shown whole, with sharp pixels. */
+  pixelated?: boolean;
   label: string;
   pressed: boolean;
   disabled?: boolean;
@@ -30,7 +33,11 @@ export function Tile({
       onPointerEnter={onHover ? () => onHover(true) : undefined}
       onPointerLeave={onHover ? () => onHover(false) : undefined}
     >
-      {image ? <img className="ui-tile__image" src={image} alt="" /> : <span className="ui-tile__image" />}
+      {image ? (
+        <img className="ui-tile__image" data-pixelated={pixelated || undefined} src={image} alt="" />
+      ) : (
+        <span className="ui-tile__image" />
+      )}
       <span>{label}</span>
     </button>
   );

@@ -1,6 +1,7 @@
 // Draws the open windows (windowStack.ts) over the game: the hub on the left with the window chosen from it on the
 // right, or one window on its own. A click beside them goes back to the game.
 import { type ReactNode, useEffect, useRef } from 'react';
+import { CharacterWindow } from '../../avatar/CharacterWindow.tsx';
 import type { Game } from '../load.ts';
 import { useUi } from '../ui.ts';
 import { visibleWindows, type WindowId } from '../windowStack.ts';
@@ -14,7 +15,7 @@ const closeAll = () => useUi.getState().closeWindows();
 const WINDOWS: Record<WindowId, (game: Game) => ReactNode> = {
   hub: game => <HubWindow game={game} />,
   map: () => null,
-  character: () => null,
+  character: game => <CharacterWindow game={game} />,
   account: game => <AccountWindow game={game} />,
   settings: () => <SettingsWindow />,
   help: () => <HelpWindow />,

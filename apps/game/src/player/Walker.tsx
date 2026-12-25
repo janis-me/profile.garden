@@ -10,6 +10,9 @@ import { Ecctrl, type EcctrlHandle } from 'ecctrl';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three/webgpu';
 import { errorText, inputBlocked, notify } from '../app/ui.ts';
+import { Avatar } from '../avatar/Avatar.tsx';
+import type { Figure } from '../avatar/FigureStore.ts';
+import type { Pose } from '../avatar/gait.ts';
 import { groundAt } from '../snapshot/groundHeight.ts';
 import type { Snapshot } from '../snapshot/snapshot.ts';
 import type { ChunkManager } from '../world/ChunkManager.ts';
@@ -19,6 +22,8 @@ import type { PlayerState } from './state.ts';
 /** 2 * (0.45 + 0.35) = 1.6 m capsule plus 0.2 m float height = 1.8 m. */
 const HALF_HEIGHT = 0.45;
 const RADIUS = 0.35;
+/** The feet below the middle of the capsule. */
+const FEET = HALF_HEIGHT + RADIUS + 0.2;
 const FOLLOW_DISTANCE = 6;
 /** A new place this near (m) is glided to, from the plot editor or the free camera; a farther one is a cut. */
 const GLIDE_DISTANCE = 120;
@@ -156,6 +161,10 @@ function KeyboardInput({ target }: { target: RefObject<EcctrlHandle | null> }) {
   return null;
 }
 
+/** The rotation that turns the character, which faces +z, to a heading. */
+const facing = (heading: number) => new THREE.Quaternion().setFromAxisAngle(UP, heading + Math.PI);
+const UP = new THREE.Vector3(0, 1, 0);
+
 const eye = new THREE.Vector3();
 const chest = new THREE.Vector3();
 
@@ -163,19 +172,23 @@ export function Walker({
   manager,
   snapshot,
   player,
+  figure,
   colliders,
 }: {
   manager: ChunkManager;
   snapshot: Snapshot;
   player: PlayerState;
+  /** What the character looks like, once that is known. */
+  figure: Figure | null;
   /** Draws the physics shapes (debug). */
   colliders: boolean;
 }) {
   const ecctrl = useRef<EcctrlHandle>(null);
-  const body = useRef<THREE.Mesh>(null);
+  const pose = useRef<Pose>({ speed: 0, climb: 0, grounded: true });
   const camera = useThree(s => s.camera);
   const controls = useCamera();
   const [spawn] = useState((): [number, number, number] => [player.x, player.y + 1.5, player.z]);
+  const [turn] = useState((): [number, number, number, number] => facing(player.heading).toArray());
   const [firstPerson, setFirstPerson] = useState(false);
   // the character exists in the simulation only once the colliders under it do: until then physics is paused and
   // ecctrl applies no forces (paused, it would still add its impulses every frame and launch the character on start)
@@ -213,9 +226,6 @@ export function Walker({
     }
     applyRig(controls, firstPerson ? RIGS.eyes : RIGS.follow);
     void controls.dollyTo(firstPerson ? EYE : FOLLOW_DISTANCE, true);
-    if (body.current) {
-      body.current.visible = !firstPerson;
-    }
   }, [controls, firstPerson]);
 
   useFrame(() => {
@@ -230,6 +240,7 @@ export function Walker({
       setRunning(false);
       e.body.setTranslation({ x: t.x, y: t.y + 1.5, z: t.z }, true);
       e.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      e.body.setRotation(facing(t.heading), true);
       player.x = t.x;
       player.y = t.y;
       player.z = t.z;
@@ -253,6 +264,10 @@ export function Walker({
       player.y = p.y;
       player.z = p.z;
     }
+    // rolling over uneven ground lifts the feet for a moment; only a real jump or fall counts as being in the air
+    pose.current.grounded = !running || e.isOnGround || Math.abs(e.verticalSpeed) < 1;
+    pose.current.speed = running ? e.moveSpeed : 0;
+    pose.current.climb = e.verticalSpeed;
     player.heading = controls.azimuthAngle;
     // eye height in first person, chest height when following
     void controls.moveTo(p.x, p.y + (firstPerson ? 0.7 : 0.4), p.z, true);
@@ -268,6 +283,7 @@ export function Walker({
         ref={ecctrl}
         enable={running}
         position={spawn}
+        quaternion={turn}
         capsuleHalfHeight={HALF_HEIGHT}
         capsuleRadius={RADIUS}
         maxWalkVel={3}
@@ -276,10 +292,9 @@ export function Walker({
         // a fast fall (a long drop, a teleport) must not pass through the thin heightfield in one step
         ccd
       >
-        <mesh ref={body} castShadow>
-          <capsuleGeometry args={[RADIUS, HALF_HEIGHT * 2, 4, 12]} />
-          <meshLambertNodeMaterial color="#d9663c" />
-        </mesh>
+        <group position-y={-FEET}>
+          {figure ? <Avatar figure={figure} pose={pose} visible={!firstPerson} /> : null}
+        </group>
       </Ecctrl>
     </Physics>
   );

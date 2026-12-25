@@ -26,6 +26,7 @@ const CONTROLS: readonly { title: string; keys: readonly (readonly [keys: readon
     title: 'Anywhere',
     keys: [
       [['Esc'], 'Back, or this menu'],
+      [['C'], 'Choose your character'],
       [['F3'], 'Frame statistics'],
     ],
   },
@@ -59,6 +60,13 @@ export function HelpWindow() {
           </dl>
         </Section>
       ))}
+      <Section title="Credits">
+        <ul className="plain-list">
+          <li>The characters of plot owners are their own, from rpg.actor.</li>
+          <li>Art of the rpg.actor character generator by @isilme.reverie.house, CC BY 4.0.</li>
+          <li>Fonts: Jersey 10 and Jersey 15 by the Soft Type Project Authors, SIL Open Font License.</li>
+        </ul>
+      </Section>
     </Panel>
   );
 }

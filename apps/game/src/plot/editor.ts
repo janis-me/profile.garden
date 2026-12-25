@@ -2,7 +2,6 @@
 // saving). UI components read the store; the scene and the panel call the methods.
 import {
   cellToWorld,
-  createPdsLocator,
   emptyPlot,
   fetchPlot,
   type P2,
@@ -62,7 +61,7 @@ export interface EditorDeps {
   snapshot: Snapshot;
   player: PlayerState;
   layer: PlotLayer;
-  locate?: PdsLocator;
+  locate: PdsLocator;
 }
 
 export class PlotEditor {
@@ -74,7 +73,7 @@ export class PlotEditor {
 
   public constructor(deps: EditorDeps) {
     this.deps = deps;
-    this.locate = deps.locate ?? createPdsLocator();
+    this.locate = deps.locate;
     const empty = emptyPlot();
     this.store = new Store<EditorState>({
       account: null,

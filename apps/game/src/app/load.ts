@@ -1,7 +1,8 @@
 // Loading in two parts: the world data (snapshot, spawn, profiles) needs the network; streaming also needs the asset
 // templates, which the canvas makes from the asset components (assets/TemplateBaker.tsx).
 import type { TemplateSet } from '@profile-garden/assets';
-import { type AtprotoClient, createPublicClient } from '@profile-garden/core';
+import { type AtprotoClient, createPdsLocator, createPublicClient } from '@profile-garden/core';
+import { FigureStore } from '../avatar/FigureStore.ts';
 import { createPlayerState, type PlayerState } from '../player/state.ts';
 import { PlotEditor } from '../plot/editor.ts';
 import { ItemGeometries } from '../plot/itemMesh.ts';
@@ -44,6 +45,8 @@ export interface Streaming {
   editor: PlotEditor;
   /** Single decorations for the editor (ghost, outlines, previews). */
   items: ItemGeometries;
+  /** Characters of players and plot owners. */
+  figures: FigureStore;
   /** Frees the workers and everything the streaming put on the GPU. */
   dispose(): void;
 }
@@ -84,10 +87,13 @@ export async function startStreaming(
   const plots = new PlotLayer(manager);
   const published = new AbortController();
   const items = new ItemGeometries(templates);
+  const locate = createPdsLocator();
+  const figures = new FigureStore(locate);
   let cover: GroundCover | null = null;
   const dispose = () => {
     published.abort();
     items.dispose();
+    figures.dispose();
     plots.dispose();
     manager.dispose();
     cover?.dispose();
@@ -103,16 +109,17 @@ export async function startStreaming(
   // made at any quality, so switching to high in the settings needs no reload
   const grass = new GroundCover(textures, GRASS);
   cover = grass;
-  const editor = new PlotEditor({ snapshot: world.snapshot, player: world.player, layer: plots });
+  const editor = new PlotEditor({ snapshot: world.snapshot, player: world.player, layer: plots, locate });
   void editor.init();
   if (import.meta.env.DEV) {
     // lets browser automation drive the game without a real sign-in, like __capture in App.tsx
-    (window as { __game?: Game }).__game = { ...world, manager, cover: grass, plots, editor, items, dispose };
+    (window as { __game?: Game }).__game = { ...world, manager, cover: grass, plots, editor, items, figures, dispose };
   }
   if (options.appview) {
-    loadPublishedPlots(world.snapshot, plots, undefined, published.signal).catch((e: unknown) =>
+    figures.loadOwners().catch((e: unknown) => console.warn('list of characters not loaded', e));
+    loadPublishedPlots(world.snapshot, plots, locate, published.signal).catch((e: unknown) =>
       console.warn('published plots not loaded', e),
     );
   }
-  return { manager, cover: grass, plots, editor, items, dispose };
+  return { manager, cover: grass, plots, editor, items, figures, dispose };
 }

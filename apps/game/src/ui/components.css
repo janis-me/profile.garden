@@ -33,6 +33,7 @@
     padding: 0 var(--space-3) calc(2 * var(--px));
     font: var(--text-m) / 1 var(--font-body);
     white-space: nowrap;
+    text-decoration: none;
     color: var(--color-ink);
     background: var(--fill);
     border: 0;
@@ -268,6 +269,13 @@
     width: 100%;
     aspect-ratio: 4 / 3;
     object-fit: cover;
+  }
+
+  .ui-tile__image[data-pixelated] {
+    aspect-ratio: 1;
+    padding: var(--space-2);
+    object-fit: contain;
+    image-rendering: pixelated;
   }
 
   /* a text field, with an optional icon or button inside; the input itself has no box */

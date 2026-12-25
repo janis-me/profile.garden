@@ -4,6 +4,8 @@ import { Canvas, extend, type ThreeToJSXElements, useFrame, useThree } from '@re
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three/webgpu';
 import { TemplateBaker } from '../assets/TemplateBaker.tsx';
+import { Residents } from '../avatar/Residents.tsx';
+import { usePlayerFigure } from '../avatar/usePlayerFigure.ts';
 import { Atmosphere } from '../look/Atmosphere.tsx';
 import { createRenderPipeline, type PostOptions } from '../look/postprocessing.ts';
 import { FlyCamera } from '../player/FlyCamera.tsx';
@@ -85,6 +87,7 @@ function Scene({ game }: { game: Game }) {
   return (
     <>
       <World manager={game.manager} cover={game.cover} grass={grass} profiles={game.profiles} player={game.player} />
+      <Residents game={game} />
       <GameCamera />
       <KeyboardControls map={MOVE_KEYS}>
         <Controller game={game} />
@@ -109,6 +112,7 @@ function Controller({ game }: { game: Game }) {
   const editing = useStore(game.editor.store, s => s.phase !== 'off');
   const camera = useUi(s => s.camera);
   const colliders = usePrefs(s => s.debug.colliders);
+  const me = usePlayerFigure(game);
   if (editing) {
     return <EditMode editor={game.editor} seed={game.snapshot.manifest.seed} geoms={game.items} />;
   }
@@ -119,7 +123,13 @@ function Controller({ game }: { game: Game }) {
         <FlyCamera player={game.player} />
       ) : (
         <Suspense fallback={null}>
-          <Walker manager={game.manager} snapshot={game.snapshot} player={game.player} colliders={colliders} />
+          <Walker
+            manager={game.manager}
+            snapshot={game.snapshot}
+            player={game.player}
+            figure={me?.figure ?? null}
+            colliders={colliders}
+          />
         </Suspense>
       )}
     </>

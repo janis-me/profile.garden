@@ -62,12 +62,15 @@ export interface Prefs {
   viewDistance: number;
   /** `low`: no shadows, no ambient occlusion, no grass, cheaper anti-aliasing (for weak GPUs). */
   quality: Quality;
+  /** A built-in gardener (avatar/gardeners.ts), or null for the account's own character where it has one. */
+  character: string | null;
   debug: DebugPrefs;
 }
 
 interface PrefsStore extends Prefs {
   setViewDistance(meters: number): void;
   setQuality(quality: Quality): void;
+  setCharacter(character: string | null): void;
   setDebug(flag: DebugFlag, on: boolean): void;
 }
 
@@ -77,6 +80,7 @@ const clampView = (m: number): number =>
 const DEFAULT_PREFS: Prefs = {
   viewDistance: VIEW_DISTANCE.default,
   quality: 'high',
+  character: null,
   debug: { stats: false, colliders: false },
 };
 
@@ -107,13 +111,14 @@ export const usePrefs = create<PrefsStore>()(
       ...DEFAULT_PREFS,
       setViewDistance: m => set({ viewDistance: clampView(m) }),
       setQuality: quality => set({ quality }),
+      setCharacter: character => set({ character }),
       setDebug: (flag, on) => set(p => ({ debug: { ...p.debug, [flag]: on } })),
     }),
     {
       name: PREFS_KEY,
       version: 1,
       storage: createJSONStorage(storage),
-      partialize: ({ viewDistance, quality, debug }): Prefs => ({ viewDistance, quality, debug }),
+      partialize: ({ viewDistance, quality, character, debug }): Prefs => ({ viewDistance, quality, character, debug }),
       merge: (stored, current) => ({ ...current, ...cleanPrefs(stored) }),
     },
   ),
@@ -131,6 +136,9 @@ export function cleanPrefs(stored: unknown): Partial<Prefs> {
   }
   if (s.quality === 'high' || s.quality === 'low') {
     out.quality = s.quality;
+  }
+  if (typeof s.character === 'string') {
+    out.character = s.character;
   }
   if (typeof s.debug === 'object' && s.debug !== null) {
     const d = s.debug as Record<string, unknown>;

@@ -68,10 +68,41 @@
       inset 0 -14px 0 #9fce74;
   }
 
+  /* head and shoulders: the picture is the whole character */
   .player-card__portrait img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+    align-self: start;
+    width: 68px;
+    margin-top: 10px;
+    image-rendering: pixelated;
+  }
+
+  /* the chosen character on a hill */
+  .stage {
+    display: grid;
+    flex: none;
+    place-items: end center;
+    height: 190px;
+    margin: var(--px);
+    padding-bottom: 26px;
+    background: linear-gradient(#bfe0ee 0 68%, #9fce74 68% 72%, #8abd62 72%);
+    box-shadow: var(--outline);
+  }
+
+  .stage img {
+    height: 144px;
+    image-rendering: pixelated;
+    transform-origin: 50% 100%;
+    animation: hop 420ms var(--spring);
+  }
+
+  @keyframes hop {
+    from {
+      transform: scale(1.15, 0.7);
+    }
+
+    45% {
+      transform: translateY(-14px) scale(0.94, 1.06);
+    }
   }
 
   .player-card__text {
@@ -147,7 +178,8 @@
 
   @media (prefers-reduced-motion: reduce) {
     .windows,
-    .window {
+    .window,
+    .stage img {
       animation: none;
     }
   }

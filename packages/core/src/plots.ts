@@ -11,7 +11,7 @@ import {
   CompositeDidDocumentResolver,
   PlcDidDocumentResolver,
 } from '@atcute/identity-resolver';
-import type { Did } from '@atcute/lexicons';
+import type { Did, Nsid } from '@atcute/lexicons';
 import { safeParse } from '@atcute/lexicons';
 import { isDid } from '@atcute/lexicons/syntax';
 import { GardenProfilePlot, PLOT_COLLECTION, PLOT_RKEY } from '@profile-garden/lexicons';
@@ -35,7 +35,7 @@ export class PlotConflictError extends Error {
   }
 }
 
-interface FetchOptions {
+export interface FetchOptions {
   fetch?: typeof globalThis.fetch;
 }
 
@@ -103,17 +103,20 @@ export function clientFor(service: string, options: FetchOptions = {}): Client {
 }
 
 /**
- * DIDs of all accounts that have a plot record, from the relay's collection index (CORS `*`). Paginates until the
- * relay returns no cursor.
+ * DIDs of all accounts that have a record in `collection`, from the relay's collection index (CORS `*`). Paginates
+ * until the relay returns no cursor.
  */
-export async function listPlotOwners(options: FetchOptions & { relay?: string } = {}): Promise<Set<string>> {
+export async function listOwners(
+  collection: Nsid,
+  options: FetchOptions & { relay?: string } = {},
+): Promise<Set<string>> {
   const client = clientFor(options.relay ?? PUBLIC_RELAY, options);
   const out = new Set<string>();
   let cursor: string | undefined;
   do {
     const page = await ok(
       client.get('com.atproto.sync.listReposByCollection', {
-        params: { collection: PLOT_COLLECTION, limit: 2000, ...(cursor ? { cursor } : {}) },
+        params: { collection, limit: 2000, ...(cursor ? { cursor } : {}) },
       }),
     );
     for (const repo of page.repos) {
@@ -123,6 +126,9 @@ export async function listPlotOwners(options: FetchOptions & { relay?: string } 
   } while (cursor);
   return out;
 }
+
+export const listPlotOwners = (options: FetchOptions & { relay?: string } = {}): Promise<Set<string>> =>
+  listOwners(PLOT_COLLECTION, options);
 
 /** The plot record of `did`, read from its PDS. Null if the account has none or its PDS cannot be found. */
 export async function fetchPlot(

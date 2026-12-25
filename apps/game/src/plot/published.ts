@@ -1,6 +1,6 @@
 // Published plots of other players: the relay lists every repo with a garden.profile.plot record, and each record is
 // read from its owner's PDS. Fine while there are few; a backend index replaces this later (docs/research/21).
-import { createPdsLocator, fetchPlot, listPlotOwners, type PdsLocator } from '@profile-garden/core';
+import { fetchPlot, listPlotOwners, type PdsLocator } from '@profile-garden/core';
 import { findPlot, type Snapshot } from '../snapshot/snapshot.ts';
 import type { PlotLayer } from './PlotLayer.ts';
 
@@ -11,7 +11,7 @@ const CONCURRENCY = 6;
 export async function loadPublishedPlots(
   snapshot: Snapshot,
   layer: PlotLayer,
-  locate: PdsLocator = createPdsLocator(),
+  locate: PdsLocator,
   signal?: AbortSignal,
 ): Promise<number> {
   const owners = [...(await listPlotOwners())].slice(0, MAX_OWNERS);
