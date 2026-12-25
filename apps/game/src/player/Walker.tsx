@@ -1,33 +1,27 @@
 // Walking character: ecctrl on Rapier, with heightfield colliders for the 3 x 3 render chunks around the player.
-// Keys: WASD or arrows, Space jump, Shift run, V first or third person.
+// Keys: WASD or arrows, Space jump, Shift run (keys.ts), V first or third person.
 
 import { SOLID, SOLID_STRIDE } from '@profile-garden/assets';
 import { RENDER_CHUNK } from '@profile-garden/core';
-import { KeyboardControls, useKeyboardControls } from '@react-three/drei';
+import { useKeyboardControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Physics, useRapier } from '@react-three/rapier';
 import { Ecctrl, type EcctrlHandle } from 'ecctrl';
-import { EcctrlCameraControls, type EcctrlCameraControlsHandle } from 'ecctrl/camera';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
-import type * as THREE from 'three/webgpu';
-import { inputBlocked } from '../app/ui.ts';
+import * as THREE from 'three/webgpu';
+import { errorText, inputBlocked, notify } from '../app/ui.ts';
+import { groundAt } from '../snapshot/groundHeight.ts';
+import type { Snapshot } from '../snapshot/snapshot.ts';
 import type { ChunkManager } from '../world/ChunkManager.ts';
-import { MouseLook } from './MouseLook.tsx';
-import { type PlayerState, typing } from './state.ts';
-
-const KEYS = [
-  { name: 'forward', keys: ['KeyW', 'ArrowUp'] },
-  { name: 'backward', keys: ['KeyS', 'ArrowDown'] },
-  { name: 'leftward', keys: ['KeyA', 'ArrowLeft'] },
-  { name: 'rightward', keys: ['KeyD', 'ArrowRight'] },
-  { name: 'jump', keys: ['Space'] },
-  { name: 'run', keys: ['Shift'] },
-];
+import { applyRig, EYE, lookFrom, RIGS, useCamera } from './camera.ts';
+import type { PlayerState } from './state.ts';
 
 /** 2 * (0.45 + 0.35) = 1.6 m capsule plus 0.2 m float height = 1.8 m. */
 const HALF_HEIGHT = 0.45;
 const RADIUS = 0.35;
 const FOLLOW_DISTANCE = 6;
+/** A new place this near (m) is glided to, from the plot editor or the free camera; a farther one is a cut. */
+const GLIDE_DISTANCE = 120;
 /**
  * Longest physics step (s). The world steps once per frame by the frame's time (see `Stepper`), but no further than
  * this: ecctrl's float spring becomes unstable on long steps (a slow frame while chunks load) and throws the character
@@ -162,20 +156,25 @@ function KeyboardInput({ target }: { target: RefObject<EcctrlHandle | null> }) {
   return null;
 }
 
+const eye = new THREE.Vector3();
+const chest = new THREE.Vector3();
+
 export function Walker({
   manager,
+  snapshot,
   player,
   colliders,
 }: {
   manager: ChunkManager;
+  snapshot: Snapshot;
   player: PlayerState;
   /** Draws the physics shapes (debug). */
   colliders: boolean;
 }) {
   const ecctrl = useRef<EcctrlHandle>(null);
-  const cam = useRef<EcctrlCameraControlsHandle>(null);
   const body = useRef<THREE.Mesh>(null);
-  const { camera } = useThree();
+  const camera = useThree(s => s.camera);
+  const controls = useCamera();
   const [spawn] = useState((): [number, number, number] => [player.x, player.y + 1.5, player.z]);
   const [firstPerson, setFirstPerson] = useState(false);
   // the character exists in the simulation only once the colliders under it do: until then physics is paused and
@@ -186,7 +185,7 @@ export function Walker({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === 'KeyV' && !typing()) {
+      if (e.code === 'KeyV' && !inputBlocked()) {
         setFirstPerson(v => !v);
       }
     };
@@ -194,23 +193,34 @@ export function Walker({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // coming down from the free camera: onto the ground below it
   useEffect(() => {
-    const c = cam.current;
-    if (!c) {
+    if (!player.flying) {
       return;
     }
-    c.minDistance = firstPerson ? 0.01 : 2;
-    c.maxDistance = firstPerson ? 0.01 : 12;
-    void c.dollyTo(firstPerson ? 0.01 : FOLLOW_DISTANCE, true);
+    player.flying = false;
+    const { x, z, heading } = player;
+    groundAt(snapshot, x, z)
+      .then(y => {
+        player.teleport = { x, y, z, heading };
+      })
+      .catch((e: unknown) => notify(`Could not find the ground here: ${errorText(e)}`));
+  }, [player, snapshot]);
+
+  useEffect(() => {
+    if (!controls) {
+      return;
+    }
+    applyRig(controls, firstPerson ? RIGS.eyes : RIGS.follow);
+    void controls.dollyTo(firstPerson ? EYE : FOLLOW_DISTANCE, true);
     if (body.current) {
       body.current.visible = !firstPerson;
     }
-  }, [firstPerson]);
+  }, [controls, firstPerson]);
 
   useFrame(() => {
     const e = ecctrl.current;
-    const c = cam.current;
-    if (!(e && c)) {
+    if (!(e && controls)) {
       return;
     }
     const t = player.teleport;
@@ -229,12 +239,13 @@ export function Walker({
     }
     const p = running ? e.currPos : player;
     if (!placed.current) {
-      // start behind the player, facing its heading and looking slightly down; CameraControls keeps the previous
-      // camera pose otherwise
+      // start behind the player, facing its heading and looking slightly down
       placed.current = true;
-      const bx = Math.sin(player.heading) * FOLLOW_DISTANCE;
-      const bz = Math.cos(player.heading) * FOLLOW_DISTANCE;
-      void c.setLookAt(p.x + bx, p.y + 2.5, p.z + bz, p.x, p.y + 0.4, p.z, false);
+      chest.set(p.x, p.y + (firstPerson ? 0.7 : 0.4), p.z);
+      const back = firstPerson ? EYE : FOLLOW_DISTANCE;
+      eye.set(p.x + Math.sin(player.heading) * back, chest.y, p.z + Math.cos(player.heading) * back);
+      eye.y += back * 0.35;
+      lookFrom(controls, eye, chest, camera.position.distanceTo(eye) < GLIDE_DISTANCE);
     }
     if (running) {
       // while physics waits for colliders, ecctrl may still report the old position
@@ -242,9 +253,9 @@ export function Walker({
       player.y = p.y;
       player.z = p.z;
     }
-    player.heading = Math.atan2(camera.position.x - p.x, camera.position.z - p.z);
+    player.heading = controls.azimuthAngle;
     // eye height in first person, chest height when following
-    void c.moveTo(p.x, p.y + (firstPerson ? 0.7 : 0.4), p.z, true);
+    void controls.moveTo(p.x, p.y + (firstPerson ? 0.7 : 0.4), p.z, true);
   });
 
   return (
@@ -252,28 +263,24 @@ export function Walker({
     <Physics timeStep="vary" paused debug={colliders}>
       <Stepper running={running} />
       <ChunkColliders manager={manager} player={player} onReady={start} />
-      <KeyboardControls map={KEYS}>
-        <KeyboardInput target={ecctrl} />
-        <Ecctrl
-          ref={ecctrl}
-          enable={running}
-          position={spawn}
-          capsuleHalfHeight={HALF_HEIGHT}
-          capsuleRadius={RADIUS}
-          maxWalkVel={3}
-          maxRunVel={7}
-          jumpVel={5}
-          // a fast fall (a long drop, a teleport) must not pass through the thin heightfield in one step
-          ccd
-        >
-          <mesh ref={body} castShadow>
-            <capsuleGeometry args={[RADIUS, HALF_HEIGHT * 2, 4, 12]} />
-            <meshLambertNodeMaterial color="#d9663c" />
-          </mesh>
-        </Ecctrl>
-      </KeyboardControls>
-      <EcctrlCameraControls ref={cam} makeDefault smoothTime={0.1} />
-      <MouseLook controls={cam} />
+      <KeyboardInput target={ecctrl} />
+      <Ecctrl
+        ref={ecctrl}
+        enable={running}
+        position={spawn}
+        capsuleHalfHeight={HALF_HEIGHT}
+        capsuleRadius={RADIUS}
+        maxWalkVel={3}
+        maxRunVel={7}
+        jumpVel={5}
+        // a fast fall (a long drop, a teleport) must not pass through the thin heightfield in one step
+        ccd
+      >
+        <mesh ref={body} castShadow>
+          <capsuleGeometry args={[RADIUS, HALF_HEIGHT * 2, 4, 12]} />
+          <meshLambertNodeMaterial color="#d9663c" />
+        </mesh>
+      </Ecctrl>
     </Physics>
   );
 }

@@ -1,12 +1,13 @@
-// Edit mode in the scene: an orbit camera over the plot (it replaces the walking or flying controller), the plot grid,
+// Edit mode in the scene: an orbit camera over the plot (it replaces the walking or the free camera), the plot grid,
 // the highlighted cells under the pointer with a ghost of the item about to be placed, outlines around the hovered and
 // the selected item, clicks, drags and keyboard shortcuts. The placed items themselves are drawn by the chunks from
 // the draft (PlotLayer), so they look exactly as they will once saved.
 import { cellToWorld, type P2, PLOT_UNITS, plotFront, plotToWorld, worldToPlot } from '@profile-garden/core';
-import { CameraControls, type CameraControlsImpl } from '@react-three/drei';
+import type { CameraControlsImpl } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { type RefObject, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three/webgpu';
+import { applyRig, lookFrom, RIGS, useCamera } from '../player/camera.ts';
 import { typing } from '../player/state.ts';
 import { type Decoration, decorationById, variantAt } from './catalog.ts';
 import { facing } from './custom.ts';
@@ -168,7 +169,7 @@ export function EditMode({ editor, seed, geoms }: { editor: PlotEditor; seed: nu
     () => (home ? { seed, cx: home.cx, cz: home.cz, y: terraceY } : null),
     [home, seed, terraceY],
   );
-  const controls = useRef<CameraControlsImpl>(null);
+  const controls = useCamera();
   const hover = useRef<Hover>({ cell: null, item: null });
   const look = useLook();
   const grid = useMemo(() => (plot ? gridLines(plot) : null), [plot]);
@@ -211,15 +212,6 @@ export function EditMode({ editor, seed, geoms }: { editor: PlotEditor; seed: nu
 
   return (
     <>
-      <CameraControls
-        ref={controls}
-        makeDefault
-        minDistance={5}
-        maxDistance={40}
-        minPolarAngle={0.15}
-        maxPolarAngle={1.25}
-        smoothTime={0.15}
-      />
       {grid ? <lineSegments geometry={grid} material={look.grid} renderOrder={2} /> : null}
       <mesh ref={cellQuad} geometry={quad} material={look.free} renderOrder={2} visible={false} />
       <mesh ref={ghost} material={look.ghost} renderOrder={3} visible={false} />
@@ -230,9 +222,8 @@ export function EditMode({ editor, seed, geoms }: { editor: PlotEditor; seed: nu
 }
 
 /** Starts on the street side, looking down at the plot; the camera target stays over the plot. */
-function useStartView(controls: RefObject<CameraControlsImpl | null>, plot: Plot | null) {
+function useStartView(c: CameraControlsImpl | null, plot: Plot | null) {
   useEffect(() => {
-    const c = controls.current;
     if (!(c && plot)) {
       return;
     }
@@ -241,26 +232,27 @@ function useStartView(controls: RefObject<CameraControlsImpl | null>, plot: Plot
     const dx = front.x - centre.x;
     const dz = front.z - centre.z;
     const l = Math.hypot(dx, dz) || 1;
-    void c.setLookAt(centre.x + (dx / l) * 16, plot.y + 16, centre.z + (dz / l) * 16, centre.x, plot.y, centre.z);
+    applyRig(c, RIGS.plot);
+    const eye = { x: centre.x + (dx / l) * 16, y: plot.y + 16, z: centre.z + (dz / l) * 16 };
+    lookFrom(c, eye, { x: centre.x, y: plot.y, z: centre.z }, true);
     c.setBoundary(
       new THREE.Box3(
         new THREE.Vector3(centre.x - 10, plot.y - 2, centre.z - 10),
         new THREE.Vector3(centre.x + 10, plot.y + 6, centre.z + 10),
       ),
     );
-  }, [controls, plot]);
+    return () => {
+      c.setBoundary();
+      c.enabled = true;
+    };
+  }, [c, plot]);
 }
 
 /** Pointer and keyboard input: hover, click to place or select, drag to move, shortcuts. */
-function useInput(
-  editor: PlotEditor,
-  controls: RefObject<CameraControlsImpl | null>,
-  hover: RefObject<Hover>,
-  plot: Plot | null,
-) {
+function useInput(editor: PlotEditor, controls: CameraControlsImpl | null, hover: RefObject<Hover>, plot: Plot | null) {
   const { camera, gl } = useThree();
   useEffect(() => {
-    if (!plot) {
+    if (!(plot && controls)) {
       return;
     }
     const el = gl.domElement;
@@ -292,10 +284,10 @@ function useInput(
       const cell = pick(e);
       const i = editor.store.get().tool.type === 'select' ? itemAt(cell) : null;
       down = { x: e.clientX, y: e.clientY, drag: i, moved: false, cell };
-      if (i !== null && controls.current) {
+      if (i !== null) {
         editor.select(i);
         // dragging an item moves it instead of the camera
-        controls.current.enabled = false;
+        controls.enabled = false;
         el.setPointerCapture(e.pointerId);
       }
     };
@@ -318,9 +310,7 @@ function useInput(
     const onUp = (e: PointerEvent) => {
       const d = down;
       down = null;
-      if (controls.current) {
-        controls.current.enabled = true;
-      }
+      controls.enabled = true;
       if (!d || e.button !== 0) {
         return;
       }

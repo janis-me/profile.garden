@@ -1,12 +1,12 @@
-// Mouse look for the walking camera (pointer lock): the mouse turns the camera without dragging and the cursor is
+// Mouse look for walking and the free camera (pointer lock): the mouse turns the camera without dragging and the cursor is
 // hidden. A click on the world or a movement key starts it. Esc (the browser's key for leaving pointer lock) ends it
 // and opens the hub, or goes back out of the plot card's list when that is open. After a window, a text field or a new
 // tab took the cursor, mouse look comes back by itself: at once if the browser allows it (the window was closed by a
 // click), else on the next movement key. Touch keeps dragging to turn.
-import type { CameraControlsImpl } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
-import { type RefObject, useEffect } from 'react';
+import { useEffect } from 'react';
 import { inputBlocked, look, releaseLook, useUi } from '../app/ui.ts';
+import { useCamera } from './camera.ts';
 import { typing } from './state.ts';
 
 /** Keys that bring mouse look back: the player starts to move. */
@@ -34,7 +34,8 @@ const CLOSING_CLICK_MS = 1000;
  */
 const REFUSED_MS = 300;
 
-export function MouseLook({ controls }: { controls: RefObject<CameraControlsImpl | null> }) {
+export function MouseLook() {
+  const controls = useCamera();
   const canvas = useThree(s => s.gl.domElement);
 
   useEffect(() => {
@@ -52,7 +53,7 @@ export function MouseLook({ controls }: { controls: RefObject<CameraControlsImpl
     const lock = () => {
       if (mouse.matches && !document.pointerLockElement) {
         lockedAt = performance.now();
-        controls.current?.lockPointer();
+        controls?.lockPointer();
       }
     };
     const onDown = (e: PointerEvent) => {
@@ -131,7 +132,7 @@ export function MouseLook({ controls }: { controls: RefObject<CameraControlsImpl
       document.removeEventListener('pointerlockchange', onChange);
       document.removeEventListener('focusin', onFocus);
       offWindows();
-      // edit mode replaces the walker; mouse look comes back with the next movement key after it. The lock change may
+      // the editor and the map have a free cursor; mouse look comes back with the next movement key after it. The lock change may
       // arrive after the listener is gone; `releasing` then waits for the next mount
       releaseLook();
       useUi.getState().setLooking(false);

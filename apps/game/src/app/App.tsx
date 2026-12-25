@@ -1,4 +1,5 @@
 import type { TemplateSet } from '@profile-garden/assets';
+import { KeyboardControls } from '@react-three/drei';
 import { Canvas, extend, type ThreeToJSXElements, useFrame, useThree } from '@react-three/fiber';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three/webgpu';
@@ -6,6 +7,9 @@ import { TemplateBaker } from '../assets/TemplateBaker.tsx';
 import { Atmosphere } from '../look/Atmosphere.tsx';
 import { createRenderPipeline, type PostOptions } from '../look/postprocessing.ts';
 import { FlyCamera } from '../player/FlyCamera.tsx';
+import { GameCamera } from '../player/GameCamera.tsx';
+import { MOVE_KEYS } from '../player/keys.ts';
+import { MouseLook } from '../player/MouseLook.tsx';
 import { EditMode } from '../plot/EditMode.tsx';
 import { PlotFocus } from '../plot/PlotFocus.tsx';
 import { useStore } from '../plot/store.ts';
@@ -75,13 +79,17 @@ function Scene({ game }: { game: Game }) {
   const grass = usePrefs(s => s.quality === 'high');
   const view = usePrefs(s => s.viewDistance);
   useEffect(() => game.manager.setViewDistance(view), [game, view]);
-  // in edit mode the editor owns the plot; no card
+  // in edit mode the editor owns the plot, and the free camera uses the card's keys to fly
   const editing = useStore(game.editor.store, s => s.phase !== 'off');
+  const walking = useUi(s => s.camera === 'walk');
   return (
     <>
       <World manager={game.manager} cover={game.cover} grass={grass} profiles={game.profiles} player={game.player} />
-      <Controller game={game} />
-      {editing ? null : <PlotFocus manager={game.manager} profiles={game.profiles} player={game.player} />}
+      <GameCamera />
+      <KeyboardControls map={MOVE_KEYS}>
+        <Controller game={game} />
+      </KeyboardControls>
+      {editing || !walking ? null : <PlotFocus manager={game.manager} profiles={game.profiles} player={game.player} />}
     </>
   );
 }
@@ -96,7 +104,7 @@ function FarPlane({ viewDistance }: { viewDistance: number }) {
   return null;
 }
 
-/** What moves the camera: edit mode replaces the walker or fly camera, which come back where the editor left off. */
+/** What drives the camera: edit mode replaces the walker or the free camera, which come back where it left off. */
 function Controller({ game }: { game: Game }) {
   const editing = useStore(game.editor.store, s => s.phase !== 'off');
   const camera = useUi(s => s.camera);
@@ -104,13 +112,17 @@ function Controller({ game }: { game: Game }) {
   if (editing) {
     return <EditMode editor={game.editor} seed={game.snapshot.manifest.seed} geoms={game.items} />;
   }
-  if (camera === 'fly') {
-    return <FlyCamera player={game.player} />;
-  }
   return (
-    <Suspense fallback={null}>
-      <Walker manager={game.manager} player={game.player} colliders={colliders} />
-    </Suspense>
+    <>
+      <MouseLook />
+      {camera === 'fly' ? (
+        <FlyCamera player={game.player} />
+      ) : (
+        <Suspense fallback={null}>
+          <Walker manager={game.manager} snapshot={game.snapshot} player={game.player} colliders={colliders} />
+        </Suspense>
+      )}
+    </>
   );
 }
 
