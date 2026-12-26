@@ -113,6 +113,13 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
   only a software adapter, which would show nothing but the sky. Only what the player chose is saved, so a default can
   follow the device. detect-gpu is not used: it loads benchmark tables from a CDN, knows GPUs only by their WebGL name,
   and its last release (February 2025) is older than current GPUs.
+- The start is one timeline (`app/intro.ts`): the name over the sky, the ground, what stands on it, the player, the HUD.
+  `Intro.tsx` runs its clock and holds it until the land within 150 m is built, the playground at the start is mounted
+  and 0.15 s have passed without a slow frame, so that shaders are compiled while only the sky is seen. The game itself
+  runs from the first moment: any key, click or tap lets the rest pass in a quarter of a second. With reduced motion
+  the finished picture fades in. Two numbers in `look/reveal.ts` do the revealing: the distance at which the fog closes
+  (the fog in full is the sky below the horizon, so land appears without an edge), and how far a wave that lifts props
+  out of the ground has come. After the start the fog distance is the view distance; a longer one opens as chunks arrive.
 - In both qualities `app/governor.ts` lowers the resolution while the frame rate is low, and takes a step back when it
   did not help (a phone that saves power stays at 30 fps whatever is drawn).
 - Ground: worldgen writes a control map per chunk (two strongest of seven ground materials, their share, flags), packed

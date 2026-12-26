@@ -9,16 +9,17 @@ files. Architecture and decisions: `docs/architecture.md`.
 pnpm monorepo, packages in `pnpm-workspace.yaml`. Top level holds only `apps/` (what we deploy) and `packages/`.
 
 - `apps/game` - the game (Vite, React Three Fiber, WebGPU with WebGL2 fallback). `src/app` (loading, canvas, HUD,
-  windows and the stack they open in, travel, default settings for the device in `device.ts`, and `credits.ts`: add every new dependency, dataset and asset source),
+  windows and the stack they open in, travel, default settings for the device in `device.ts`, the timeline of the
+  start in `intro.ts`, and `credits.ts`: add every new dependency, dataset and asset source),
   `src/snapshot` (loading and checking a snapshot, DID index lookup, spawn), `src/world` (chunk streaming with a worker
   pool, prop material; `world/ground/` has the ground material on a control-map atlas, the near-ground height and
-  cover textures, and the instanced grass), `src/look` (sky, sun with cascaded shadows, fog, wind, water, the pixel
+  cover textures, and the instanced grass), `src/look` (sky, sun with cascaded shadows, fog, the reveal at the start, wind, water, the pixel
   grain in `pixels.ts`, and the post-processing `RenderPipeline`, on WebGPU and on the WebGL2 fallback), `src/profiles` (live names: `ProfileStore`
   behind a `ProfileSource`, `ProfileFeed`), `src/player` (player state, the keys in `keys.ts`, movement from keys and
   touch in `moveInput.ts`, the one camera all modes share, fly camera, walking character), `src/avatar` (sprite sheets
   from rpg.actor or our gardeners as solid voxel figures, arms in `arms.ts`,
   carried things in `props.ts`, the size of people in `size.ts`, plot residents, visitors at the start, the skateboard,
-  `Characters`: who stands where), `src/playground` (ramps, trampolines and balls at the start: `layout.ts`, their look
+  the player's arrival at the start, `Characters`: who stands where), `src/playground` (ramps, trampolines and balls at the start: `layout.ts`, their look
   and their physics), `src/life` (butterflies and birds), `src/sound` (Web Audio: loops, effects, what the
   player stands on, sounds of the screen), `src/map` (the in-game map: pixel tiles painted in a worker from worldgen,
   search and explore, the journey between places), `src/assets`

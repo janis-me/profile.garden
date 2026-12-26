@@ -25,9 +25,12 @@ import { RINGS } from '../world/lod.ts';
 import { World } from '../world/World.tsx';
 import { defaultsFor, readDevice } from './device.ts';
 import { Hud } from './Hud.tsx';
+import { Intro } from './Intro.tsx';
+import { useIntro } from './intro.ts';
 import { LoadingScreen } from './LoadingScreen.tsx';
 import type { Game } from './load.ts';
 import { Resolution } from './Resolution.tsx';
+import { Rising } from './Rising.tsx';
 import { createFrameStats, type FrameStats } from './stats.ts';
 import { useUi } from './ui.ts';
 import { useGame } from './useGame.ts';
@@ -38,8 +41,9 @@ declare module '@react-three/fiber' {
 // R3F's JSX elements for the WebGPU build of three
 extend(THREE as never);
 
-// physics and the character controller are large and only needed for walking
-const Walker = lazy(() => import('../player/Walker.tsx').then(m => ({ default: m.Walker })));
+// physics and the character controller are large; they load while the world does
+const walker = import('../player/Walker.tsx').then(m => ({ default: m.Walker }));
+const Walker = lazy(() => walker);
 
 /** The far plane sits a little beyond the view distance, where the fog is already opaque. */
 const FAR_PLANE = 1.2;
@@ -65,6 +69,8 @@ export function App({ options }: { options: UrlOptions }) {
   const [templates, setTemplates] = useState<TemplateSet | null>(null);
   const state = useGame(options, templates);
 
+  // the first frames of the world are slow on every device
+  const arrived = useIntro(s => s.stage === 'done');
   const view = usePrefs(s => s.viewDistance);
   const high = usePrefs(s => s.quality === 'high');
   const post = useMemo<PostOptions>(() => ({ ao: high, bloom: high, smaa: high }), [high]);
@@ -91,9 +97,9 @@ export function App({ options }: { options: UrlOptions }) {
           shadows={high ? 'percentage' : false}
         >
           <FarPlane viewDistance={view} />
-          <Atmosphere viewDistance={view} shadows={high} />
+          <Atmosphere shadows={high} />
           <RenderLoop stats={stats} post={post} />
-          {state.phase === 'ready' && <Resolution />}
+          {arrived && <Resolution />}
           {templates === null && <TemplateBaker onBaked={setTemplates} />}
           {state.phase === 'ready' && <Scene game={state.game} />}
         </Canvas>
@@ -121,11 +127,14 @@ function Scene({ game }: { game: Game }) {
         profiles={game.profiles}
         player={game.player}
       />
-      <Residents game={game} />
-      <Visitors game={game} />
-      <Playground game={game} />
+      <Rising>
+        <Residents game={game} />
+        <Visitors game={game} />
+        <Playground game={game} />
+      </Rising>
       <Wings player={game.player} ground={game.manager} />
       <Soundscape game={game} />
+      <Intro game={game} />
       <GameCamera />
       <MapCamera player={game.player} />
       <KeyboardControls map={MOVE_KEYS}>

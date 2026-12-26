@@ -4,21 +4,21 @@ import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import * as THREE from 'three/webgpu';
-import { AMBIENT_LIGHT, createFogNode, SUN_DIRECTION, SUN_LIGHT, skyNode } from './atmosphere.ts';
+import { AMBIENT_LIGHT, fogNode, SUN_DIRECTION, SUN_LIGHT, skyNode } from './atmosphere.ts';
 
 const SHADOW_DISTANCE = 280;
 const SHADOW_MAP = 2048;
 
-export function Atmosphere({ viewDistance, shadows }: { viewDistance: number; shadows: boolean }) {
+export function Atmosphere({ shadows }: { shadows: boolean }) {
   const { scene } = useThree();
   useEffect(() => {
     scene.backgroundNode = skyNode;
-    scene.fogNode = createFogNode(viewDistance);
+    scene.fogNode = fogNode;
     return () => {
       scene.backgroundNode = null;
       scene.fogNode = null;
     };
-  }, [scene, viewDistance]);
+  }, [scene]);
   return (
     <>
       <hemisphereLight args={[AMBIENT_LIGHT.sky, AMBIENT_LIGHT.ground, AMBIENT_LIGHT.intensity]} />

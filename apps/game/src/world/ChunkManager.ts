@@ -80,6 +80,9 @@ export class ChunkManager {
   private readonly ready: Ready[] = [];
   private readonly loaded = new Map<string, Loaded>();
   private readonly wanted = new Map<string, Piece>();
+  /** The same, the nearest first, and how many of them from the start are known to be there. */
+  private pieces: readonly Piece[] = [];
+  private there = 0;
   /** Loaded, no longer wanted, and shown until the chunks or the far tile in their place have arrived. */
   private readonly leaving = new Set<string>();
   private readonly inFlight = new Map<string, Lod>();
@@ -143,6 +146,18 @@ export class ChunkManager {
   /** Chunks still to build or integrate. */
   public get pending(): number {
     return this.queue.length + this.inFlight.size + this.ready.length;
+  }
+
+  /** How far from the focus the world is there without a gap (m); infinite when all of it is. */
+  public get builtRadius(): number {
+    while (this.there < this.pieces.length && this.loaded.has(this.pieces[this.there].key)) {
+      this.there++;
+    }
+    const missing = this.pieces[this.there];
+    if (missing) {
+      return Math.sqrt(missing.d2);
+    }
+    return this.pieces.length > 0 ? Number.POSITIVE_INFINITY : 0;
   }
 
   public get loadedCount(): number {
@@ -247,6 +262,8 @@ export class ChunkManager {
   private retarget(cx: number, cz: number, x: number, z: number): void {
     this.centre = { cx, cz };
     const pieces = piecesAround(x, z, this.options.viewDistance, this.options.rings);
+    this.pieces = pieces;
+    this.there = 0;
     this.wanted.clear();
     for (const p of pieces) {
       this.wanted.set(p.key, p);

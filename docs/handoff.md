@@ -15,7 +15,7 @@ State of the `feat/initial-setup` branch and what comes next. Architecture and d
 - **World generation (`packages/worldgen`, `WORLDGEN_VERSION` 1.6.0).** Deterministic terrain, biomes, streets and
   lots, fields, ground and features. The golden hash matches in Node, Chromium and Firefox (`test:browser`).
 - **Game (`apps/game`).** Chunk streaming in a worker pool with one merged mesh per chunk, walking (ecctrl and
-  Rapier, mouse look by pointer lock; a free camera in debug mode), live names from the public AppView, a loading screen, spawn and share
+  Rapier, mouse look by pointer lock; a free camera in debug mode), live names from the public AppView, a start that fades the world in, spawn and share
   links by `?plot=<handle>`, search and teleport (`/`), a plot card over each gate post (edit, message, the owner's profiles in other atproto apps), a menu
   (Esc) with pages and saved settings (view distance, graphics, debug views), a player-state object ready for remote
   players.

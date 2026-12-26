@@ -10,6 +10,7 @@ import { Ecctrl, type EcctrlHandle } from 'ecctrl';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three/webgpu';
 import { inputBlocked, notify, useUi } from '../app/ui.ts';
+import { Arrival } from '../avatar/Arrival.tsx';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { Bubble } from '../avatar/Bubble.tsx';
 import type { Figure } from '../avatar/FigureStore.ts';
@@ -458,7 +459,7 @@ export function Walker({
         ccd
       >
         <group position-y={-FEET}>
-          {figure ? <Avatar figure={figure} pose={pose} visible={!firstPerson || taken} /> : null}
+          <Arrival>{figure ? <Avatar figure={figure} pose={pose} visible={!firstPerson || taken} /> : null}</Arrival>
           {figure ? <Bubble times={firstPerson ? 0 : greetings} height={figure.height} /> : null}
         </group>
       </Ecctrl>

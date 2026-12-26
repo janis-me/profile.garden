@@ -26,6 +26,7 @@ import {
   vec4,
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import { reveal } from './reveal.ts';
 
 export interface PostOptions {
   /** Screen-space ambient occlusion at half resolution. */
@@ -85,7 +86,9 @@ export function createRenderPipeline(
     aoPass.radius.value = 1.2;
     aoPass.distanceFallOff.value = 0.8;
     aoPass.thickness.value = 1.5;
-    color = color.mul(mix(float(1), aoPass.getTextureNode().x, grade.aoStrength));
+    // it would draw what the fog hides at the start
+    const strength = grade.aoStrength.mul(smoothstep(20, 120, reveal.sight));
+    color = color.mul(mix(float(1), aoPass.getTextureNode().x, strength));
   }
   const hdr = options.bloom ? color.add(bloom(vec4(color, 1), grade.bloomStrength, 0.45, 0.82).rgb) : color;
   const display = vec4(graded(renderOutput(vec4(hdr, 1)).rgb), 1);

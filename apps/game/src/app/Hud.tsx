@@ -9,6 +9,7 @@ import { Button } from '../ui/Button.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Kbd } from '../ui/Panel.tsx';
 import { useTouch } from '../ui/touch.ts';
+import { useIntro } from './intro.ts';
 import type { Game } from './load.ts';
 import type { FrameStats } from './stats.ts';
 import { notify, useUi } from './ui.ts';
@@ -32,8 +33,9 @@ export function Hud({ game, stats, webgl }: { game: Game; stats: FrameStats; web
       notify(game.note);
     }
   }, [game]);
+  const arriving = useIntro(s => s.stage !== 'done');
   return (
-    <>
+    <div className="hud" data-hidden={arriving || undefined}>
       {showStats ? <DebugStats game={game} stats={stats} /> : null}
       {editing || windows || taken ? null : (
         <>
@@ -68,7 +70,7 @@ export function Hud({ game, stats, webgl }: { game: Game; stats: FrameStats; web
       )}
       <EditPanel editor={game.editor} geoms={game.items} forceWebGL={webgl} />
       {notice === null ? null : <Notice key={notice.n} text={notice.text} />}
-    </>
+    </div>
   );
 }
 
