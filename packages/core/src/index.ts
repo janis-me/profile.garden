@@ -5,6 +5,7 @@ export * from './hash.ts';
 export * from './macro.ts';
 export * from './optOut.ts';
 export * from './plots.ts';
+export * from './posts.ts';
 export * from './repos.ts';
 export * from './snapshot.ts';
 export * from './sprites.ts';
