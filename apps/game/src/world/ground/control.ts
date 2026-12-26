@@ -1,13 +1,15 @@
 // Every loaded chunk's ground control map lives in one slot of a shared atlas texture, so all terrain keeps one
-// material. Near chunks (LOD 0 and 1, up to 73 x 73 texels) and far chunks (LOD 2, 19 x 19) get slots of their own size.
-import { LODS, type Lod } from '@profile-garden/assets';
-import { RENDER_CHUNK } from '@profile-garden/core';
+// material. Near chunks (LOD 0 and 1, up to 73 x 73 texels), far chunks (LOD 2, 19 x 19) and far tiles (LOD 3, 37 x 37)
+// get slots of their own size.
+import { FAR_TILE, LODS, type Lod, lodSize } from '@profile-garden/assets';
 import * as THREE from 'three/webgpu';
 import { RINGS } from '../lod.ts';
 import { nearestTexture } from './near.ts';
 
 const WIDTH = 2048;
-const HEIGHT = 1152;
+/** Rows of slots for far chunks and far tiles; more than the longest view distance needs (tests/lod.test.ts). */
+const FAR_ROWS = 14;
+const TILE_ROWS = 10;
 
 interface Region {
   size: number;
@@ -16,8 +18,8 @@ interface Region {
   free: number[];
 }
 
-/** Where a chunk's control map lives: atlas texel origin and metres per texel (the chunk's grid step). */
-export type ControlSlot = THREE.Vector3;
+/** Where a chunk's control map lives: atlas texel origin (x, y), metres per texel (z) and grid cells per side (w). */
+export type ControlSlot = THREE.Vector4;
 
 export class GroundControl {
   public readonly texture: THREE.DataTexture;
@@ -25,14 +27,26 @@ export class GroundControl {
   private readonly staging = new Map<number, THREE.DataTexture>();
 
   public constructor() {
-    this.texture = nearestTexture(new Uint8Array(WIDTH * HEIGHT * 4), WIDTH, HEIGHT);
     const near = LODS[0] + 1;
     const far = LODS[2] + 1;
+    const tile = LODS[FAR_TILE] + 1;
     // near slots for the chunks of LOD 0 and 1 twice: after a short journey the ones around the old place keep theirs
-    // until they are rebuilt as far chunks. The rest is far slots
+    // until they are rebuilt as far chunks
     const nearRows = Math.ceil((2 * (2 * RINGS.high[1] + 1) ** 2) / Math.floor(WIDTH / near));
-    const farRows = Math.floor((HEIGHT - nearRows * near) / far);
-    this.regions = [this.region(near, 0, nearRows), this.region(far, nearRows * near, farRows)];
+    const farY = nearRows * near;
+    const tileY = farY + FAR_ROWS * far;
+    const height = tileY + TILE_ROWS * tile;
+    this.texture = nearestTexture(new Uint8Array(WIDTH * height * 4), WIDTH, height);
+    this.regions = [
+      this.region(near, 0, nearRows),
+      this.region(far, farY, FAR_ROWS),
+      this.region(tile, tileY, TILE_ROWS),
+    ];
+  }
+
+  /** Slots that are free for a LOD. */
+  public free(lod: Lod): number {
+    return this.regionFor(lod).free.length;
   }
 
   private region(size: number, y0: number, rows: number): Region {
@@ -41,7 +55,7 @@ export class GroundControl {
   }
 
   private regionFor(lod: Lod): Region {
-    const r = this.regions[lod === 2 ? 1 : 0];
+    const r = this.regions[Math.max(0, lod - 1)];
     if (!r) {
       throw new Error('ground control regions missing');
     }
@@ -63,7 +77,7 @@ export class GroundControl {
     (stage.image.data as Uint8Array).set(control);
     stage.needsUpdate = true;
     renderer.copyTextureToTexture(stage, this.texture, null, new THREE.Vector2(x, y));
-    return new THREE.Vector3(x, y, RENDER_CHUNK / LODS[lod]);
+    return new THREE.Vector4(x, y, lodSize(lod) / LODS[lod], LODS[lod]);
   }
 
   public release(lod: Lod, slot: ControlSlot): void {

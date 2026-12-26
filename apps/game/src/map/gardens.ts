@@ -1,11 +1,20 @@
 // Finds gardens for the map: which account's plot lies at a cell, and gardens worth a visit.
-import { cellToWorld, DATA_CHUNK } from '@profile-garden/core';
+import { cellToWorld, DATA_CHUNK, type P2 } from '@profile-garden/core';
 import type { Game } from '../app/load.ts';
 import { anyPlot, ChunkDirectory, findPlot, type Snapshot } from '../snapshot/snapshot.ts';
-import type { Destination, Selection } from './flight.ts';
+import type { Destination } from './flight.ts';
 import { toPlot } from './flight.ts';
+import { landingAt } from './landing.ts';
 
-export type Garden = Extract<Selection, { kind: 'plot' }>;
+/** An account's plot on this map, and its middle. */
+export interface Garden {
+  kind: 'plot';
+  did: string;
+  cx: number;
+  cz: number;
+  x: number;
+  z: number;
+}
 
 interface Cell {
   cx: number;
@@ -46,11 +55,17 @@ export async function anyGarden(snapshot: Snapshot): Promise<Garden | null> {
   return plot && garden(snapshot.manifest.seed, plot.did, plot);
 }
 
-/** Where a journey to the selection ends: before the garden, or at the garden nearest to the middle of a place. */
-export async function destinationOf(snapshot: Snapshot, s: Selection): Promise<Destination> {
-  if (s.kind === 'plot') {
-    return toPlot(snapshot, s.did, s);
-  }
+/** Where a journey to a garden ends: on the street before it. */
+export const toGarden = (snapshot: Snapshot, g: Garden): Destination => toPlot(snapshot, g.did, g);
+
+/** Where a journey to any point ends: there, or at the nearest spot where one can stand. Null far out on the water. */
+export async function toPoint(snapshot: Snapshot, at: P2): Promise<Destination | null> {
+  const spot = await landingAt(snapshot, at.x, at.z);
+  return spot && { ...spot, heading: null, did: null };
+}
+
+/** Where a journey to a place ends: at the garden nearest to its middle. */
+export async function toPlace(snapshot: Snapshot, s: P2): Promise<Destination> {
   const { seed } = snapshot.manifest;
   const chunk = await loadChunk(snapshot, s.x, s.z);
   const near = (chunk?.plots ?? [])
@@ -58,6 +73,15 @@ export async function destinationOf(snapshot: Snapshot, s: Selection): Promise<D
     .map(g => ({ g, d: (g.x - s.x) ** 2 + (g.z - s.z) ** 2 }))
     .sort((a, b) => a.d - b.d)[0]?.g;
   return near ? { ...toPlot(snapshot, near.did, near), did: null } : { x: s.x, z: s.z, heading: null, did: null };
+}
+
+/** The gardens around a point: all of the data chunks it is near to, at least 288 m in every direction. */
+export async function gardensAround(snapshot: Snapshot, x: number, z: number): Promise<Garden[]> {
+  const { seed } = snapshot.manifest;
+  const chunks = await Promise.all(
+    [-1, 0, 1].flatMap(j => [-1, 0, 1].map(i => loadChunk(snapshot, x + i * DATA_CHUNK, z + j * DATA_CHUNK))),
+  );
+  return chunks.flatMap(c => c?.plots ?? []).map(([cx, cz, did]) => garden(seed, did, { cx, cz }));
 }
 
 function shuffled<T>(list: readonly T[]): T[] {

@@ -9,8 +9,10 @@ import { usePlayerFigure } from '../avatar/usePlayerFigure.ts';
 import { Visitors } from '../avatar/Visitors.tsx';
 import { Wings } from '../life/Wings.tsx';
 import { Atmosphere } from '../look/Atmosphere.tsx';
+import { drawPicture, setView } from '../look/capture.ts';
 import { createRenderPipeline, type PostOptions } from '../look/postprocessing.ts';
 import { MapCamera } from '../map/MapCamera.tsx';
+import { PhotoCamera } from '../photo/PhotoCamera.tsx';
 import { FlyCamera } from '../player/FlyCamera.tsx';
 import { GameCamera } from '../player/GameCamera.tsx';
 import { MOVE_KEYS } from '../player/keys.ts';
@@ -23,10 +25,14 @@ import { type UrlOptions, usePrefs, VIEW_DISTANCE } from '../settings.ts';
 import { Soundscape } from '../sound/Soundscape.tsx';
 import { RINGS } from '../world/lod.ts';
 import { World } from '../world/World.tsx';
+import { defaultsFor, readDevice } from './device.ts';
 import { Hud } from './Hud.tsx';
+import { Intro } from './Intro.tsx';
+import { useIntro } from './intro.ts';
 import { LoadingScreen } from './LoadingScreen.tsx';
 import type { Game } from './load.ts';
 import { Resolution } from './Resolution.tsx';
+import { Rising } from './Rising.tsx';
 import { createFrameStats, type FrameStats } from './stats.ts';
 import { useUi } from './ui.ts';
 import { useGame } from './useGame.ts';
@@ -37,17 +43,36 @@ declare module '@react-three/fiber' {
 // R3F's JSX elements for the WebGPU build of three
 extend(THREE as never);
 
-// physics and the character controller are large and only needed for walking
-const Walker = lazy(() => import('../player/Walker.tsx').then(m => ({ default: m.Walker })));
+// physics and the character controller are large; they load while the world does
+const walker = import('../player/Walker.tsx').then(m => ({ default: m.Walker }));
+const Walker = lazy(() => walker);
 
 /** The far plane sits a little beyond the view distance, where the fog is already opaque. */
 const FAR_PLANE = 1.2;
 
+/**
+ * Whether to draw with WebGL2, once the device is known; its default settings are in use by then, so nothing is built
+ * for others first.
+ */
+function useWebGL(forceWebGL: boolean): boolean | null {
+  const [webgl, setWebGL] = useState<boolean | null>(null);
+  useEffect(() => {
+    void readDevice(forceWebGL).then(device => {
+      usePrefs.getState().setDefaults(defaultsFor(device.signals));
+      setWebGL(device.webgl);
+    });
+  }, [forceWebGL]);
+  return webgl;
+}
+
 export function App({ options }: { options: UrlOptions }) {
+  const webgl = useWebGL(options.forceWebGL);
   const [stats] = useState(createFrameStats);
   const [templates, setTemplates] = useState<TemplateSet | null>(null);
   const state = useGame(options, templates);
 
+  // the first frames of the world are slow on every device
+  const arrived = useIntro(s => s.stage === 'done');
   const view = usePrefs(s => s.viewDistance);
   const high = usePrefs(s => s.quality === 'high');
   const post = useMemo<PostOptions>(() => ({ ao: high, bloom: high, smaa: high }), [high]);
@@ -57,29 +82,31 @@ export function App({ options }: { options: UrlOptions }) {
         ...(props as ConstructorParameters<typeof THREE.WebGPURenderer>[0]),
         // anti-aliasing happens in post (SMAA or FXAA), after the scene pass
         antialias: false,
-        forceWebGL: options.forceWebGL,
+        forceWebGL: webgl === true,
         powerPreference: 'high-performance',
       });
       await renderer.init();
       return renderer;
     },
-    [options.forceWebGL],
+    [webgl],
   );
   return (
     <>
-      <Canvas
-        camera={{ fov: 60, near: 0.5, far: VIEW_DISTANCE.default * FAR_PLANE }}
-        gl={createRenderer}
-        shadows={high ? 'percentage' : false}
-      >
-        <FarPlane viewDistance={view} />
-        <Atmosphere viewDistance={view} shadows={high} />
-        <RenderLoop stats={stats} post={post} />
-        {state.phase === 'ready' && <Resolution />}
-        {templates === null && <TemplateBaker onBaked={setTemplates} />}
-        {state.phase === 'ready' && <Scene game={state.game} />}
-      </Canvas>
-      {state.phase === 'ready' ? <Hud game={state.game} stats={stats} options={options} /> : null}
+      {webgl === null ? null : (
+        <Canvas
+          camera={{ fov: 60, near: 0.5, far: VIEW_DISTANCE.default * FAR_PLANE }}
+          gl={createRenderer}
+          shadows={high ? 'percentage' : false}
+        >
+          <FarPlane viewDistance={view} />
+          <Atmosphere shadows={high} />
+          <RenderLoop stats={stats} post={post} />
+          {arrived && <Resolution />}
+          {templates === null && <TemplateBaker onBaked={setTemplates} />}
+          {state.phase === 'ready' && <Scene game={state.game} />}
+        </Canvas>
+      )}
+      {state.phase === 'ready' ? <Hud game={state.game} stats={stats} webgl={webgl === true} /> : null}
       <LoadingScreen state={state} />
     </>
   );
@@ -102,12 +129,16 @@ function Scene({ game }: { game: Game }) {
         profiles={game.profiles}
         player={game.player}
       />
-      <Residents game={game} />
-      <Visitors game={game} />
-      <Playground game={game} />
+      <Rising>
+        <Residents game={game} />
+        <Visitors game={game} />
+        <Playground game={game} />
+      </Rising>
       <Wings player={game.player} ground={game.manager} />
       <Soundscape game={game} />
+      <Intro game={game} />
       <GameCamera />
+      <PhotoCamera player={game.player} manager={game.manager} />
       <MapCamera player={game.player} />
       <KeyboardControls map={MOVE_KEYS}>
         <Controller game={game} />
@@ -167,19 +198,13 @@ function RenderLoop({ stats, post }: { stats: FrameStats; post: PostOptions }) {
   const pipeline = useMemo(() => createRenderPipeline(renderer, scene, camera, post), [renderer, scene, camera, post]);
   useEffect(() => () => pipeline.dispose(), [pipeline]);
   useEffect(() => {
-    if (!import.meta.env.DEV) {
-      return;
+    setView({ renderer, camera: camera as THREE.PerspectiveCamera, render: () => pipeline.render() });
+    if (import.meta.env.DEV) {
+      // automated screenshots: page.screenshot() does not capture a WebGPU canvas in headless Chromium
+      (window as { __capture?: () => string }).__capture = () => drawPicture(canvas => canvas.toDataURL('image/png'));
     }
-    // automated screenshots: page.screenshot() does not capture a WebGPU canvas in headless Chromium
-    const w = window as { __capture?: () => string };
-    w.__capture = () => {
-      pipeline.render();
-      return renderer.domElement.toDataURL('image/png');
-    };
-    return () => {
-      delete w.__capture;
-    };
-  }, [renderer, pipeline]);
+    return () => setView(null);
+  }, [renderer, camera, pipeline]);
   useFrame((_, delta) => {
     pipeline.render();
     const backend = renderer.backend as { isWebGPUBackend?: boolean };

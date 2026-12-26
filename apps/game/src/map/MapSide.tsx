@@ -21,6 +21,7 @@ import { ListRow } from '../ui/ListRow.tsx';
 import { Hint, Section } from '../ui/Panel.tsx';
 import { type Selection, useFlight } from './flight.ts';
 import { anyGarden, decoratedGardens, type Garden, gardenOf, livelyGardens } from './gardens.ts';
+import { MarksList } from './MarksList.tsx';
 import { findPlaces, gardens, PLACE_KIND, type Place } from './places.ts';
 
 const TYPING_PAUSE_MS = 180;
@@ -29,7 +30,7 @@ const PLACES = 4;
 const TOWNS = 8;
 const VISITS = 5;
 
-export type Choose = (selection: Selection) => void;
+type Choose = (selection: Selection) => void;
 
 interface Results {
   places: Place[];
@@ -72,7 +73,15 @@ function useSearch(game: Game, text: string): Results | null {
   return q ? { places: findPlaces(game.places, q, PLACES), accounts } : null;
 }
 
-export function MapSide({ game, onChoose, onHome }: { game: Game; onChoose: Choose; onHome: () => void }) {
+interface SideProps {
+  game: Game;
+  onChoose: Choose;
+  onHome: () => void;
+  /** The player now chooses a place on the map. */
+  onPlacing: () => void;
+}
+
+export function MapSide({ game, onChoose, onHome, onPlacing }: SideProps) {
   const [text, setText] = useState('');
   const results = useSearch(game, text);
   const field = useRef<HTMLInputElement>(null);
@@ -137,7 +146,7 @@ export function MapSide({ game, onChoose, onHome }: { game: Game; onChoose: Choo
         {results ? (
           <SearchResults results={results} onChoose={onChoose} />
         ) : (
-          <Explore game={game} onChoose={onChoose} onHome={onHome} />
+          <Explore game={game} onChoose={onChoose} onHome={onHome} onPlacing={onPlacing} />
         )}
       </div>
     </div>
@@ -216,7 +225,7 @@ function AccountRow({
   );
 }
 
-function Explore({ game, onChoose, onHome }: { game: Game; onChoose: Choose; onHome: () => void }) {
+function Explore({ game, onChoose, onHome, onPlacing }: SideProps) {
   const home = useStore(game.editor.store, s => s.home);
   const account = useStore(game.editor.store, s => s.account);
   const myPlot = useCallback(() => {
@@ -241,6 +250,7 @@ function Explore({ game, onChoose, onHome }: { game: Game; onChoose: Choose; onH
         {home ? <ListRow icon="house" label="My plot" onClick={myPlot} /> : null}
         <ListRow icon="dice" label="Surprise me" detail="Any garden of the whole map" onClick={surprise} />
       </ul>
+      <MarksList game={game} onChoose={onChoose} onPlacing={onPlacing} />
       <Visits game={game} onChoose={onChoose} />
       {towns.length > 0 ? (
         <Section title="Biggest towns">

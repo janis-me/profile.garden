@@ -1,7 +1,16 @@
 // Streams render chunks around a focus point, outside React: a pool of workers builds them (nearest first), and the
-// main thread integrates a few finished chunks per frame. Every chunk is one terrain mesh plus one merged prop mesh,
-// and its ground control map in a slot of the shared control atlas.
-import { LODS, type Lod, type PlotAnchor, type TemplateSet, terrainIndex } from '@profile-garden/assets';
+// main thread integrates a few finished chunks per frame. Every chunk is one terrain mesh plus one merged prop mesh
+// (and a small one of water where it has ponds or basins), and its ground control map in a slot of the shared control
+// atlas. Far away, one such mesh is a far tile of many chunks (lod.ts says what is wanted where).
+import {
+  FAR_TILE,
+  LODS,
+  type Lod,
+  lodSize,
+  type PlotAnchor,
+  type TemplateSet,
+  terrainIndex,
+} from '@profile-garden/assets';
 import { AXIS_X, AXIS_Z, CELL, cellStart, type P2, RENDER_CHUNK, toWorld, WATER_LEVEL } from '@profile-garden/core';
 import type { CustomPlots } from '@profile-garden/worldgen';
 import * as Comlink from 'comlink';
@@ -11,7 +20,7 @@ import type { Snapshot } from '../snapshot/snapshot.ts';
 import type { BuildResult, ChunkWorkerApi } from './chunk.worker.ts';
 import type { ControlSlot, GroundControl } from './ground/control.ts';
 import type { TerrainUserData } from './ground/material.ts';
-import { lodFor, RINGS, type Rings } from './lod.ts';
+import { chunkKey, chunksOfTile, type Piece, pieceKey, piecesAround, RINGS, type Rings, tileOfChunk } from './lod.ts';
 
 export interface ChunkManagerOptions {
   snapshot: Snapshot;
@@ -23,6 +32,8 @@ export interface ChunkManagerOptions {
   /** For chunks that lie deep below the water as a whole; much cheaper. */
   seabedMaterial: THREE.Material;
   propMaterial: THREE.Material;
+  /** The surface of ponds and basins, the same as that of the sea. */
+  waterMaterial: THREE.Material;
   /** Meters from the focus to the farthest chunk. */
   viewDistance: number;
   /** How far the detailed chunks reach. */
@@ -33,12 +44,15 @@ export interface ChunkManagerOptions {
 }
 
 interface Loaded {
+  cx: number;
+  cz: number;
   lod: Lod;
   /** The custom-plot generation it was built under. */
   generation: number;
   terrain: THREE.Mesh;
   slot: ControlSlot;
   props: THREE.Mesh | null;
+  water: THREE.Mesh | null;
   anchors: PlotAnchor[];
   heightfield: Float32Array | null;
   solids: Float32Array;
@@ -55,14 +69,6 @@ export interface NearChunk {
   tint: Uint8Array;
 }
 
-interface Job {
-  key: string;
-  cx: number;
-  cz: number;
-  lod: Lod;
-  d2: number;
-}
-
 /** A finished build and the custom-plot generation it was dispatched under. */
 interface Ready {
   res: BuildResult;
@@ -70,26 +76,37 @@ interface Ready {
 }
 
 const JOBS_PER_WORKER = 2;
-const key = (cx: number, cz: number): string => `${cx},${cz}`;
+/** Main-thread time (ms) per frame for finished chunks while the manager is in a hurry. */
+const HURRY_MS = 8;
 
 export class ChunkManager {
   public readonly group = new THREE.Group();
   private readonly workers: { api: Comlink.Remote<ChunkWorkerApi>; worker: Worker; busy: number }[] = [];
   private readonly ready: Ready[] = [];
   private readonly loaded = new Map<string, Loaded>();
-  private readonly wanted = new Map<string, Lod>();
+  private readonly wanted = new Map<string, Piece>();
+  /** The same, the nearest first, and how many of them from the start are known to be there. */
+  private pieces: readonly Piece[] = [];
+  private there = 0;
+  /** Loaded, no longer wanted, and shown until the chunks or the far tile in their place have arrived. */
+  private readonly leaving = new Set<string>();
   private readonly inFlight = new Map<string, Lod>();
   private readonly indices: THREE.BufferAttribute[];
   private readonly options: Required<ChunkManagerOptions>;
-  private queue: Job[] = [];
+  private queue: Piece[] = [];
   private centre = { cx: Number.NaN, cz: Number.NaN };
-  private disposed = false;
+  private disposed: boolean = false;
   /** Counts setCustomPlots calls. A chunk built under an older generation than its `staleBefore` entry is shown until
    * its rebuild arrives. */
   private generation = 0;
   private readonly staleBefore = new Map<string, number>();
   /** Changes whenever a chunk at LOD 0 arrives or leaves, so ground cover knows when to refresh. */
   public nearVersion = 0;
+  /**
+   * Set on a journey, while the map covers the world: finished chunks come in as fast as they are built instead of a
+   * few per frame, because nobody sees a slow frame of the world then.
+   */
+  public hurried: boolean = false;
 
   public constructor(options: ChunkManagerOptions) {
     this.options = {
@@ -134,11 +151,32 @@ export class ChunkManager {
     this.options.terrainMaterial.dispose();
     this.options.seabedMaterial.dispose();
     this.options.propMaterial.dispose();
+    this.options.waterMaterial.dispose();
   }
 
   /** Chunks still to build or integrate. */
   public get pending(): number {
     return this.queue.length + this.inFlight.size + this.ready.length;
+  }
+
+  /** Whether every piece within `radius` of the focus is there in its final detail, and (x, z) is where the focus is. */
+  public isBuilt(x: number, z: number, radius: number): boolean {
+    if (this.centre.cx !== Math.floor(x / RENDER_CHUNK) || this.centre.cz !== Math.floor(z / RENDER_CHUNK)) {
+      return false;
+    }
+    return this.pieces.every(p => p.d2 > radius * radius || this.loaded.get(p.key)?.lod === p.lod);
+  }
+
+  /** How far from the focus the world is there without a gap (m); infinite when all of it is. */
+  public get builtRadius(): number {
+    while (this.there < this.pieces.length && this.loaded.has(this.pieces[this.there].key)) {
+      this.there++;
+    }
+    const missing = this.pieces[this.there];
+    if (missing) {
+      return Math.sqrt(missing.d2);
+    }
+    return this.pieces.length > 0 ? Number.POSITIVE_INFINITY : 0;
   }
 
   public get loadedCount(): number {
@@ -147,18 +185,18 @@ export class ChunkManager {
 
   /** Heightfield of a chunk loaded at LOD 0, or null. */
   public heightfield(cx: number, cz: number): Float32Array | null {
-    return this.loaded.get(key(cx, cz))?.heightfield ?? null;
+    return this.loaded.get(chunkKey(cx, cz))?.heightfield ?? null;
   }
 
   /** Heights, control texels and tint of a chunk loaded at LOD 0, or null. */
   public nearChunk(cx: number, cz: number): NearChunk | null {
-    const l = this.loaded.get(key(cx, cz));
+    const l = this.loaded.get(chunkKey(cx, cz));
     return l?.heightfield && l.ground ? { heightfield: l.heightfield, ...l.ground } : null;
   }
 
   /** Trunk and boulder shapes of a chunk loaded at LOD 0, or null. */
   public solids(cx: number, cz: number): Float32Array | null {
-    const l = this.loaded.get(key(cx, cz));
+    const l = this.loaded.get(chunkKey(cx, cz));
     return l?.lod === 0 ? l.solids : null;
   }
 
@@ -170,7 +208,7 @@ export class ChunkManager {
     const cz = Math.floor(z / RENDER_CHUNK);
     for (let dz = -r; dz <= r; dz++) {
       for (let dx = -r; dx <= r; dx++) {
-        const l = this.loaded.get(key(cx + dx, cz + dz));
+        const l = this.loaded.get(chunkKey(cx + dx, cz + dz));
         if (l) {
           out.push(...l.anchors);
         }
@@ -207,25 +245,25 @@ export class ChunkManager {
     }
     const seed = this.options.snapshot.manifest.seed;
     const keys = new Set<string>();
-    for (const { cx, cz } of cells) {
-      for (const k of chunksOfCell(seed, cx, cz)) {
-        keys.add(k);
+    for (const cell of cells) {
+      for (const [cx, cz] of chunksOfCell(seed, cell.cx, cell.cz)) {
+        keys.add(chunkKey(cx, cz));
+        keys.add(tileOfChunk(cx, cz));
       }
     }
     for (const k of keys) {
       this.staleBefore.set(k, this.generation);
-      const lod = this.wanted.get(k);
-      if (lod === undefined || !(this.loaded.has(k) || this.inFlight.has(k))) {
+      const piece = this.wanted.get(k);
+      if (!piece || !(this.loaded.has(k) || this.inFlight.has(k))) {
         // not loaded yet: the normal queue builds it with the new plots
         continue;
       }
-      if (this.inFlight.get(k) === lod) {
+      if (this.inFlight.get(k) === piece.lod) {
         // the build on its way is older than the new plots; integrate() queues it again when it arrives
         continue;
       }
-      const [cx = 0, cz = 0] = k.split(',').map(Number);
       this.queue = this.queue.filter(j => j.key !== k);
-      this.queue.unshift({ key: k, cx, cz, lod, d2: 0 });
+      this.queue.unshift(piece);
     }
   }
 
@@ -242,32 +280,35 @@ export class ChunkManager {
 
   private retarget(cx: number, cz: number, x: number, z: number): void {
     this.centre = { cx, cz };
-    const view = this.options.viewDistance;
-    const r = Math.ceil(view / RENDER_CHUNK);
+    const pieces = piecesAround(x, z, this.options.viewDistance, this.options.rings);
+    this.pieces = pieces;
+    this.there = 0;
     this.wanted.clear();
-    this.queue = [];
-    for (let dz = -r; dz <= r; dz++) {
-      for (let dx = -r; dx <= r; dx++) {
-        // distance from the focus to the nearest point of the chunk
-        const x0 = (cx + dx) * RENDER_CHUNK;
-        const z0 = (cz + dz) * RENDER_CHUNK;
-        const nx = Math.max(x0, Math.min(x, x0 + RENDER_CHUNK)) - x;
-        const nz = Math.max(z0, Math.min(z, z0 + RENDER_CHUNK)) - z;
-        const d2 = nx * nx + nz * nz;
-        if (d2 > view * view) {
-          continue;
-        }
-        const k = key(cx + dx, cz + dz);
-        const lod = lodFor(Math.max(Math.abs(dx), Math.abs(dz)), this.options.rings);
-        this.wanted.set(k, lod);
-        if (!this.fresh(k, lod) && this.inFlight.get(k) !== lod) {
-          this.queue.push({ key: k, cx: cx + dx, cz: cz + dz, lod, d2 });
-        }
+    for (const p of pieces) {
+      this.wanted.set(p.key, p);
+    }
+    this.queue = pieces.filter(({ key, lod }) => !this.fresh(key, lod) && this.inFlight.get(key) !== lod);
+    this.leaving.clear();
+    for (const k of this.loaded.keys()) {
+      if (!this.wanted.has(k)) {
+        this.leaving.add(k);
       }
     }
-    this.queue.sort((a, b) => a.d2 - b.d2);
-    for (const [k, l] of this.loaded) {
-      if (!this.wanted.has(k)) {
+    this.unloadReplaced();
+  }
+
+  /** Drops what is no longer wanted, except where the ground would be missing until its replacement arrives. */
+  private unloadReplaced(): void {
+    const missing = (k: string) => this.wanted.has(k) && !this.loaded.has(k);
+    for (const k of this.leaving) {
+      const l = this.loaded.get(k);
+      if (!l) {
+        this.leaving.delete(k);
+        continue;
+      }
+      const instead = l.lod === FAR_TILE ? chunksOfTile(l.cx, l.cz) : [tileOfChunk(l.cx, l.cz)];
+      if (!instead.some(missing)) {
+        this.leaving.delete(k);
         this.unload(k, l);
       }
     }
@@ -304,23 +345,26 @@ export class ChunkManager {
   }
 
   private integrate(renderer: THREE.WebGPURenderer): void {
-    for (let n = 0; n < this.options.uploadBudget && !this.disposed; ) {
+    const end = this.hurried ? performance.now() + HURRY_MS : 0;
+    for (let n = 0; !this.disposed && (n < this.options.uploadBudget || performance.now() < end); ) {
       const next = this.ready.shift();
       if (!next) {
         return;
       }
       const { res, generation } = next;
       const { mesh } = res;
-      const k = key(mesh.cx, mesh.cz);
+      const k = pieceKey(mesh.cx, mesh.cz, mesh.lod);
       if (this.inFlight.get(k) === mesh.lod) {
         this.inFlight.delete(k);
       }
-      if (this.wanted.get(k) === mesh.lod) {
+      const piece = this.wanted.get(k);
+      if (piece?.lod === mesh.lod) {
         this.add(k, res, generation, renderer);
+        this.unloadReplaced();
         n++;
         if (generation < (this.staleBefore.get(k) ?? 0) && !this.queue.some(j => j.key === k)) {
           // built before the plots changed: rebuild it
-          this.queue.unshift({ key: k, cx: mesh.cx, cz: mesh.cz, lod: mesh.lod, d2: 0 });
+          this.queue.unshift(piece);
         }
       }
     }
@@ -350,10 +394,8 @@ export class ChunkManager {
     if (index) {
       geo.setIndex(index);
     }
-    geo.boundingBox = new THREE.Box3(
-      new THREE.Vector3(0, t.minY, 0),
-      new THREE.Vector3(RENDER_CHUNK, t.maxY, RENDER_CHUNK),
-    );
+    const size = lodSize(mesh.lod);
+    geo.boundingBox = new THREE.Box3(new THREE.Vector3(0, t.minY, 0), new THREE.Vector3(size, t.maxY, size));
     geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere());
     const { terrainMaterial, seabedMaterial } = this.options;
     const material = t.maxY < WATER_LEVEL - DEEP ? seabedMaterial : terrainMaterial;
@@ -374,12 +416,22 @@ export class ChunkManager {
       props.castShadow = mesh.lod < 2;
       props.receiveShadow = true;
     }
+    let water: THREE.Mesh | null = null;
+    if (mesh.water.length) {
+      const wg = new THREE.BufferGeometry();
+      wg.setAttribute('position', new THREE.BufferAttribute(mesh.water, 3));
+      wg.computeBoundingSphere();
+      water = this.place(new THREE.Mesh(wg, this.options.waterMaterial), mesh.cx, mesh.cz);
+    }
     this.loaded.set(k, {
+      cx: mesh.cx,
+      cz: mesh.cz,
       lod: mesh.lod,
       generation,
       terrain,
       slot,
       props,
+      water,
       anchors: mesh.anchors,
       heightfield: mesh.heightfield,
       solids: mesh.solids,
@@ -404,9 +456,11 @@ export class ChunkManager {
     l.terrain.geometry.setIndex(null);
     l.terrain.geometry.dispose();
     this.options.ground.release(l.lod, l.slot);
-    if (l.props) {
-      this.group.remove(l.props);
-      l.props.geometry.dispose();
+    for (const m of [l.props, l.water]) {
+      if (m) {
+        this.group.remove(m);
+        m.geometry.dispose();
+      }
     }
     this.loaded.delete(k);
     if (l.lod === 0) {
@@ -417,8 +471,8 @@ export class ChunkManager {
 
 const corner: P2 = { x: 0, z: 0 };
 
-/** Keys of the render chunks a cell's ground or props can reach: the box around its warped corners, plus 1 m. */
-function chunksOfCell(seed: number, cx: number, cz: number): string[] {
+/** The render chunks a cell's ground or props can reach: the box around its warped corners, plus 1 m. */
+function chunksOfCell(seed: number, cx: number, cz: number): [cx: number, cz: number][] {
   let x0 = Number.POSITIVE_INFINITY;
   let z0 = Number.POSITIVE_INFINITY;
   let x1 = Number.NEGATIVE_INFINITY;
@@ -437,10 +491,10 @@ function chunksOfCell(seed: number, cx: number, cz: number): string[] {
     x1 = Math.max(x1, corner.x + 1);
     z1 = Math.max(z1, corner.z + 1);
   }
-  const out: string[] = [];
+  const out: [cx: number, cz: number][] = [];
   for (let z = Math.floor(z0 / RENDER_CHUNK); z <= Math.floor(z1 / RENDER_CHUNK); z++) {
     for (let x = Math.floor(x0 / RENDER_CHUNK); x <= Math.floor(x1 / RENDER_CHUNK); x++) {
-      out.push(key(x, z));
+      out.push([x, z]);
     }
   }
   return out;

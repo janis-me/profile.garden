@@ -9,12 +9,14 @@ import { Ecctrl, type EcctrlHandle } from 'ecctrl';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three/webgpu';
 import { inputBlocked, notify, useUi } from '../app/ui.ts';
+import { Arrival } from '../avatar/Arrival.tsx';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { Bubble } from '../avatar/Bubble.tsx';
 import type { Characters } from '../avatar/Characters.ts';
 import type { Figure } from '../avatar/FigureStore.ts';
 import { CHEST_HEIGHT, EYE_HEIGHT } from '../avatar/size.ts';
 import { errorText } from '../errorText.ts';
+import { usePhoto } from '../photo/store.ts';
 import { PlaygroundBodies } from '../playground/Bodies.tsx';
 import { groundAt } from '../snapshot/groundHeight.ts';
 import type { Snapshot } from '../snapshot/snapshot.ts';
@@ -91,6 +93,13 @@ function MoveInput({
     const { x, y, run, jump } = read();
     const e = target.current;
     if (e) {
+      if (player.face !== null) {
+        player.heading = player.face;
+        player.face = null;
+        e.setLockForward(true);
+        // ecctrl's push to turn does not wake a body that has come to rest
+        e.body.wakeUp();
+      }
       e.setForwardDir(ahead.set(-Math.sin(player.heading), 0, -Math.cos(player.heading)));
       e.setMovement({ joystick: { x, y }, run, jump });
       // one thumb is enough to walk around: the view follows the stick. Standing still, or with a finger on the view,
@@ -199,6 +208,7 @@ export function Walker({
   const firstPerson = useUi(s => s.firstPerson);
   // while the map has the camera, the character stands here without steering it
   const taken = useUi(s => s.cameraTaken);
+  const unseen = usePhoto(s => !s.figure) && taken;
   // the character exists in the simulation only once the colliders under it do: until then physics is paused and
   // ecctrl applies no forces (paused, it would still add its impulses every frame and launch the character on start)
   const [running, setRunning] = useState(false);
@@ -339,7 +349,9 @@ export function Walker({
         ccd
       >
         <group position-y={-FEET}>
-          {figure ? <Avatar figure={figure} pose={pose} visible={!firstPerson || taken} /> : null}
+          <Arrival>
+            {figure ? <Avatar figure={figure} pose={pose} visible={taken ? !unseen : !firstPerson} /> : null}
+          </Arrival>
           {figure ? <Bubble times={firstPerson ? 0 : greetings} height={figure.height} /> : null}
         </group>
       </Ecctrl>

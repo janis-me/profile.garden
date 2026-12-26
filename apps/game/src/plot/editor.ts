@@ -6,12 +6,13 @@ import {
   fetchPlot,
   type P2,
   type PdsLocator,
-  PlotConflictError,
   type PlotRecord,
   plotFront,
+  RecordConflictError,
   saveOptOut,
   savePlot,
 } from '@profile-garden/core';
+import { notify } from '../app/ui.ts';
 import { errorText } from '../errorText.ts';
 import type { PlayerState } from '../player/state.ts';
 import type { OptOuts } from '../profiles/OptOuts.ts';
@@ -107,20 +108,33 @@ export class PlotEditor {
         await this.adoptAccount(account);
       }
     } catch (e) {
-      this.store.set({ message: `sign-in failed: ${errorText(e)}` });
+      if (e instanceof SessionEndedError) {
+        this.endSession(e);
+      } else {
+        this.store.set({ message: `sign-in failed: ${errorText(e)}` });
+      }
     }
   }
 
-  public async signIn(handle: string): Promise<void> {
+  /** The player is signed out without having asked for it, so they are told why. */
+  public endSession(e: SessionEndedError): void {
+    this.store.set({ account: null, message: e.message });
+    notify(e.message);
+  }
+
+  /** Whether the page is on its way to the sign-in; if not, `message` says why. `posting`: also to post pictures. */
+  public async signIn(handle: string, posting = false): Promise<boolean> {
     const blocked = signInBlocker();
     if (blocked) {
       this.store.set({ message: blocked });
-      return;
+      return false;
     }
     try {
-      await signIn(handle);
+      await signIn(handle, posting);
+      return true;
     } catch (e) {
       this.store.set({ message: `sign-in failed: ${errorText(e)}` });
+      return false;
     }
   }
 
@@ -349,7 +363,7 @@ export class PlotEditor {
       if (e instanceof SessionEndedError) {
         // signed out now; the draft stays on screen until the editor closes
         this.store.set({ phase: 'editing', account: null, message: e.message });
-      } else if (e instanceof PlotConflictError) {
+      } else if (e instanceof RecordConflictError) {
         this.store.set({ phase: 'conflict', message: 'Your plot was changed somewhere else since you opened it' });
       } else {
         this.store.set({ phase: 'editing', message: `could not save: ${errorText(e)}` });

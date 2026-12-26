@@ -178,6 +178,20 @@ export function commonsHeight(
   return q < 1 ? h - POND_DEPTH * smooth(1 - q) : h;
 }
 
+/** Water level at a point of a commons: that of the pond in whose basin it lies, -Infinity elsewhere. */
+export function commonsWater(
+  c: Commons,
+  ix: number,
+  iz: number,
+  ex: number,
+  ez: number,
+  jitter: number,
+  terrace: number,
+): number {
+  const inside = c.kind === COMMONS.POND && ix + BLOCK_X * iz === c.centre && pondShape(c, ex, ez, jitter) < 1;
+  return inside ? terrace - POND_WATER : Number.NEGATIVE_INFINITY;
+}
+
 /** Lot surface of a commons kind (painted under its marks). */
 export const COMMONS_SURFACE: readonly number[] = [
   SURF.MEADOW,

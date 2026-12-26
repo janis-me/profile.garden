@@ -4,7 +4,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three/webgpu';
 import { DECORATIONS, type Decoration } from './catalog.ts';
-import { createItemMaterial, type ItemGeometries } from './itemMesh.ts';
+import { createItemMaterials, type ItemGeometries } from './itemMesh.ts';
 
 /** Pictures of the decorations by id, as data URLs. */
 export type Thumbnails = ReadonlyMap<string, string>;
@@ -40,8 +40,15 @@ function Scene({
 }) {
   const { gl, scene, camera } = useThree();
   const mesh = useRef<THREE.Mesh>(null);
-  const material = useMemo(() => createItemMaterial(), []);
-  useEffect(() => () => material.dispose(), [material]);
+  const materials = useMemo(() => createItemMaterials(), []);
+  useEffect(
+    () => () => {
+      for (const m of materials) {
+        m.dispose();
+      }
+    },
+    [materials],
+  );
 
   // still pictures, rendered one after another before the first regular frame
   useEffect(() => {
@@ -86,7 +93,7 @@ function Scene({
     <>
       <hemisphereLight args={['#e8f2ff', '#5a6b4a', 1.6]} />
       <directionalLight position={[3, 5, 2]} intensity={2.2} />
-      <mesh ref={mesh} material={material} />
+      <mesh ref={mesh} material={materials} />
     </>
   );
 }

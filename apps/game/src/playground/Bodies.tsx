@@ -10,6 +10,7 @@ import {
 import { useEffect, useMemo, useRef } from 'react';
 import { atan, floor, mix, mod, positionGeometry, vec3 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import { Rising } from '../app/Rising.tsx';
 import { type GroundSource, terrainHeight } from '../avatar/ground.ts';
 import { FEET } from '../player/body.ts';
 import type { PlayerState } from '../player/state.ts';
@@ -156,9 +157,11 @@ function Ball({
       onContactForce={kicked}
     >
       <BallCollider args={[BALL_RADIUS]} mass={0.12} restitution={0.75} friction={0.6} />
-      <mesh material={material} castShadow receiveShadow>
-        <sphereGeometry args={[BALL_RADIUS, 20, 14]} />
-      </mesh>
+      <Rising>
+        <mesh material={material} castShadow receiveShadow>
+          <sphereGeometry args={[BALL_RADIUS, 20, 14]} />
+        </mesh>
+      </Rising>
     </RigidBody>
   );
 }

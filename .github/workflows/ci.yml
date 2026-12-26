@@ -32,6 +32,8 @@ jobs:
         working-directory: packages/map
       - run: pnpm lint
       - run: pnpm --filter @profile-garden/lexicons lex:check
+      # the committed code is the one the lexicons generate
+      - run: pnpm --filter @profile-garden/lexicons lex:generate && git diff --exit-code
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build

@@ -16,6 +16,7 @@
     "@atcute/identity": "catalog:atproto",
     "@atcute/identity-resolver": "catalog:atproto",
     "@atcute/lexicons": "catalog:atproto",
+    "@atcute/tid": "catalog:atproto",
     "@profile-garden/lexicons": "workspace:*",
     "zod": "catalog:data"
   },

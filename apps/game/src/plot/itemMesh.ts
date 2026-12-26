@@ -1,15 +1,22 @@
 // Single decorations as three.js geometry, from the same templates the chunks stamp, for everything the editor draws
 // on its own: the ghost of the item being placed, the hover and selection outlines, and the palette previews.
-import { MeshWriter, PLACEMENTS, stampInstance, type TemplateSet } from '@profile-garden/assets';
+import { MeshWriter, PLACEMENTS, SURFACE, stampInstance, type TemplateSet } from '@profile-garden/assets';
 import { FEATURE_KINDS } from '@profile-garden/worldgen';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { float, normalLocal, positionLocal, uniform } from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import { createWaterMaterial } from '../look/water.ts';
 import type { Decoration } from './catalog.ts';
 
 const flat = () => 0;
+/** What the water of a basin leaves of the colour of its stone (linear rgb); the world's shader works it out by depth. */
+const UNDER_WATER = [0.4, 0.9, 1] as const;
+const DRY = [1, 1, 1] as const;
 
-/** The item at the origin, facing +x, standing on y = 0, at full detail; colours as linear rgb. */
+/**
+ * The item at the origin, facing +x, standing on y = 0, at full detail; colours as linear rgb. A mesh of it takes both of
+ * `createItemMaterials`: one for the item, one for the water in it.
+ */
 function build(templates: TemplateSet, deco: Decoration, variant: number): THREE.BufferGeometry {
   const w = new MeshWriter();
   const placement = PLACEMENTS[FEATURE_KINDS[deco.kind].name];
@@ -19,14 +26,23 @@ function build(templates: TemplateSet, deco: Decoration, variant: number): THREE
     stampInstance(w, templates, deco.kind, placement, { ...p, y: 0, scale: deco.scale, variant }, flat, 0);
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(w.pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(w.nor, 3));
-  // drop the sway byte: the editor's copies stand still
-  const rgb = new Float32Array((w.col.length / 4) * 3);
-  for (let v = 0; v < w.col.length / 4; v++) {
-    rgb[v * 3] = (w.col[v * 4] ?? 0) / 255;
-    rgb[v * 3 + 1] = (w.col[v * 4 + 1] ?? 0) / 255;
-    rgb[v * 3 + 2] = (w.col[v * 4 + 2] ?? 0) / 255;
+  const solid = w.pos.length / 3;
+  const water = w.water.length / 3;
+  g.setAttribute('position', new THREE.Float32BufferAttribute([...w.pos, ...w.water], 3));
+  // water faces up
+  const up = Array.from(w.water, (_, i) => (i % 3 === 1 ? 1 : 0));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute([...w.nor, ...up], 3));
+  g.addGroup(0, solid, 0);
+  if (water > 0) {
+    g.addGroup(solid, water, 1);
+  }
+  // drop the surface byte: the editor's copies stand still
+  const rgb = new Float32Array((solid + water) * 3);
+  for (let v = 0; v < solid; v++) {
+    const seen = (w.col[v * 4 + 3] ?? 0) % 16 === SURFACE.BASIN ? UNDER_WATER : DRY;
+    seen.forEach((share, c) => {
+      rgb[v * 3 + c] = ((w.col[v * 4 + c] ?? 0) / 255) * share;
+    });
   }
   g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
   g.computeBoundingSphere();
@@ -90,15 +106,15 @@ export class ItemGeometries {
   }
 }
 
-/** Vertex-coloured, shaded like the props (without wind). */
-export function createItemMaterial(opacity = 1): THREE.MeshLambertNodeMaterial {
+/** For the item, vertex-coloured and shaded like the props (without wind), and for the water in it. */
+export function createItemMaterials(opacity = 1): THREE.Material[] {
   const m = new THREE.MeshLambertNodeMaterial({ vertexColors: true, flatShading: true });
   if (opacity < 1) {
     m.transparent = true;
     m.opacity = opacity;
     m.depthWrite = false;
   }
-  return m;
+  return [m, createWaterMaterial()];
 }
 
 /**

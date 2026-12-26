@@ -10,6 +10,7 @@ import { usePrefs } from '../settings.ts';
 import { sound } from './engine.ts';
 import { type Footing, footingAt } from './footing.ts';
 import { useScreenSounds } from './useScreenSounds.ts';
+import { useSoundKey } from './useSoundKey.ts';
 
 /** Metres per step, walking and running. */
 const STRIDE = { walk: 1.15, run: 2 };
@@ -68,11 +69,12 @@ class Steps {
 
 export function Soundscape({ game }: { game: Game }) {
   const { player, snapshot, manager } = game;
-  const volume = usePrefs(s => s.volume);
+  const volume = usePrefs(s => (s.sound ? s.volume : 0));
   const green = useGreen(snapshot);
   const steps = useMemo(() => new Steps(player.pose.greetings), [player]);
 
   useScreenSounds(game.editor);
+  useSoundKey();
   useEffect(() => sound.setVolume(volume), [volume]);
   useEffect(() => {
     const start = () => sound.start();

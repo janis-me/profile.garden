@@ -13,9 +13,7 @@ import {
 } from '@profile-garden/worldgen';
 import { type Ground, PLACEMENTS, type Placement, type Solid, stampFeatures } from './placement.ts';
 import { MeshWriter, type TemplateSet } from './template.ts';
-import { LODS, surfaceHeight, type TerrainMesh, terrainMesh } from './terrain.ts';
-
-export type Lod = 0 | 1 | 2;
+import { FAR_TILE, LODS, type Lod, lodSize, surfaceHeight, type TerrainMesh, terrainMesh } from './terrain.ts';
 
 /** Where a plot's card floats, in world space (the top of the gate post on the lattice +x side); its cell and DID. */
 export interface PlotAnchor {
@@ -35,11 +33,15 @@ export interface PropMesh {
 }
 
 export interface ChunkMesh {
+  /** The render chunk at its corner; a far tile covers FAR_TILE_CHUNKS of them along each side. */
   cx: number;
   cz: number;
   lod: Lod;
   terrain: TerrainMesh;
   props: PropMesh;
+  /** Chunk-local triangles of the water surfaces of ponds and basins. */
+  water: Float32Array;
+  /** Empty in a far tile. */
   anchors: PlotAnchor[];
   /** LOD 0 only: terrain heights in Rapier heightfield order (column major, index z + x * n). */
   heightfield: Float32Array | null;
@@ -52,7 +54,11 @@ export interface ChunkMesh {
   stats: { instances: number; triangles: number };
 }
 
-const PLACEMENT_BY_KIND = FEATURE_KINDS.map(k => PLACEMENTS[k.name]);
+const PLACEMENT_BY_KIND: readonly Placement[] = FEATURE_KINDS.map(k => PLACEMENTS[k.name]);
+/** What a far tile still draws. */
+const FAR_PLACEMENTS = PLACEMENT_BY_KIND.map(p => (p.far ? p : null));
+/** Asset templates have three details; far tiles use the last one too. */
+const DETAIL = [0, 1, 2, 2] as const;
 
 export const SOLID_STRIDE = 8;
 export const SOLID = { CYLINDER: 0, BALL: 1, BOX: 2, KERB: 3 } as const;
@@ -72,20 +78,22 @@ export function buildChunk(
   const z0 = cz * RENDER_CHUNK;
   const ctx = createCtx(world, data, custom);
   const segs = LODS[lod];
-  const terrain = terrainMesh(buildGrid(ctx, x0, z0, RENDER_CHUNK, segs));
+  const size = lodSize(lod);
+  const terrain = terrainMesh(buildGrid(ctx, x0, z0, size, segs));
 
   const plots = data?.plots ?? [];
   const plotIndex = new Map<string, number>();
   plots.forEach(([pcx, pcz], i) => {
     plotIndex.set(`${pcx},${pcz}`, i);
   });
-  const inst = chunkFeatures(ctx, x0, z0, RENDER_CHUNK, (pcx, pcz) => plotIndex.get(`${pcx},${pcz}`) ?? -1);
+  const inst = chunkFeatures(ctx, x0, z0, size, (pcx, pcz) => plotIndex.get(`${pcx},${pcz}`) ?? -1);
 
   // features stand on the rendered surface of this LOD; trunks sink 0.3 m into it
-  const ground = (x: number, z: number) => surfaceHeight(terrain, segs, RENDER_CHUNK, x, z);
+  const ground = (x: number, z: number) => surfaceHeight(terrain, segs, size, x, z);
   const worldGround: Ground = (wx, wz) => ground(wx - x0, wz - z0);
   const b = new MeshWriter();
-  const triangles = stampFeatures(b, templates, PLACEMENT_BY_KIND, inst, x0, z0, lod, ground);
+  const placements = lod === FAR_TILE ? FAR_PLACEMENTS : PLACEMENT_BY_KIND;
+  const triangles = stampFeatures(b, templates, placements, inst, x0, z0, DETAIL[lod], ground);
   const stats = { instances: inst.length / STRIDE, triangles };
   const anchors: PlotAnchor[] = [];
   const solids: number[] = [];
@@ -93,7 +101,7 @@ export function buildChunk(
     const kind = inst[k];
     const x = inst[k + 1];
     const z = inst[k + 3];
-    if (kind === K.PLOT_ANCHOR) {
+    if (kind === K.PLOT_ANCHOR && lod !== FAR_TILE) {
       const plot = plots[inst[k + 7]];
       if (plot) {
         const [pcx, pcz, did] = plot;
@@ -110,6 +118,7 @@ export function buildChunk(
     lod,
     terrain,
     props: { position: new Float32Array(b.pos), normal: new Float32Array(b.nor), color: new Uint8Array(b.col) },
+    water: new Float32Array(b.water),
     anchors,
     heightfield: lod === 0 ? heightfield(terrain, segs) : null,
     solids: new Float32Array(solids),
@@ -193,6 +202,7 @@ export function transferables(m: ChunkMesh): ArrayBuffer[] {
     m.props.position,
     m.props.normal,
     m.props.color,
+    m.water,
     m.solids,
     ...(m.heightfield ? [m.heightfield] : []),
   ];

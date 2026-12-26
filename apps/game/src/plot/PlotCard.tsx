@@ -3,12 +3,13 @@
 // It fades and springs in when the player comes close and fades out when they leave. E is the main action, F the
 // second: a character is there to talk to (E messages them, F opens their profiles in other apps), a plot shows its
 // owner's profiles (E), and your own plot can be edited (E) with your profiles second (F). Where the owner is not around
-// in person, their plot takes messages for them (F). The profiles are a page of the menu: 1 to 9 open one, B or Esc go
+// in person, their plot takes messages for them (F). L likes the plot. The profiles are a page of the menu: 1 to 9 open one, B or Esc go
 // back. On touch screens the card is smaller and its rows are buttons without key hints and second lines (plot.css).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useUi } from '../app/ui.ts';
 import type { Characters } from '../avatar/Characters.ts';
+import type { Marks } from '../map/marks.ts';
 import { KEYS } from '../player/keys.ts';
 import type { ProfileFeed } from '../profiles/ProfileFeed.ts';
 import type { Profile } from '../profiles/ProfileStore.ts';
@@ -30,9 +31,10 @@ interface Props {
   profiles: ProfileFeed;
   characters: Characters;
   editor: PlotEditor;
+  marks: Marks;
 }
 
-export function PlotCard({ profiles, characters, editor }: Props) {
+export function PlotCard({ profiles, characters, editor, marks }: Props) {
   const focus = useFocus(s => s.focus);
   // the last one stays a moment after the focus is gone, for the fade-out
   const [shown, setShown] = useState(focus);
@@ -55,7 +57,15 @@ export function PlotCard({ profiles, characters, editor }: Props) {
   }
   return (
     // keyed, so the entrance plays again for everything new
-    <Card key={shown.id} focus={shown} leaving={leaving} profiles={profiles} characters={characters} editor={editor} />
+    <Card
+      key={shown.id}
+      focus={shown}
+      leaving={leaving}
+      profiles={profiles}
+      characters={characters}
+      editor={editor}
+      marks={marks}
+    />
   );
 }
 
@@ -76,13 +86,17 @@ function useProfile(profiles: ProfileFeed, did: string): Profile | null | undefi
   return profile;
 }
 
-/** The first page: the main action on E, the second on F. */
-const actions = (first: MenuItem, second?: MenuItem): MenuPage => ({
+/** The first page: the main action on E, the second on F, and more that bring their own key. */
+const actions = (first: MenuItem, second: MenuItem | null, more: readonly MenuItem[] = []): MenuPage => ({
   id: 'actions',
-  items: [{ ...first, key: KEYS.primary, primary: true }, ...(second ? [{ ...second, key: KEYS.secondary }] : [])],
+  items: [
+    { ...first, key: KEYS.primary, primary: true },
+    ...(second ? [{ ...second, key: KEYS.secondary }] : []),
+    ...more,
+  ],
 });
 
-function Card({ focus, leaving, profiles, characters, editor }: Props & { focus: Focus; leaving: boolean }) {
+function Card({ focus, leaving, profiles, characters, editor, marks }: Props & { focus: Focus; leaving: boolean }) {
   const { did, kind } = focus;
   const profile = useProfile(profiles, did);
   const account = useStore(editor.store, s => s.account);
@@ -90,6 +104,7 @@ function Card({ focus, leaving, profiles, characters, editor }: Props & { focus:
   const around = useStore(characters.here, s => s.dids.has(did));
   // a plot whose owner is around has no message row
   const reachable = useReachable(kind === 'character' || !around ? account : null, did);
+  const liked = useStore(marks.store, s => s.likes.has(did));
   const [view, setView] = useState<View>('actions');
 
   const showActions = useCallback(() => setView('actions'), []);
@@ -139,8 +154,16 @@ function Card({ focus, leaving, profiles, characters, editor }: Props & { focus:
     if (kind === 'character') {
       return actions(messageItem, profilesItem);
     }
-    return around ? actions(profilesItem) : actions(profilesItem, messageItem);
-  }, [profile, profilesPage, own, kind, around, account, reachable, did, editor]);
+    const likeItem: MenuItem = {
+      id: 'like',
+      key: KEYS.like,
+      label: liked ? 'You like this garden' : 'Like this garden',
+      detail: liked ? 'Press again to take it back' : 'It gets a heart on your map',
+      symbol: 'heart',
+      run: () => marks.toggleLike(did),
+    };
+    return actions(profilesItem, around ? null : messageItem, [likeItem]);
+  }, [profile, profilesPage, own, kind, around, account, reachable, liked, did, editor, marks]);
 
   if (!(profile && page)) {
     return null;
