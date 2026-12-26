@@ -34,8 +34,10 @@ pnpm monorepo, packages in `pnpm-workspace.yaml`. Top level holds only `apps/` (
   game loads (`src/snapshot.ts`, contract F), the macro raster format (`src/macro.ts`), the world geometry
   (`src/world.ts`: cells, blocks of 4 x 2 cells, street kinds, the lattice warp, chunk sizes), integer hashes
   (`src/hash.ts`), read-only atproto access for live data (`src/atproto.ts`, `@atcute/*`), and plot records
-  (`src/plots.ts`: PDS lookup, read, validated write with `swapRecord`; the plot frame is in `world.ts`). No
-  rendering, no pipeline logic
+  (`src/plots.ts`: PDS lookup, read, validated write with `swapRecord`; the plot frame is in `world.ts`), and the other
+  atproto apps the game knows (`src/apps`: one file per app plus a line in `all.ts`; what an app can do is in `app.ts`,
+  `feed` and `live`; a `sensitive` app is never named by the game itself; the survey is
+  `docs/research/24-atproto-apps.md`). No rendering, no pipeline logic
 - `packages/lexicons` - our atproto lexicons (`lexicons/garden/profile/**`, design in
   `docs/research/22-lexicon-design.md`) and their TypeScript from `@atcute/lex-cli` (`src/generated`, do not edit;
   `pnpm --filter @profile-garden/lexicons lex:generate`). Pulled foreign lexicons in `lexicons-vendor/`, pinned by

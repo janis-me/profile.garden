@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATPROTO_APPS, appsUsed, repoCollections } from '../src/apps.ts';
+import { ATPROTO_APPS, appById, appsUsed, repoCollections } from '../src/apps/index.ts';
 
 const DID = 'did:plc:alice000000000000000000000';
 
@@ -7,7 +7,20 @@ describe('atproto apps', () => {
   it('lists Bluesky always and other apps only when the repo has their records', () => {
     expect(appsUsed([]).map(a => a.id)).toEqual(['bluesky']);
     const used = appsUsed(['app.bsky.feed.post', 'fm.teal.alpha.feed.play', 'sh.tangled.repo', 'com.example.thing']);
-    expect(used.map(a => a.id)).toEqual(['bluesky', 'teal', 'tangled']);
+    expect(used.map(a => a.id)).toEqual(['bluesky', 'tangled', 'teal']);
+  });
+
+  it('never names a sensitive app by itself', () => {
+    expect(appById('nomare')?.sensitive).toBe(true);
+    expect(appsUsed(['app.datesky.profile', 'app.nomare.profile']).map(a => a.id)).toEqual(['bluesky']);
+  });
+
+  it('knows each app once, with whole prefixes', () => {
+    expect(new Set(ATPROTO_APPS.map(a => a.id)).size).toBe(ATPROTO_APPS.length);
+    const prefixes = ATPROTO_APPS.flatMap(a => a.prefixes);
+    expect(new Set(prefixes).size).toBe(prefixes.length);
+    expect(prefixes.filter(p => !/^[a-z]+(\.[a-z0-9]+)+\.$/.test(p))).toEqual([]);
+    expect(ATPROTO_APPS.filter(a => !a.url({ did: DID, handle: 'alice.test' }).startsWith('https://'))).toEqual([]);
   });
 
   it('builds profile links from the handle, or the DID where the app wants one', () => {

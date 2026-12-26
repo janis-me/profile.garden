@@ -63,15 +63,19 @@ function isHttps(url: string): boolean {
   }
 }
 
-/** A client for `service` whose requests time out after REQUEST_TIMEOUT_MS. */
-export function clientFor(service: string, options: FetchOptions = {}): Client {
+/** A fetch that gives up after REQUEST_TIMEOUT_MS. */
+export function timedFetch(options: FetchOptions = {}): typeof globalThis.fetch {
   const base = options.fetch ?? globalThis.fetch;
-  const fetch: typeof globalThis.fetch = (input, init) => {
+  return (input, init) => {
     const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
     return base(input, { ...init, signal });
   };
-  return new Client({ handler: simpleFetchHandler({ service, fetch }) });
+}
+
+/** A client for `service` whose requests time out. */
+export function clientFor(service: string, options: FetchOptions = {}): Client {
+  return new Client({ handler: simpleFetchHandler({ service, fetch: timedFetch(options) }) });
 }
 
 /**
@@ -103,6 +107,29 @@ export async function listOwners(
 export interface StoredRecord {
   cid: string;
   value: unknown;
+}
+
+/** The newest records of `did` in a collection, at most 100, read from its PDS. None if its PDS cannot be found. */
+export async function listRecords(
+  did: string,
+  collection: Nsid,
+  locate: PdsLocator,
+  options: FetchOptions = {},
+): Promise<{ rkey: string; value: unknown }[]> {
+  const pds = await locate(did);
+  if (!(pds && isDid(did))) {
+    return [];
+  }
+  const { records } = await ok(
+    clientFor(pds, options).get('com.atproto.repo.listRecords', { params: { repo: did, collection, limit: 100 } }),
+  );
+  return records.map(({ uri, value }) => ({ rkey: uri.slice(uri.lastIndexOf('/') + 1), value }));
+}
+
+/** The address of a blob in the repo of `did`, or null if its PDS cannot be found. */
+export async function blobUrl(did: string, cid: string, locate: PdsLocator): Promise<string | null> {
+  const pds = await locate(did);
+  return pds && `${pds.replace(/\/$/, '')}/xrpc/com.atproto.sync.getBlob?${new URLSearchParams({ did, cid })}`;
 }
 
 /** One record of `did`, read from its PDS. Null if the account has no such record or its PDS cannot be found. */
