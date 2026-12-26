@@ -63,7 +63,7 @@ export function Hud({ game, stats, options }: { game: Game; stats: FrameStats; o
       ) : (
         <>
           <MapOverlay game={game} />
-          <Windows game={game} />
+          <Windows game={game} stats={stats} />
         </>
       )}
       <EditPanel editor={game.editor} geoms={game.items} forceWebGL={options.forceWebGL} />

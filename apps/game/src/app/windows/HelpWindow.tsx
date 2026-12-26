@@ -1,7 +1,12 @@
-// How to play: the keys, or the touch controls.
+// How to play (the keys, or the touch controls), and a way to write to the makers.
+import { useState } from 'react';
 import { Kbd, Panel, Section } from '../../ui/Panel.tsx';
+import { type Tab, TabPanel, Tabs } from '../../ui/Tabs.tsx';
 import { useTouch } from '../../ui/touch.ts';
+import type { Game } from '../load.ts';
+import type { FrameStats } from '../stats.ts';
 import { useUi } from '../ui.ts';
+import { FeedbackPage } from './FeedbackPage.tsx';
 
 const CONTROLS: readonly { title: string; keys: readonly (readonly [keys: readonly string[], what: string])[] }[] = [
   {
@@ -46,6 +51,7 @@ const CONTROLS: readonly { title: string; keys: readonly (readonly [keys: readon
       [['B'], 'Back'],
       [['Esc'], 'Back, or the menu'],
       [['C'], 'Choose your character'],
+      [['N'], 'Turn the sounds off, or on again'],
       [['F3'], 'Frame statistics'],
     ],
   },
@@ -77,10 +83,26 @@ const TOUCH: readonly string[] = [
 
 const back = () => useUi.getState().back();
 
-export function HelpWindow() {
-  const touch = useTouch();
+type Page = 'playing' | 'feedback';
+
+export function HelpWindow({ game, stats }: { game: Game; stats: FrameStats }) {
+  const [page, setPage] = useState<Page>('playing');
+  const tabs: readonly Tab<Page>[] = [
+    { id: 'playing', label: useTouch() ? 'How to play' : 'Keys' },
+    { id: 'feedback', label: 'Feedback' },
+  ];
   return (
     <Panel title="Help" icon="book" onClose={back}>
+      <Tabs label="Help pages" tabs={tabs} value={page} onChange={setPage} />
+      <TabPanel id={page}>{page === 'playing' ? <PlayingPage /> : <FeedbackPage game={game} stats={stats} />}</TabPanel>
+    </Panel>
+  );
+}
+
+function PlayingPage() {
+  const touch = useTouch();
+  return (
+    <>
       {touch ? (
         <Section title="Playing">
           <ul className="plain-list">
@@ -106,6 +128,6 @@ export function HelpWindow() {
           </dl>
         </Section>
       ))}
-    </Panel>
+    </>
   );
 }
