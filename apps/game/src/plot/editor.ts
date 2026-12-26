@@ -6,9 +6,9 @@ import {
   fetchPlot,
   type P2,
   type PdsLocator,
-  PlotConflictError,
   type PlotRecord,
   plotFront,
+  RecordConflictError,
   saveOptOut,
   savePlot,
 } from '@profile-garden/core';
@@ -349,7 +349,7 @@ export class PlotEditor {
       if (e instanceof SessionEndedError) {
         // signed out now; the draft stays on screen until the editor closes
         this.store.set({ phase: 'editing', account: null, message: e.message });
-      } else if (e instanceof PlotConflictError) {
+      } else if (e instanceof RecordConflictError) {
         this.store.set({ phase: 'conflict', message: 'Your plot was changed somewhere else since you opened it' });
       } else {
         this.store.set({ phase: 'editing', message: `could not save: ${errorText(e)}` });
