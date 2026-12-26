@@ -67,7 +67,7 @@ export function buildChunk(
 ): ChunkMesh {
   const x0 = cx * RENDER_CHUNK;
   const z0 = cz * RENDER_CHUNK;
-  const ctx = createCtx(world, data, [x0, z0, x0 + RENDER_CHUNK, z0 + RENDER_CHUNK], custom);
+  const ctx = createCtx(world, data, custom);
   const segs = LODS[lod];
   const terrain = terrainMesh(buildGrid(ctx, x0, z0, RENDER_CHUNK, segs));
 

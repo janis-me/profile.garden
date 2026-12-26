@@ -86,15 +86,15 @@ export const PLACEMENTS: Readonly<Record<FeatureKindName, Placement>> = {
   boulder: point('ground', 2, 0.25, { shape: 'ball', radius: 0.75, lift: 0.15 }),
   plot_anchor: point('given', 1, 0),
   lamp: point('ground', 1, 0, cylinder(0.12, 4)),
-  bench: point('ground', 1, 0, box(0.5, 0.9, 1.6)),
+  bench: point('ground', 1, 0, box(0.6, 0.9, 2.2)),
   fountain: point('given', 1, 0, cylinder(3.2, 0.6)),
   pond: { rule: { shape: 'point', base: 'given', stretch: true }, variants: 1, variantOf: () => 0, shade: 0 },
   barn: point('ground', 1, 0.15, box(14, 6, 9)),
   shed: point('ground', 1, 0.2, box(3.2, 2.4, 2.4)),
   // flower colours and vegetable kinds are the variant itself (features/gardens.ts in worldgen)
   flowers: point('ground', FLOWER_COLOURS, 0.2),
-  table: point('ground', 3, 0, box(2.3, 0.8, 1.1)),
-  birdbath: point('ground', 1, 0.1, cylinder(0.35, 1)),
+  table: point('ground', 3, 0, box(2.5, 0.7, 1.2)),
+  birdbath: point('ground', 1, 0.1, cylinder(0.35, 0.8)),
   reeds: point('ground', 2, 0.2),
   flower_row: {
     rule: { shape: 'edge', follow: () => false, postSpacing: 0.45 },

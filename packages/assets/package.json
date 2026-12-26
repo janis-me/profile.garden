@@ -9,6 +9,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "pack:ground": "node scripts/pack-ground.ts",
+    "pack:sounds": "node scripts/pack-sounds.ts",
     "credits": "node scripts/credits.ts"
   },
   "dependencies": {

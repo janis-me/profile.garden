@@ -3,7 +3,7 @@ import { cellKey, createWorld, FEATURE_KINDS, K, paintedVariant, SURF } from '@p
 import { describe, expect, it } from 'vitest';
 import { buildChunk, SOLID, SOLID_STRIDE, transferables } from '../src/chunk.ts';
 import { type Instance, PLACEMENTS, stampInstance } from '../src/placement.ts';
-import { MeshWriter, newAffine, surfaceByte, type TemplatePart, type TemplateSet } from '../src/template.ts';
+import { MeshWriter, newAffine, SURFACE, surfaceByte, type TemplatePart, type TemplateSet } from '../src/template.ts';
 
 /** Axis-aligned box from (x0, y0, z0) to (x1, y1, z1) with outward normals, as a template part. */
 function box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): TemplatePart {
@@ -108,12 +108,11 @@ describe('MeshWriter', () => {
   });
 
   it('packs the sway weight into the upper 7 bits and the leafy flag into bit 0', () => {
-    expect(surfaceByte(0, false)).toBe(0);
-    expect(surfaceByte(0, true)).toBe(1);
-    expect(surfaceByte(1, false)).toBe(254);
-    expect(surfaceByte(1, true)).toBe(255);
-    expect(surfaceByte(2, false)).toBe(254);
-    expect(surfaceByte(0.5, true) >> 1).toBe(64);
+    expect(surfaceByte(0, SURFACE.PLAIN)).toBe(0);
+    expect(surfaceByte(0, SURFACE.STONE)).toBe(SURFACE.STONE);
+    expect(surfaceByte(1, SURFACE.PLAIN)).toBe(240);
+    expect(surfaceByte(2, SURFACE.LEAVES)).toBe(241);
+    expect(surfaceByte(0.5, SURFACE.LEAVES) >> 4).toBe(8);
   });
 });
 
@@ -207,7 +206,6 @@ describe('buildChunk', () => {
       [1, 1, 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb'],
     ],
     blocks: [[0, 0, 410, 0b00100001]],
-    roads: [],
   };
 
   it('anchors one card per plot on its gate post and returns transferable buffers', () => {

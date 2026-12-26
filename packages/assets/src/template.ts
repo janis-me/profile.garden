@@ -7,16 +7,23 @@ export interface TemplatePart {
   normal: Float32Array;
   /** Linear rgb bytes, 3 per vertex. */
   color: Uint8Array;
-  /** One byte per vertex from `surfaceByte`: the wind weight and the leafy flag. Absent: rigid and not leafy. */
+  /** One byte per vertex from `surfaceByte`: the wind weight and the kind of surface. Absent: rigid and plain. */
   sway?: Uint8Array;
 }
 
 /**
- * The fourth colour byte of a vertex: the sway weight (0 rigid to 1 a crown's top) in the upper 7 bits, and in bit 0
- * whether the prop shader draws leaves on the surface (hedges).
+ * What a surface is made of: the prop shader draws its grain (apps/game/src/world/materials.ts). TUFT is a shell around
+ * leaves with gaps in it, which gives a crown its ragged outline.
  */
-export function surfaceByte(sway: number, leafy: boolean): number {
-  return (Math.round(Math.min(1, Math.max(0, sway)) * 127) << 1) | (leafy ? 1 : 0);
+export const SURFACE = { PLAIN: 0, LEAVES: 1, BARK: 2, WOOD: 3, STONE: 4, WATER: 5, FALL: 6, TUFT: 7 } as const;
+export type SurfaceKind = (typeof SURFACE)[keyof typeof SURFACE];
+
+/**
+ * The fourth colour byte of a vertex: the sway weight (0 rigid to 1 a crown's top) in the upper 4 bits, the kind of
+ * surface in the lower 4.
+ */
+export function surfaceByte(sway: number, surface: SurfaceKind): number {
+  return (Math.round(Math.min(1, Math.max(0, sway)) * 15) << 4) | surface;
 }
 
 /**
@@ -44,7 +51,7 @@ const WHITE: readonly number[] = [1, 1, 1];
 
 /**
  * Appends transformed copies of template parts to one merged, vertex-coloured triangle list. The colour's fourth byte
- * is the vertex's `surfaceByte` (sway weight and leafy flag) for the prop shader.
+ * is the vertex's `surfaceByte` (sway weight and kind of surface) for the prop shader.
  */
 export class MeshWriter {
   public readonly pos: number[] = [];
