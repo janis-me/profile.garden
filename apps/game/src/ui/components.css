@@ -333,6 +333,23 @@
     display: none;
   }
 
+  /* a text of several lines, in the same box */
+  .ui-field--lines {
+    display: block;
+    height: auto;
+    min-height: 0;
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .ui-field--lines > .ui-field__input {
+    display: block;
+    width: 100%;
+    line-height: 1.25;
+    resize: none;
+    user-select: auto;
+    -webkit-user-select: auto;
+  }
+
   .ui-hint {
     margin: 0;
     font-size: var(--text-s);
@@ -404,6 +421,11 @@
     cursor: pointer;
   }
 
+  .ui-slider__input:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
   .ui-slider__input::-webkit-slider-runnable-track {
     height: 8px;
     background: var(--color-paper-raised);
@@ -463,6 +485,7 @@
 
   /* index tabs of a notebook, standing on the line above the page */
   .ui-tabs {
+    flex: none;
     display: flex;
     gap: calc(2 * var(--px));
     padding: var(--px) var(--space-2) 0;

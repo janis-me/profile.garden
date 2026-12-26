@@ -8,6 +8,7 @@ export function Slider({
   step,
   value,
   format = String,
+  disabled = false,
   onChange,
 }: {
   label: string;
@@ -16,6 +17,7 @@ export function Slider({
   step: number;
   value: number;
   format?: (value: number) => string;
+  disabled?: boolean;
   onChange: (value: number) => void;
 }) {
   const id = useId();
@@ -36,6 +38,7 @@ export function Slider({
         max={max}
         step={step}
         value={value}
+        disabled={disabled}
         onChange={change}
       />
     </div>

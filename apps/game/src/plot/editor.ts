@@ -122,16 +122,19 @@ export class PlotEditor {
     notify(e.message);
   }
 
-  public async signIn(handle: string): Promise<void> {
+  /** Whether the page is on its way to the sign-in; if not, `message` says why. `posting`: also to post pictures. */
+  public async signIn(handle: string, posting = false): Promise<boolean> {
     const blocked = signInBlocker();
     if (blocked) {
       this.store.set({ message: blocked });
-      return;
+      return false;
     }
     try {
-      await signIn(handle);
+      await signIn(handle, posting);
+      return true;
     } catch (e) {
       this.store.set({ message: `sign-in failed: ${errorText(e)}` });
+      return false;
     }
   }
 

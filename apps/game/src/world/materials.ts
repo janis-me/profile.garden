@@ -24,6 +24,7 @@ import {
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { CUBES, type Grain, grain, patches } from '../look/pixels.ts';
+import { rising } from '../look/reveal.ts';
 import { fallingWater, pondWater, streams } from '../look/water.ts';
 import { windOffset } from '../look/wind.ts';
 
@@ -139,6 +140,6 @@ export function createPropMaterial(): THREE.Material {
   material.normalNode = propNormal(kind, g, normalLocal);
   material.maskNode = gapMask(kind, g, rest);
   const world = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz;
-  material.positionNode = positionLocal.add(windOffset(world, sway));
+  material.positionNode = rising(positionLocal.add(windOffset(world, sway)), world);
   return material;
 }

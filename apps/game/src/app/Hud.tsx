@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
 import { MapOverlay } from '../map/MapOverlay.tsx';
+import { PhotoOverlay } from '../photo/PhotoOverlay.tsx';
+import { usePendingShare } from '../photo/pending.ts';
 import { TouchControls } from '../player/TouchControls.tsx';
 import { EditPanel } from '../plot/EditPanel.tsx';
 import { PlotCard } from '../plot/PlotCard.tsx';
 import { useStore } from '../plot/store.ts';
-import { type UrlOptions, usePrefs } from '../settings.ts';
+import { usePrefs } from '../settings.ts';
 import { Button } from '../ui/Button.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Kbd } from '../ui/Panel.tsx';
 import { useTouch } from '../ui/touch.ts';
+import { useIntro } from './intro.ts';
 import type { Game } from './load.ts';
 import type { FrameStats } from './stats.ts';
 import { notify, useUi } from './ui.ts';
@@ -18,7 +21,7 @@ import { Windows } from './windows/Windows.tsx';
 const openHub = () => useUi.getState().openWindow('hub');
 const openMap = () => useUi.getState().openWindow('map');
 
-export function Hud({ game, stats, options }: { game: Game; stats: FrameStats; options: UrlOptions }) {
+export function Hud({ game, stats, webgl }: { game: Game; stats: FrameStats; webgl: boolean }) {
   const editing = useStore(game.editor.store, s => s.phase !== 'off');
   const showStats = usePrefs(s => s.debug.stats);
   const windows = useUi(s => s.windows.length > 0);
@@ -27,13 +30,15 @@ export function Hud({ game, stats, options }: { game: Game; stats: FrameStats; o
   const touch = useTouch();
   const lookHint = useUi(s => !(s.looking || s.dialog));
   useWindowKeys(!editing);
+  usePendingShare();
   useEffect(() => {
     if (game.note !== null) {
       notify(game.note);
     }
   }, [game]);
+  const arriving = useIntro(s => s.stage !== 'done');
   return (
-    <>
+    <div className="hud" data-hidden={arriving || undefined}>
       {showStats ? <DebugStats game={game} stats={stats} /> : null}
       {editing || windows || taken ? null : (
         <>
@@ -53,7 +58,8 @@ export function Hud({ game, stats, options }: { game: Game; stats: FrameStats; o
           <PlotCard profiles={game.profiles} characters={game.characters} editor={game.editor} marks={game.marks} />
           {lookHint && !touch ? (
             <p className="sign look-hint">
-              Click to look around <Kbd>R</Kbd> Skateboard <Kbd>G</Kbd> Hello <Kbd>M</Kbd> Map <Kbd>Esc</Kbd> Menu
+              Click to look around <Kbd>R</Kbd> Skateboard <Kbd>G</Kbd> Hello <Kbd>M</Kbd> Map <Kbd>P</Kbd> Camera{' '}
+              <Kbd>Esc</Kbd> Menu
             </p>
           ) : null}
         </>
@@ -63,12 +69,13 @@ export function Hud({ game, stats, options }: { game: Game; stats: FrameStats; o
       ) : (
         <>
           <MapOverlay game={game} />
-          <Windows game={game} />
+          <PhotoOverlay game={game} />
+          <Windows game={game} stats={stats} />
         </>
       )}
-      <EditPanel editor={game.editor} geoms={game.items} forceWebGL={options.forceWebGL} />
+      <EditPanel editor={game.editor} geoms={game.items} forceWebGL={webgl} />
       {notice === null ? null : <Notice key={notice.n} text={notice.text} />}
-    </>
+    </div>
   );
 }
 
