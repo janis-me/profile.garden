@@ -9,7 +9,7 @@ files. Architecture and decisions: `docs/architecture.md`.
 pnpm monorepo, packages in `pnpm-workspace.yaml`. Top level holds only `apps/` (what we deploy) and `packages/`.
 
 - `apps/game` - the game (Vite, React Three Fiber, WebGPU with WebGL2 fallback). `src/app` (loading, canvas, HUD,
-  windows and the stack they open in, travel, and `credits.ts`: add every new dependency, dataset and asset source),
+  windows and the stack they open in, travel, default settings for the device in `device.ts`, and `credits.ts`: add every new dependency, dataset and asset source),
   `src/snapshot` (loading and checking a snapshot, DID index lookup, spawn), `src/world` (chunk streaming with a worker
   pool, prop material; `world/ground/` has the ground material on a control-map atlas, the near-ground height and
   cover textures, and the instanced grass), `src/look` (sky, sun with cascaded shadows, fog, wind, water, the pixel

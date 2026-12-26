@@ -23,6 +23,7 @@ import { type UrlOptions, usePrefs, VIEW_DISTANCE } from '../settings.ts';
 import { Soundscape } from '../sound/Soundscape.tsx';
 import { RINGS } from '../world/lod.ts';
 import { World } from '../world/World.tsx';
+import { defaultsFor, readDevice } from './device.ts';
 import { Hud } from './Hud.tsx';
 import { LoadingScreen } from './LoadingScreen.tsx';
 import type { Game } from './load.ts';
@@ -43,7 +44,23 @@ const Walker = lazy(() => import('../player/Walker.tsx').then(m => ({ default: m
 /** The far plane sits a little beyond the view distance, where the fog is already opaque. */
 const FAR_PLANE = 1.2;
 
+/**
+ * Whether to draw with WebGL2, once the device is known; its default settings are in use by then, so nothing is built
+ * for others first.
+ */
+function useWebGL(forceWebGL: boolean): boolean | null {
+  const [webgl, setWebGL] = useState<boolean | null>(null);
+  useEffect(() => {
+    void readDevice(forceWebGL).then(device => {
+      usePrefs.getState().setDefaults(defaultsFor(device.signals));
+      setWebGL(device.webgl);
+    });
+  }, [forceWebGL]);
+  return webgl;
+}
+
 export function App({ options }: { options: UrlOptions }) {
+  const webgl = useWebGL(options.forceWebGL);
   const [stats] = useState(createFrameStats);
   const [templates, setTemplates] = useState<TemplateSet | null>(null);
   const state = useGame(options, templates);
@@ -57,29 +74,31 @@ export function App({ options }: { options: UrlOptions }) {
         ...(props as ConstructorParameters<typeof THREE.WebGPURenderer>[0]),
         // anti-aliasing happens in post (SMAA or FXAA), after the scene pass
         antialias: false,
-        forceWebGL: options.forceWebGL,
+        forceWebGL: webgl === true,
         powerPreference: 'high-performance',
       });
       await renderer.init();
       return renderer;
     },
-    [options.forceWebGL],
+    [webgl],
   );
   return (
     <>
-      <Canvas
-        camera={{ fov: 60, near: 0.5, far: VIEW_DISTANCE.default * FAR_PLANE }}
-        gl={createRenderer}
-        shadows={high ? 'percentage' : false}
-      >
-        <FarPlane viewDistance={view} />
-        <Atmosphere viewDistance={view} shadows={high} />
-        <RenderLoop stats={stats} post={post} />
-        {state.phase === 'ready' && <Resolution />}
-        {templates === null && <TemplateBaker onBaked={setTemplates} />}
-        {state.phase === 'ready' && <Scene game={state.game} />}
-      </Canvas>
-      {state.phase === 'ready' ? <Hud game={state.game} stats={stats} options={options} /> : null}
+      {webgl === null ? null : (
+        <Canvas
+          camera={{ fov: 60, near: 0.5, far: VIEW_DISTANCE.default * FAR_PLANE }}
+          gl={createRenderer}
+          shadows={high ? 'percentage' : false}
+        >
+          <FarPlane viewDistance={view} />
+          <Atmosphere viewDistance={view} shadows={high} />
+          <RenderLoop stats={stats} post={post} />
+          {state.phase === 'ready' && <Resolution />}
+          {templates === null && <TemplateBaker onBaked={setTemplates} />}
+          {state.phase === 'ready' && <Scene game={state.game} />}
+        </Canvas>
+      )}
+      {state.phase === 'ready' ? <Hud game={state.game} stats={stats} webgl={webgl === true} /> : null}
       <LoadingScreen state={state} />
     </>
   );

@@ -4,7 +4,7 @@ import { TouchControls } from '../player/TouchControls.tsx';
 import { EditPanel } from '../plot/EditPanel.tsx';
 import { PlotCard } from '../plot/PlotCard.tsx';
 import { useStore } from '../plot/store.ts';
-import { type UrlOptions, usePrefs } from '../settings.ts';
+import { usePrefs } from '../settings.ts';
 import { Button } from '../ui/Button.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Kbd } from '../ui/Panel.tsx';
@@ -18,7 +18,7 @@ import { Windows } from './windows/Windows.tsx';
 const openHub = () => useUi.getState().openWindow('hub');
 const openMap = () => useUi.getState().openWindow('map');
 
-export function Hud({ game, stats, options }: { game: Game; stats: FrameStats; options: UrlOptions }) {
+export function Hud({ game, stats, webgl }: { game: Game; stats: FrameStats; webgl: boolean }) {
   const editing = useStore(game.editor.store, s => s.phase !== 'off');
   const showStats = usePrefs(s => s.debug.stats);
   const windows = useUi(s => s.windows.length > 0);
@@ -66,7 +66,7 @@ export function Hud({ game, stats, options }: { game: Game; stats: FrameStats; o
           <Windows game={game} />
         </>
       )}
-      <EditPanel editor={game.editor} geoms={game.items} forceWebGL={options.forceWebGL} />
+      <EditPanel editor={game.editor} geoms={game.items} forceWebGL={webgl} />
       {notice === null ? null : <Notice key={notice.n} text={notice.text} />}
     </>
   );

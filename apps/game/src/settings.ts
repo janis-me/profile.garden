@@ -3,7 +3,7 @@
 // apply while the game runs.
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { isTouch } from './ui/touch.ts';
+import type { DeviceDefaults } from './app/device.ts';
 
 /**
  * Startup options from the URL.
@@ -71,6 +71,10 @@ export interface Prefs {
 }
 
 interface PrefsStore extends Prefs {
+  /** What the player set; only this is saved, so everything else can follow the device and later versions. */
+  chosen: Partial<Prefs>;
+  /** Uses the defaults for this device, except where the player chose something. */
+  setDefaults(defaults: DeviceDefaults): void;
   setViewDistance(meters: number): void;
   setQuality(quality: Quality): void;
   setCharacter(character: string | null): void;
@@ -85,8 +89,7 @@ const clampVolume = (v: number): number => Math.min(1, Math.max(0, v));
 
 const DEFAULT_PREFS: Prefs = {
   viewDistance: VIEW_DISTANCE.default,
-  // phones and tablets: a weak GPU needs the low quality for 60 fps
-  quality: isTouch() ? 'low' : 'high',
+  quality: 'high',
   character: null,
   volume: 0.6,
   debug: { stats: false, colliders: false },
@@ -112,29 +115,31 @@ function storage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
   }
 }
 
-/** Player settings, saved in localStorage. Stored values from older versions are checked and fall back per field. */
+/** Player settings; the chosen ones are saved in localStorage. Stored values from older versions are checked and fall back per field. */
 export const usePrefs = create<PrefsStore>()(
   persist(
-    set => ({
-      ...DEFAULT_PREFS,
-      setViewDistance: m => set({ viewDistance: clampView(m) }),
-      setQuality: quality => set({ quality }),
-      setCharacter: character => set({ character }),
-      setVolume: volume => set({ volume: clampVolume(volume) }),
-      setDebug: (flag, on) => set(p => ({ debug: { ...p.debug, [flag]: on } })),
-    }),
+    (set, get) => {
+      const choose = (p: Partial<Prefs>) => set({ ...p, chosen: { ...get().chosen, ...p } });
+      return {
+        ...DEFAULT_PREFS,
+        chosen: {},
+        setDefaults: defaults => set({ ...defaults, ...get().chosen }),
+        setViewDistance: m => choose({ viewDistance: clampView(m) }),
+        setQuality: quality => choose({ quality }),
+        setCharacter: character => choose({ character }),
+        setVolume: volume => choose({ volume: clampVolume(volume) }),
+        setDebug: (flag, on) => choose({ debug: { ...get().debug, [flag]: on } }),
+      };
+    },
     {
       name: PREFS_KEY,
       version: 1,
       storage: createJSONStorage(storage),
-      partialize: ({ viewDistance, quality, character, volume, debug }): Prefs => ({
-        viewDistance,
-        quality,
-        character,
-        volume,
-        debug,
-      }),
-      merge: (stored, current) => ({ ...current, ...cleanPrefs(stored) }),
+      partialize: s => s.chosen,
+      merge: (stored, current) => {
+        const chosen = cleanPrefs(stored);
+        return { ...current, ...chosen, chosen };
+      },
     },
   ),
 );

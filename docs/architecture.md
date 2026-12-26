@@ -106,8 +106,14 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
 - three.js with `WebGPURenderer` and its automatic WebGL2 fallback, all shaders in TSL. React Three Fiber 9 (v10 is
   in beta and not yet supported by the Rapier bindings). Post-processing uses three's own `RenderPipeline` (GTAO,
   bloom, a colour grade, SMAA), which runs on both backends; `@react-three/postprocessing` is WebGL-only and not used.
-  `?quality=low` turns off shadows, AO, bloom, grass and SMAA (FXAA instead); it is the default on touch devices.
-  In both qualities `app/governor.ts` lowers the resolution while the frame rate is low, and takes a step back when it
+  The low quality turns off shadows, AO, bloom, grass and SMAA (FXAA instead).
+- Default settings: `app/device.ts` reads a few signals (touch, the name of the GPU, processors, memory) before the
+  canvas is made. Phones, graphics inside Intel processors and small computers start with low quality and 500 m, a
+  software renderer with 250 m, everything else with high quality and 760 m. It also picks WebGL2 when WebGPU offers
+  only a software adapter, which would show nothing but the sky. Only what the player chose is saved, so a default can
+  follow the device. detect-gpu is not used: it loads benchmark tables from a CDN, knows GPUs only by their WebGL name,
+  and its last release (February 2025) is older than current GPUs.
+- In both qualities `app/governor.ts` lowers the resolution while the frame rate is low, and takes a step back when it
   did not help (a phone that saves power stays at 30 fps whatever is drawn).
 - Ground: worldgen writes a control map per chunk (two strongest of seven ground materials, their share, flags), packed
   into one atlas texture. The terrain material blends the two materials by height, with normal maps, world-space UVs
