@@ -21,8 +21,8 @@ State of the `feat/initial-setup` branch and what comes next. Architecture and d
   players.
 - **Assets.** Each feature kind (`FEATURE_KINDS` in worldgen) is an R3F component in `apps/game/src/assets`.
   `TemplateBaker` renders them once at startup and turns them into templates that the workers stamp into chunk
-  meshes. Every solid prop has a physics shape (`solid` in `PLACEMENTS`); plants, ponds and retaining walls stay
-  walk-through.
+  meshes. Every solid prop has a physics shape (`solid` in `PLACEMENTS`); plants and ponds stay
+  walk-through, and retaining walls are kerbs to step over.
 - **Look** (reasoning in `docs/research/63-ground-and-look.md`):
   - Atmosphere (`apps/game/src/look/`): shader sky with sun disc and clouds, a sun with cascaded shadows, height and
     distance fog that fades into the sky at the view distance.
@@ -59,5 +59,5 @@ State of the `feat/initial-setup` branch and what comes next. Architecture and d
 1. Hosting for the game and the 250 MB snapshot (21k chunk files), with compression, and the production
    `oauth-client-metadata.json`.
 2. What an account without a plot gets: most visitors who sign in own nothing on the map.
-3. Decisions of the owner: whether visitors at the start are real accounts, and whether adult places are shown.
+3. A decision of the owner: whether adult places are shown.
 4. After that: the backend with multiplayer, and activity data from Jetstream.

@@ -15,10 +15,11 @@ pnpm monorepo, packages in `pnpm-workspace.yaml`. Top level holds only `apps/` (
   cover textures, and the instanced grass), `src/look` (sky, sun with cascaded shadows, fog, wind, water, the pixel
   grain in `pixels.ts`, and the post-processing `RenderPipeline`, on WebGPU and on the WebGL2 fallback), `src/profiles` (live names: `ProfileStore`
   behind a `ProfileSource`, `ProfileFeed`), `src/player` (player state, the keys in `keys.ts`, movement from keys and
-  touch in `moveInput.ts`, the one camera all modes share, fly camera, walking character), `src/avatar` (sprite sheets
+  touch in `moveInput.ts`, the one camera all modes share, fly camera, walking character, and what it bumps into: `Colliders.tsx` for the world,
+  `CharacterBodies.tsx` for everybody else), `src/avatar` (sprite sheets
   from rpg.actor or our gardeners as solid voxel figures, arms in `arms.ts`,
   carried things in `props.ts`, the size of people in `size.ts`, plot residents, visitors at the start, the skateboard,
-  `Characters`: who stands where), `src/playground` (ramps, trampolines and balls at the start: `layout.ts`, their look
+  `Characters`: everybody but the player and where they stand), `src/playground` (ramps, trampolines and balls at the start: `layout.ts`, their look
   and their physics), `src/life` (butterflies and birds), `src/sound` (Web Audio: loops, effects, what the
   player stands on, sounds of the screen), `src/map` (the in-game map: pixel tiles painted in a worker from worldgen,
   search and explore, the journey between places), `src/assets`
