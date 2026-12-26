@@ -34,16 +34,12 @@ export const MACRO_CELL = 72;
 export const WARP_AMP = 9;
 export const WARP_CELL = 240;
 
-export const ROAD_HALF_WIDTH = 3;
-export const ROAD_FALLOFF = 10;
-
 /**
  * A height sample reads lattice data within LATTICE_READ of its warped point (one block pitch plus a cell, for
- * terraces, street surfaces and the city fade) and roads within ROAD_HALF_WIDTH + ROAD_FALLOFF. The warp moves the
- * lattice point by at most WARP_AMP * sqrt(2) < 1.5 * WARP_AMP.
+ * terraces, street surfaces and the city fade). The warp moves the lattice point by at most WARP_AMP * sqrt(2) < 1.5 * WARP_AMP.
  */
 export const LATTICE_READ = 100;
-export const LOCALITY_RADIUS = Math.max(LATTICE_READ + WARP_AMP * 1.5, ROAD_HALF_WIDTH + ROAD_FALLOFF);
+export const LOCALITY_RADIUS = LATTICE_READ + WARP_AMP * 1.5;
 /** Each data chunk file holds every block row whose lattice rectangle lies within this distance of its bounds. */
 export const CHUNK_RING = LATTICE_READ + 2 * WARP_AMP * 1.5;
 

@@ -15,7 +15,15 @@ export async function convoWith(client: Client, other: Did): Promise<string> {
   return convo.id;
 }
 
+/**
+ * Whether the chat service lets the signed-in account write to `other`: they may take messages from nobody or only from
+ * accounts they follow, or one of the two blocks the other.
+ */
+export async function canMessage(client: Client, other: Did): Promise<boolean> {
+  const chat = client.clone({ proxy: CHAT_SERVICE });
+  const { canChat } = await ok(chat.get('chat.bsky.convo.getConvoAvailability', { params: { members: [other] } }));
+  return canChat;
+}
+
 /** The conversation on bsky.app. */
 export const convoUrl = (id: string): string => `https://bsky.app/messages/${encodeURIComponent(id)}`;
-
-/** An account's profile on bsky.app. */

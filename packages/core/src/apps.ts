@@ -5,7 +5,7 @@ import type {} from '@atcute/atproto';
 import { ok } from '@atcute/client';
 import type { Did } from '@atcute/lexicons';
 import { isDid } from '@atcute/lexicons/syntax';
-import { clientFor, type PdsLocator } from './plots.ts';
+import { clientFor, type PdsLocator } from './repos.ts';
 
 export interface AtprotoApp {
   id: string;

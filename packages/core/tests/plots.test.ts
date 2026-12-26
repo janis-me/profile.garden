@@ -1,14 +1,7 @@
 import { Client, simpleFetchHandler } from '@atcute/client';
 import { describe, expect, it } from 'vitest';
-import {
-  createPdsLocator,
-  emptyPlot,
-  fetchPlot,
-  listPlotOwners,
-  PlotConflictError,
-  type PlotRecord,
-  savePlot,
-} from '../src/plots.ts';
+import { emptyPlot, fetchPlot, listPlotOwners, PlotConflictError, type PlotRecord, savePlot } from '../src/plots.ts';
+import { createPdsLocator } from '../src/repos.ts';
 
 const DID = 'did:plc:ewvi7nxzyoun6zhxrhs64oiz';
 const PDS = 'https://pds.example.com';

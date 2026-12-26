@@ -12,19 +12,28 @@ const record = (extra: object = {}) => ({
   ...extra,
 });
 
-/** A PDS with this record in it. */
-function pds(value: unknown) {
+const blob = (cid: string) => ({ $type: 'blob', ref: { $link: cid }, mimeType: 'image/png', size: 300 });
+const MUG = 'bafkreibm4b3jyqafjo27oix4qmlzrpfffrtdaj7mamhgoqqdbendnugmd4';
+const PACK = 'bafkreicim3kut4okwnlkpab5rkjjj3vhsfkv7t4cltpbl4mbk5fqdn4dpa';
+
+/** A PDS with this sprite record in it, and the layers it was made from; `broken` is a blob it fails to serve. */
+function pds(value: unknown, generator: unknown = null, broken?: string) {
   const calls: URL[] = [];
   const fetch = (input: RequestInfo | URL) => {
     const url = new URL(input instanceof Request ? input.url : String(input), 'https://pds.example');
     calls.push(url);
     if (url.pathname.endsWith('com.atproto.sync.getBlob')) {
+      if (url.searchParams.get('cid') === broken) {
+        return Promise.resolve(Response.json({ error: 'BlobNotFound', message: '' }, { status: 400 }));
+      }
       return Promise.resolve(new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/png' } }));
     }
+    const collection = url.searchParams.get('collection');
+    const found = collection === 'actor.rpg.generator' ? generator : value;
     return Promise.resolve(
-      value === null
+      found === null
         ? Response.json({ error: 'RecordNotFound', message: '' }, { status: 400 })
-        : Response.json({ uri: `at://${DID}/actor.rpg.sprite/self`, cid: CID, value }),
+        : Response.json({ uri: `at://${DID}/${collection}/self`, cid: CID, value: found }),
     );
   };
   return { fetch: fetch as typeof globalThis.fetch, calls };
@@ -34,9 +43,34 @@ describe('fetchSprite', () => {
   it('reads the sheet and fills in what the record leaves out', async () => {
     const { fetch, calls } = pds(record({ animationSpeed: 120 }));
     const s = await fetchSprite(DID, locate, { fetch });
-    expect(s).toMatchObject({ columns: 3, rows: 4, speed: 120 });
+    expect(s).toMatchObject({ columns: 3, rows: 4, speed: 120, carried: [] });
     expect(s?.image.size).toBe(3);
-    expect(calls[1]?.searchParams.get('cid')).toBe(CID);
+    expect(calls.some(c => c.searchParams.get('cid') === CID)).toBe(true);
+  });
+
+  it('reads what the character carries from the layers it was made from', async () => {
+    const generator = {
+      layers: [
+        // longer than the lexicon allows, as in many records
+        { id: 'tops', blob: blob(CID), colors: { main: 'rgb(12, 34, 56)' } },
+        { id: 'righthand', blob: blob(MUG), title: 'Coffee Mug' },
+        { id: 'lefthand', blob: blob(MUG), disabled: true },
+        { id: 'hind', blob: blob(PACK) },
+      ],
+    };
+    const { fetch, calls } = pds(record(), generator);
+    const s = await fetchSprite(DID, locate, { fetch });
+    expect(s?.carried.map(c => c.place)).toEqual(['hand', 'back']);
+    expect(new Set(calls.flatMap(c => c.searchParams.get('cid') ?? []))).toEqual(new Set([CID, MUG, PACK]));
+  });
+
+  it('shows the character without them if they cannot be read', async () => {
+    for (const generator of [{ layers: 'none' }, { layers: [{ id: 'righthand', blob: blob(MUG) }] }]) {
+      const { fetch } = pds(record(), generator, MUG);
+      const s = await fetchSprite(DID, locate, { fetch });
+      expect(s?.image.size).toBe(3);
+      expect(s?.carried).toEqual([]);
+    }
   });
 
   it('has no character for accounts without a record, with a broken one, or with too few directions', async () => {

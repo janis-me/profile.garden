@@ -5,4 +5,7 @@ export * from './generated/index.ts';
 /** Collection and record key of the plot record in a player's repo. */
 export const PLOT_COLLECTION = 'garden.profile.plot';
 export const PLOT_RKEY = 'self';
+/** Collection and record key of the record that takes an account out of the game. */
+export const OPT_OUT_COLLECTION = 'garden.profile.optOut';
+export const OPT_OUT_RKEY = 'self';
 export const RPG_SPRITE_COLLECTION = 'actor.rpg.sprite';

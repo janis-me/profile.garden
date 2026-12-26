@@ -1,0 +1,18 @@
+{
+  "lexicon": 1,
+  "id": "garden.profile.optOut",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "literal:self",
+      "description": "The account does not want to be in profile.garden. While the record exists, clients do not show the account or its plot, and new maps leave the account out; deleting it brings the account back.",
+      "record": {
+        "type": "object",
+        "required": ["createdAt"],
+        "properties": {
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}

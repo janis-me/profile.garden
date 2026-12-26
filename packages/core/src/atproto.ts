@@ -44,17 +44,46 @@ export async function fetchProfiles(client: Client, dids: readonly string[]): Pr
       throw new Error(`getProfiles failed: ${res.data.error}`);
     }
     for (const p of res.data.profiles) {
-      out.set(p.did, {
-        did: p.did,
-        handle: p.handle,
-        displayName: p.displayName ?? '',
-        description: p.description ?? '',
-        avatar: p.avatar ?? null,
-        labels: (p.labels ?? []).map(l => l.val),
-      });
+      out.set(p.did, summary(p));
     }
   }
   return out;
+}
+
+/** The fields the views of `app.bsky.actor.defs` have in common. */
+interface ProfileView {
+  did: string;
+  handle: string;
+  displayName?: string | undefined;
+  description?: string | undefined;
+  avatar?: string | undefined;
+  labels?: readonly { val: string }[] | undefined;
+}
+
+const summary = (p: ProfileView): ProfileSummary => ({
+  did: p.did,
+  handle: p.handle,
+  displayName: p.displayName ?? '',
+  description: p.description ?? '',
+  avatar: p.avatar ?? null,
+  labels: (p.labels ?? []).map(l => l.val),
+});
+
+/** Accounts whose handle or name starts with a text, best match first. */
+export async function searchProfiles(
+  client: Client,
+  text: string,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<ProfileSummary[]> {
+  const res = await client.get('app.bsky.actor.searchActorsTypeahead', {
+    params: { q: text, limit },
+    ...(signal ? { signal } : {}),
+  });
+  if (!res.ok) {
+    throw new Error(`searchActorsTypeahead failed: ${res.data.error}`);
+  }
+  return res.data.actors.map(summary);
 }
 
 export const isHiddenWithoutLogin = (profile: Pick<ProfileSummary, 'labels'>): boolean =>

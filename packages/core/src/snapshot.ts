@@ -13,7 +13,7 @@
 import { z } from 'zod';
 import { fnv1aString } from './hash.ts';
 
-export const FORMAT_VERSION = 3;
+export const FORMAT_VERSION = 5;
 
 const did = z.string().regex(/^did:[a-z]+:[A-Za-z0-9._:%-]+$/);
 const int = z.number().int();
@@ -37,7 +37,7 @@ export type ChunkGrid = z.infer<typeof chunkGridSchema>;
 
 /**
  * Land planned for the world rather than for an account (placement's landforms, contract E), in world meters.
- * Worldgen builds on it: the spawn is the gathering place, a green with a plaza that the country roads lead to.
+ * Worldgen builds on it: the spawn is the gathering place, a green with a plaza.
  */
 export const landformSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('spawn'), x: z.number(), z: z.number(), radius: z.number().positive() }),
@@ -73,21 +73,17 @@ export type Manifest = z.infer<typeof manifestSchema>;
 export const plotSchema = z.tuple([int, int, did]);
 /** A block: block coordinates, pad height in decimeters, plot mask (bit `cellBit(cx, cz)` set for each plot). */
 export const blockSchema = z.tuple([int, int, int, int.min(0).max(255)]);
-/** A road segment in decimeters: id, start x/z/height, end x/z/height, half width. */
-export const roadSchema = z.tuple([int, int, int, int, int, int, int, int]);
 
 export const chunkSchema = z.object({
   v: z.literal(FORMAT_VERSION),
   /** Plots whose warped cell centre lies inside the chunk. */
   plots: z.array(plotSchema),
-  /** Every block row within CHUNK_RING of the chunk bounds (lattice space) and every road within reach. */
+  /** Every block row within CHUNK_RING of the chunk bounds (lattice space). */
   blocks: z.array(blockSchema),
-  roads: z.array(roadSchema),
 });
 export type Chunk = z.infer<typeof chunkSchema>;
 export type Plot = z.infer<typeof plotSchema>;
 export type BlockRow = z.infer<typeof blockSchema>;
-export type RoadRow = z.infer<typeof roadSchema>;
 
 export const groupLabelSchema = z.object({
   /** 0 = region, 1 = city, 2 = neighbourhood. */
@@ -96,7 +92,12 @@ export const groupLabelSchema = z.object({
   parent: z.string().nullable(),
   /** Empty until the group is named. */
   name: z.string(),
+  /** What its members have in common, as short tags. */
   keywords: z.array(z.string()),
+  /** One sentence about the community; empty until the group is named. */
+  description: z.string(),
+  /** Mostly adult content: set by hand with the name, never guessed. The game has to treat such places with care. */
+  adult: z.boolean(),
   size: int.nonnegative(),
   /** Label anchor in meters. */
   x: z.number(),

@@ -1,6 +1,6 @@
 import { Client, simpleFetchHandler } from '@atcute/client';
 import { describe, expect, it } from 'vitest';
-import { CHAT_SERVICE, convoUrl, convoWith } from '../src/chat.ts';
+import { CHAT_SERVICE, canMessage, convoUrl, convoWith } from '../src/chat.ts';
 
 const OTHER = 'did:plc:other0000000000000000000' as const;
 
@@ -20,6 +20,18 @@ describe('chat', () => {
     expect(url.pathname).toBe('/xrpc/chat.bsky.convo.getConvoForMembers');
     expect(url.searchParams.getAll('members')).toEqual([OTHER]);
     expect(seen[0]?.proxy).toBe(CHAT_SERVICE);
+  });
+
+  it('passes on whether the account can be written to', async () => {
+    const answer = (canChat: boolean) =>
+      new Client({
+        handler: simpleFetchHandler({
+          service: 'https://pds.test',
+          fetch: () => Promise.resolve(Response.json({ canChat })),
+        }),
+      });
+    expect(await canMessage(answer(true), OTHER)).toBe(true);
+    expect(await canMessage(answer(false), OTHER)).toBe(false);
   });
 
   it('builds the bsky.app chat link', () => {
