@@ -19,6 +19,7 @@ import { Playground } from '../playground/Playground.tsx';
 import { EditMode } from '../plot/EditMode.tsx';
 import { PlotFocus } from '../plot/PlotFocus.tsx';
 import { useStore } from '../plot/store.ts';
+import { PlotScreens } from '../screens/PlotScreens.tsx';
 import { type UrlOptions, usePrefs, VIEW_DISTANCE } from '../settings.ts';
 import { Soundscape } from '../sound/Soundscape.tsx';
 import { RINGS } from '../world/lod.ts';
@@ -105,6 +106,7 @@ function Scene({ game }: { game: Game }) {
       <Residents game={game} />
       <Visitors game={game} />
       <Playground game={game} />
+      <PlotScreens game={game} />
       <Wings player={game.player} ground={game.manager} />
       <Soundscape game={game} />
       <GameCamera />
@@ -112,7 +114,7 @@ function Scene({ game }: { game: Game }) {
       <KeyboardControls map={MOVE_KEYS}>
         <Controller game={game} />
       </KeyboardControls>
-      {editing || !walking ? null : <PlotFocus {...game} />}
+      {editing || !walking ? null : <PlotFocus game={game} />}
     </>
   );
 }

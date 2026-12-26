@@ -18,6 +18,15 @@ describe('garden.profile.plot', () => {
     expect(parse(full).ok).toBe(true);
   });
 
+  it('accepts screens of any source, also of one that is not known yet, and without one', () => {
+    const screen = (fields: object) => plot({ items: [{ item: { $type: 'garden.profile.item.screen', ...fields } }] });
+    expect(parse(screen({ source: 'bluesky' })).ok).toBe(true);
+    expect(parse(screen({ source: 'an-app-of-2030' })).ok).toBe(true);
+    expect(parse(screen({})).ok).toBe(true);
+    expect(parse(screen({ source: 7 })).ok).toBe(false);
+    expect(parse(screen({ source: 'x'.repeat(65) })).ok).toBe(false);
+  });
+
   // evolution: newer clients may add fields, styles and item kinds; older clients must accept and keep them
   it('accepts unknown fields, styles and item kinds and returns the input unchanged', () => {
     const future = plot({

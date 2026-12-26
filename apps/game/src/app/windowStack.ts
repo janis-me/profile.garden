@@ -2,7 +2,7 @@
 // hub (Esc in the game) is the list of all windows; it stays on screen beside the window opened from it, except for
 // the map, which needs the room. Windows with a key of their own open without the hub.
 
-export type WindowId = 'hub' | 'map' | 'character' | 'account' | 'settings' | 'help' | 'credits';
+export type WindowId = 'hub' | 'map' | 'character' | 'account' | 'settings' | 'help' | 'credits' | 'screen';
 export type WindowStack = readonly WindowId[];
 
 /** Windows that take the whole screen. */

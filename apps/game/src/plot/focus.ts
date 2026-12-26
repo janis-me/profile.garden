@@ -1,24 +1,42 @@
-// What the player is at: the gate post of a plot or a character, whichever is nearest to where they look and has a
-// profile to show. Its card (PlotCard.tsx) floats over it, with what can be done there.
+// What the player is at: the gate post of a plot, a character or a screen, whichever is nearest to where they look and
+// has something to show. Its card (PlotCard.tsx) floats over it, with what can be done there. A screen has a short reach,
+// so from the street the card is the plot's, and a player who walks up to the screen gets the screen's.
 import type { PlotAnchor } from '@profile-garden/assets';
 import { create } from 'zustand';
 import type { Character } from '../avatar/Characters.ts';
+import type { NearScreen } from '../screens/near.ts';
 
-export interface Focus {
+interface Spot {
   /** The same for the same thing, however often it is picked. */
   id: string;
-  kind: 'plot' | 'character';
-  /** The account it belongs to. */
-  did: string;
   /** Where it is; for a character, the object that moves with it. */
   at: Readonly<{ x: number; y: number; z: number }>;
   /** The card's peg ends this far above `at` (m). */
   lift: number;
+  /** The peg stands this far beside `at` (m), and the card hangs to the right of it: what is behind stays in view. */
+  beside?: Readonly<{ x: number; z: number }>;
+  /** It gets the focus from this close (m). */
+  reach: number;
 }
+
+export type Focus = Spot & {
+  /** The account it belongs to. */
+  did: string;
+} & ({ kind: 'plot' | 'character' } | { kind: 'screen'; source: string | null });
 
 /** The peg sits this far above the top of a gate post, and above a head, where the speech bubble needs room (m). */
 const OVER_POST = 0.35;
 const OVER_HEAD = 0.95;
+/** Above the upper right corner of a screen. */
+const OVER_SCREEN = 1.95;
+const BESIDE_SCREEN = 1.15;
+
+/** Something this close (m, on the ground plane) gets the focus... */
+export const FOCUS_RADIUS = 7;
+const SCREEN_REACH = 3.5;
+/** ...and keeps it until it is this much farther away, so the card does not flicker at the edge. */
+const HOLD = 2;
+export const RELEASE_RADIUS = FOCUS_RADIUS + HOLD;
 
 export const plotFocus = (a: PlotAnchor): Focus => ({
   id: `plot ${a.cx},${a.cz}`,
@@ -26,6 +44,7 @@ export const plotFocus = (a: PlotAnchor): Focus => ({
   did: a.did,
   at: a,
   lift: OVER_POST,
+  reach: FOCUS_RADIUS,
 });
 
 export const characterFocus = (c: Character): Focus => ({
@@ -34,6 +53,19 @@ export const characterFocus = (c: Character): Focus => ({
   did: c.did,
   at: c.at,
   lift: c.height + OVER_HEAD,
+  reach: FOCUS_RADIUS,
+});
+
+export const screenFocus = (s: NearScreen): Focus => ({
+  id: s.id,
+  kind: 'screen',
+  did: s.did,
+  source: s.source,
+  at: s,
+  lift: OVER_SCREEN,
+  // for somebody who looks at its front, the right is its local -z
+  beside: { x: -Math.sin(s.angle) * BESIDE_SCREEN, z: -Math.cos(s.angle) * BESIDE_SCREEN },
+  reach: SCREEN_REACH,
 });
 
 /**
@@ -42,10 +74,6 @@ export const characterFocus = (c: Character): Focus => ({
  */
 const LOOK_AHEAD = 3;
 
-/** Something this close (m, on the ground plane) gets the focus... */
-export const FOCUS_RADIUS = 7;
-/** ...and keeps it until it is this far away, so the card does not flicker at the edge. */
-export const RELEASE_RADIUS = 9;
 /**
  * Something else takes the focus once it is this much nearer than the current one (m), so the card does not flicker
  * between two when the point is halfway.
@@ -75,16 +103,16 @@ export const focusPoint = (x: number, z: number, heading: number): { x: number; 
 export function pickFocus(all: readonly Focus[], current: Focus | null, x: number, z: number): Focus | null {
   const away = (f: Focus) => Math.hypot(f.at.x - x, f.at.z - z);
   let best: Focus | null = null;
-  let bestAway = FOCUS_RADIUS;
+  let bestAway = Number.POSITIVE_INFINITY;
   for (const f of all) {
     const d = away(f);
-    if (d <= bestAway) {
+    if (d <= f.reach && d < bestAway) {
       best = f;
       bestAway = d;
     }
   }
   const kept = current && all.find(f => f.id === current.id);
-  if (kept && away(kept) <= RELEASE_RADIUS && !(best && bestAway + SWITCH_MARGIN < away(kept))) {
+  if (kept && away(kept) <= kept.reach + HOLD && !(best && bestAway + SWITCH_MARGIN < away(kept))) {
     return kept;
   }
   return best;

@@ -26,7 +26,7 @@ import {
   signInBlocker,
   signOut,
 } from './auth.ts';
-import { decorationById } from './catalog.ts';
+import { decorationById, SCREEN } from './catalog.ts';
 import { addDecoration, type Draft, forSaving, moveItem, removeItem, rotateItem } from './draft.ts';
 import { cellCentre, layout, MAX_ITEMS } from './grid.ts';
 import type { PlotLayer } from './PlotLayer.ts';
@@ -274,6 +274,11 @@ export class PlotEditor {
       return false;
     }
     this.edit(d => addDecoration(d, tool.kind, cellCentre(i), cellCentre(j), tool.rotation));
+    if (tool.kind === SCREEN) {
+      // the next thing to do is to choose what it shows
+      this.setTool({ type: 'select' });
+      this.select((this.s.draft.items?.length ?? 1) - 1);
+    }
     return true;
   }
 

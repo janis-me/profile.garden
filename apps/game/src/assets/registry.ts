@@ -5,7 +5,7 @@ import type { FeatureKindName } from '@profile-garden/worldgen';
 import type { ComponentType } from 'react';
 import { Fence, Hedge, Wall } from './borders.tsx';
 import { Barn, Shed } from './buildings.tsx';
-import { Bench, Fountain, Lamp, PlotAnchor, Pond } from './furniture.tsx';
+import { Bench, Fountain, Lamp, PlotAnchor, Pond, Screen } from './furniture.tsx';
 import { Birdbath, FlowerRow, Flowers, Reeds, Table, VegRow } from './garden.tsx';
 import type { AssetProps } from './parts.tsx';
 import { Boulder, Rock } from './stones.tsx';
@@ -34,4 +34,5 @@ export const ASSET_COMPONENTS: Readonly<Record<FeatureKindName, ComponentType<As
   table: Table,
   birdbath: Birdbath,
   reeds: Reeds,
+  screen: Screen,
 };

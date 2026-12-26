@@ -1,0 +1,165 @@
+/* The window of a screen (ScreenWindow.tsx): a feed to browse, or a live stream. */
+@layer app {
+  .window[data-window="screen"] {
+    width: min(640px, 100%);
+    height: min(720px, 100%);
+  }
+
+  .screen-quiet {
+    display: grid;
+    flex: 1;
+    place-content: center;
+    justify-items: center;
+    gap: var(--space-3);
+    text-align: center;
+  }
+
+  .screen-quiet p {
+    max-width: 34ch;
+    margin: 0;
+  }
+
+  .feed {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .feed__item {
+    display: grid;
+    gap: var(--space-2);
+    padding-bottom: var(--space-3);
+    border-bottom: var(--px) solid var(--color-paper-line);
+  }
+
+  .feed__title {
+    margin: 0;
+    font: var(--text-l) / 1.1 var(--font-title);
+    overflow-wrap: anywhere;
+  }
+
+  .feed__text {
+    margin: 0;
+    line-height: 1.3;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  /* boxes of a fixed shape, so the list does not move when a picture arrives */
+  .feed__pictures {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .feed__pictures:not([data-count="1"]) {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .feed__pictures img {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    font-size: var(--text-s);
+    background: var(--color-paper-raised);
+  }
+
+  .feed__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-3);
+    font-size: var(--text-s);
+    color: var(--color-ink-muted);
+  }
+
+  .feed__foot .ui-button {
+    margin-left: auto;
+  }
+
+  .feed__end {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+  }
+
+  .player {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .player__view {
+    position: relative;
+    margin: var(--px);
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: var(--color-wood-dark);
+    box-shadow: var(--outline);
+  }
+
+  .player__view :is(img, iframe) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border: 0;
+  }
+
+  .player__play {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: var(--space-2);
+    padding: 0;
+    color: var(--color-on-wood);
+    background: rgb(43 28 14 / 40%);
+    border: 0;
+    cursor: pointer;
+  }
+
+  .player__button {
+    padding: var(--space-3);
+    color: var(--color-on-leaf);
+    background: var(--color-leaf);
+    box-shadow:
+      var(--outline),
+      inset 0 calc(-2 * var(--px)) 0 var(--color-leaf-shade);
+  }
+
+  .player__play:hover .player__button {
+    background: var(--color-leaf-light);
+  }
+
+  .player__play:focus-visible {
+    outline: var(--px) solid var(--color-focus);
+    outline-offset: calc(-2 * var(--px));
+  }
+
+  .player__label {
+    font: var(--text-l) / 1 var(--font-title);
+    text-shadow: 0 2px 0 var(--color-wood-dark);
+  }
+
+  .player__about {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .player__text {
+    min-width: 0;
+  }
+
+  @media (max-width: 600px) {
+    .window[data-window="screen"] {
+      height: 82dvh;
+    }
+  }
+}

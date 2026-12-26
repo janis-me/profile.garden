@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { CharacterWindow } from '../../avatar/CharacterWindow.tsx';
 import { MiniMap } from '../../map/MiniMap.tsx';
+import { ScreenWindow } from '../../screens/ScreenWindow.tsx';
 import type { Game } from '../load.ts';
 import { useUi } from '../ui.ts';
 import { visibleWindows, type WindowId } from '../windowStack.ts';
@@ -22,6 +23,7 @@ const WINDOWS: Record<Exclude<WindowId, 'map'>, (game: Game) => ReactNode> = {
   settings: () => <SettingsWindow />,
   help: () => <HelpWindow />,
   credits: game => <CreditsWindow game={game} />,
+  screen: game => <ScreenWindow game={game} />,
 };
 
 export function Windows({ game }: { game: Game }) {

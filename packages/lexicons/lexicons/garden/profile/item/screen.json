@@ -1,0 +1,18 @@
+{
+  "lexicon": 1,
+  "id": "garden.profile.item.screen",
+  "defs": {
+    "main": {
+      "type": "object",
+      "description": "A screen on a plot that shows public things of the plot's owner from one atproto app, such as posts or a live stream. Placing it is the owner's consent to show them there; clients show nothing of the kind without it.",
+      "properties": {
+        "source": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "The app whose public things are shown. A screen with an unknown or missing source stands there with a neutral picture.",
+          "knownValues": ["bluesky", "streamplace", "tangled"]
+        }
+      }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 // Edits of a plot record in progress. Each edit returns a new record and copies only the path it changes, so unknown
 // fields and unknown items survive and the undo history shares structure.
 import { PLOT_UNITS, type PlotRecord } from '@profile-garden/core';
-import { DECORATION_TYPE } from './catalog.ts';
+import { DECORATION_TYPE, SCREEN, SCREEN_TYPE } from './catalog.ts';
 import { MAX_ITEMS } from './grid.ts';
 
 export type Draft = PlotRecord;
@@ -18,13 +18,17 @@ export const setFenceColour = (d: Draft, color: { r: number; g: number; b: numbe
 
 export const setGround = (d: Draft, style: string): Draft => ({ ...d, ground: { ...d.ground, style } });
 
+/** A new item of the catalog. A screen starts with what every account has. */
+const newItem = (kind: string): Item['item'] =>
+  kind === SCREEN ? { $type: SCREEN_TYPE, source: 'bluesky' } : { $type: DECORATION_TYPE, kind };
+
 /** Adds a decoration; returns the draft unchanged when the plot is full. Grid rules are the editor's job. */
 export function addDecoration(d: Draft, kind: string, x: number, y: number, rotation = 0): Draft {
   const items = d.items ?? [];
   if (items.length >= MAX_ITEMS) {
     return d;
   }
-  const item: Item = { item: { $type: DECORATION_TYPE, kind }, x: units(x), y: units(y), rotation };
+  const item: Item = { item: newItem(kind), x: units(x), y: units(y), rotation };
   return { ...d, items: [...items, item] };
 }
 
@@ -43,6 +47,10 @@ export const moveItem = (d: Draft, i: number, x: number, y: number): Draft =>
 /** Turns an item by `degrees`, clockwise seen from above. */
 export const rotateItem = (d: Draft, i: number, degrees: number): Draft =>
   updateItem(d, i, it => ({ ...it, rotation: ((Math.round((it.rotation ?? 0) + degrees) % 360) + 360) % 360 }));
+
+/** Chooses the app whose things the screen at `i` shows. */
+export const setSource = (d: Draft, i: number, source: string): Draft =>
+  updateItem(d, i, it => ({ ...it, item: { ...it.item, source } as Item['item'] }));
 
 export function removeItem(d: Draft, i: number): Draft {
   const items = d.items ?? [];

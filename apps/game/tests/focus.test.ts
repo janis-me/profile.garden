@@ -7,6 +7,7 @@ import {
   pickFocus,
   plotFocus,
   RELEASE_RADIUS,
+  screenFocus,
 } from '../src/plot/focus.ts';
 
 const anchor = (did: string, x: number, z: number): Focus => plotFocus({ did, x, y: 0, z, cx: x, cz: z });
@@ -46,6 +47,17 @@ describe('pickFocus', () => {
     };
     expect(facing(0)).toBe(north);
     expect(facing(Math.PI)).toBe(south);
+  });
+
+  it('gives a screen the focus from near only: from the street the card is the one of the plot', () => {
+    const at = { id: 'screen', did: 'did:plc:a', source: 'bluesky', x: 6, y: 0, z: 0, angle: 0, away: 0 };
+    const screen = screenFocus(at);
+    expect(pickFocus([screen], null, 2, 0)).toBeNull();
+    expect(pickFocus([a, screen], a, 2, 0)).toBe(a);
+    expect(pickFocus([a, screen], a, 5, 0)).toBe(screen);
+    // and back, once the gate is clearly nearer
+    expect(pickFocus([a, screen], screen, 2.8, 0)).toBe(screen);
+    expect(pickFocus([a, screen], screen, 2, 0)).toBe(a);
   });
 
   it('follows a character that moves, and leaves its plot for it', () => {

@@ -1,13 +1,22 @@
-// In the scene: picks what the player is at a few times a second, a plot or a character, and moves the card's element
-// over it (the post beside the gate, or the head) every frame. Accounts without a profile to show get no card.
+// In the scene: picks what the player is at a few times a second (focus.ts) and moves the card's element
+// over it (the post beside the gate, a head, a screen) every frame. Accounts without a profile to show get no card.
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three/webgpu';
-import type { Characters } from '../avatar/Characters.ts';
-import type { PlayerState } from '../player/state.ts';
-import type { ProfileFeed } from '../profiles/ProfileFeed.ts';
-import type { ChunkManager } from '../world/ChunkManager.ts';
-import { cardAnchor, characterFocus, focusPoint, pickFocus, plotFocus, RELEASE_RADIUS, useFocus } from './focus.ts';
+import type { Game } from '../app/load.ts';
+import { screenApp } from '../screens/Media.ts';
+import { screensNear } from '../screens/near.ts';
+import {
+  cardAnchor,
+  characterFocus,
+  type Focus,
+  focusPoint,
+  pickFocus,
+  plotFocus,
+  RELEASE_RADIUS,
+  screenFocus,
+  useFocus,
+} from './focus.ts';
 
 const PICK_MS = 120;
 /**
@@ -22,17 +31,23 @@ const POINTER = 18;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 
-export function PlotFocus({
-  manager,
-  characters,
-  profiles,
-  player,
-}: {
-  manager: ChunkManager;
-  characters: Characters;
-  profiles: ProfileFeed;
-  player: PlayerState;
-}) {
+/** Everything around a point that can have a card. */
+function candidates({ manager, characters, plots, profiles, snapshot }: Game, at: { x: number; z: number }): Focus[] {
+  const screens = screensNear({ manager, plots, seed: snapshot.manifest.seed }, at, RELEASE_RADIUS);
+  return (
+    [
+      ...manager.anchorsNear(at.x, at.z, RELEASE_RADIUS).map(plotFocus),
+      ...characters.near(at.x, at.z, RELEASE_RADIUS).map(characterFocus),
+      // a source this version does not know leaves nothing to open
+      ...screens.filter(s => screenApp(s.source)).map(screenFocus),
+    ]
+      // owners without a profile (deleted, hidden or unknown accounts) are passed over
+      .filter(f => profiles.profile(f.did) !== null)
+  );
+}
+
+export function PlotFocus({ game }: { game: Game }) {
+  const { player } = game;
   const { camera, size } = useThree();
   const last = useRef(0);
   const [v] = useState(() => new THREE.Vector3());
@@ -44,13 +59,8 @@ export function PlotFocus({
     const now = performance.now();
     if (now - last.current > PICK_MS) {
       last.current = now;
-      // owners without a profile (deleted, hidden or unknown accounts) are passed over
       const at = focusPoint(player.x, player.z, player.heading);
-      const all = [
-        ...manager.anchorsNear(at.x, at.z, RELEASE_RADIUS).map(plotFocus),
-        ...characters.near(at.x, at.z, RELEASE_RADIUS).map(characterFocus),
-      ].filter(f => profiles.profile(f.did) !== null);
-      const next = pickFocus(all, store.focus, at.x, at.z);
+      const next = pickFocus(candidates(game, at), store.focus, at.x, at.z);
       if (next?.id !== store.focus?.id) {
         store.setFocus(next);
       }
@@ -60,7 +70,8 @@ export function PlotFocus({
     if (!(el && focus)) {
       return;
     }
-    v.set(focus.at.x, focus.at.y + focus.lift, focus.at.z).project(camera);
+    const { at, lift, beside } = focus;
+    v.set(at.x + (beside?.x ?? 0), at.y + lift, at.z + (beside?.z ?? 0)).project(camera);
     // behind the camera or off screen: hide the card instead of mirroring it
     const shown = v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2;
     el.style.visibility = shown ? 'visible' : 'hidden';
@@ -70,7 +81,8 @@ export function PlotFocus({
       const half = (card?.offsetWidth ?? 0) / 2;
       const x = clamp(((v.x + 1) / 2) * size.width, EDGE + PEG, size.width - EDGE - PEG);
       const y = clamp(((1 - v.y) / 2) * size.height, EDGE_TOP + (card?.offsetHeight ?? 0) + POINTER, size.height);
-      const slide = clamp(x, EDGE + half, size.width - EDGE - half) - x;
+      const middle = beside ? x + half - PEG : x;
+      const slide = clamp(middle, EDGE + half, size.width - EDGE - half) - x;
       el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
       el.style.setProperty('--slide', `${slide.toFixed(1)}px`);
     }

@@ -64,7 +64,7 @@
           "maximum": 359,
           "description": "Degrees, clockwise as seen from above. 0 faces the street. Missing means 0."
         },
-        "item": { "type": "union", "refs": ["garden.profile.item.decoration"] }
+        "item": { "type": "union", "refs": ["garden.profile.item.decoration", "garden.profile.item.screen"] }
       }
     }
   }

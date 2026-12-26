@@ -1,8 +1,10 @@
 # 22 - Lexicon design for profile.garden
 
 Status: plan, 2026-12-19. Builds on `21-atproto-app-integration.md` and replaces its section 3 ("Our records").
-Implemented in `packages/lexicons` without `postBoard`: the first release has fence, ground and
-`garden.profile.item.decoration` only; `postBoard` and the other data-bound items below stay a plan.
+Implemented in `packages/lexicons` without `postBoard`: the first release has fence, ground,
+`garden.profile.item.decoration` and, since 2026-12-26, `garden.profile.item.screen`. The screen replaces the planned
+`postBoard` and `streamScreen`: one item with a `source` that names the app, so a new app needs no new lexicon. The
+other data-bound items below stay a plan.
 Everything marked "tested" was run against `@atcute/lex-cli` 4.0.0 and `@atcute/lexicons` 3.0.0 in a throwaway
 project. Spec quotes are from atproto.com/specs/lexicon, /specs/permission, /specs/data-model and
 /guides/lexicon-style-guide (read in full on 2026-12-19).
@@ -186,7 +188,6 @@ Candidates for later, each a new file and a new union entry:
 
 - `garden.profile.item.blogShelf`: optional `publication` (`format: at-uri` of a `site.standard.publication`); without
   it, all of the owner's `site.standard.document` records.
-- `garden.profile.item.streamScreen`: shows the stream.place "live" state and a link.
 - `garden.profile.item.bookshelf`: Bookhive (`buzz.bookhive.book`) or Popfeed. Popfeed's schema was not found, so the
   source would be a `knownValues` field naming the app.
 - `garden.profile.item.sign`: free text (`maxGraphemes` 64, `maxLength` 640). User-generated text, so it ships

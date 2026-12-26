@@ -45,6 +45,7 @@ State of the `feat/initial-setup` branch and what comes next. Architecture and d
   plots. The bake calms the terrain under it and runs country roads from the four nearest major cities to it.
 
 - **Around the start.** Ramps, trampolines, balls, a skateboard, visitors, birds and butterflies, sounds, and a greeting.
+- **Screens.** A placeable screen shows its owner's posts, repositories or live stream; visitors browse them in a window.
 - **Accounts.** Sign-in, the plot editor, opt-out, an in-game map with search, and credits.
 
 ## Not verified yet

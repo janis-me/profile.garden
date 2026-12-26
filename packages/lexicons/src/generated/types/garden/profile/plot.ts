@@ -3,6 +3,7 @@ import * as v from '@atcute/lexicons/validations';
 import type {} from '@atcute/lexicons/ambient';
 import * as GardenProfileDefs from "./defs.ts";
 import * as GardenProfileItemDecoration from "./item/decoration.ts";
+import * as GardenProfileItemScreen from "./item/screen.ts";
 
 const _fenceSchema = /*#__PURE__*/ v.object(
 	{
@@ -66,7 +67,10 @@ const _placementSchema = /*#__PURE__*/ v.object(
 	{
 		"$type": /*#__PURE__*/ v.optional(/*#__PURE__*/ v.literal("garden.profile.plot#placement")),
 		get "item"() {
-			return /*#__PURE__*/ v.variant([GardenProfileItemDecoration.mainSchema])
+			return /*#__PURE__*/ v.variant([
+				GardenProfileItemDecoration.mainSchema,
+				GardenProfileItemScreen.mainSchema
+			])
 		},
 		/**
 		 * Degrees, clockwise as seen from above. 0 faces the street. Missing means 0.

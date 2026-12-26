@@ -95,6 +95,7 @@ export const PLACEMENTS: Readonly<Record<FeatureKindName, Placement>> = {
   flowers: point('ground', FLOWER_COLOURS, 0.2),
   table: point('ground', 3, 0, box(2.5, 0.7, 1.2)),
   birdbath: point('ground', 1, 0.1, cylinder(0.35, 0.8)),
+  screen: point('ground', 1, 0, box(0.6, 1.9, 2.1)),
   reeds: point('ground', 2, 0.2),
   flower_row: {
     rule: { shape: 'edge', follow: () => false, postSpacing: 0.45 },

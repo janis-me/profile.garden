@@ -48,7 +48,7 @@ export const GROUND_STYLES: readonly GroundStyle[] = [
 ];
 
 export interface Decoration {
-  /** The `kind` of a garden.profile.item.decoration. */
+  /** The `kind` of a garden.profile.item.decoration, or SCREEN for the screen, which is an item type of its own. */
   readonly id: string;
   readonly label: string;
   readonly kind: number;
@@ -100,6 +100,9 @@ const deco = (
 
 const VARIED = { varied: true };
 
+/** The id of the garden.profile.item.screen. */
+export const SCREEN = 'screen';
+
 export const DECORATIONS: readonly Decoration[] = [
   deco('broadleaf', 'Tree', K.BROADLEAF, 0.5, 1, VARIED),
   deco('conifer', 'Conifer', K.CONIFER, 0.4, 0, VARIED),
@@ -121,9 +124,11 @@ export const DECORATIONS: readonly Decoration[] = [
   deco('birdbath', 'Birdbath', K.BIRDBATH, 1, 0),
   deco('fountain', 'Fountain', K.FOUNTAIN, 0.4, 1),
   deco('shed', 'Shed', K.SHED, 0.8, 1),
+  deco(SCREEN, 'Screen', K.SCREEN, 1, 1),
 ];
 
 export const DECORATION_TYPE = 'garden.profile.item.decoration';
+export const SCREEN_TYPE = 'garden.profile.item.screen';
 
 /** The kind of a placement's item, or null if the game does not know the item type or kind. */
 export function itemKind(item: unknown): string | null {
@@ -131,7 +136,11 @@ export function itemKind(item: unknown): string | null {
     return null;
   }
   const { $type, kind } = item as { $type?: unknown; kind?: unknown };
-  return $type === DECORATION_TYPE && typeof kind === 'string' && decorationById.has(kind) ? kind : null;
+  if ($type === SCREEN_TYPE) {
+    return SCREEN;
+  }
+  const known = typeof kind === 'string' && kind !== SCREEN && decorationById.has(kind);
+  return $type === DECORATION_TYPE && known ? kind : null;
 }
 
 /** Template variant of a decoration at a plot position: varied kinds change with it, so a row of trees differs. */

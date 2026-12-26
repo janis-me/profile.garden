@@ -10,8 +10,8 @@ import * as THREE from 'three/webgpu';
 import { applyRig, lookFrom, RIGS, useCamera } from '../player/camera.ts';
 import { KEYS } from '../player/keys.ts';
 import { typing } from '../player/state.ts';
+import { itemPose } from '../screens/near.ts';
 import { type Decoration, decorationById, variantAt } from './catalog.ts';
-import { facing } from './custom.ts';
 import { type PlotEditor, TURN } from './editor.ts';
 import { cellCentre, GRID, GRID_UNITS, gridCell, type Placed } from './grid.ts';
 import { createItemMaterial, createOutlineMaterial, type ItemGeometries } from './itemMesh.ts';
@@ -45,17 +45,12 @@ interface Plot {
 }
 
 const scratch: P2 = { x: 0, z: 0 };
-const ahead: P2 = { x: 0, z: 0 };
 
 /** Puts a mesh at a cell centre, turned by a rotation in degrees (the template's +x is its front). */
 function placeAt(m: THREE.Object3D, plot: Plot, c: Cell, rotation: number): void {
-  const x = cellCentre(c.i);
-  const y = cellCentre(c.j);
-  const [dx, dy] = facing(rotation);
-  const a = plotToWorld(plot.seed, plot.cx, plot.cz, x, y, scratch);
-  const b = plotToWorld(plot.seed, plot.cx, plot.cz, x + dx * 10, y + dy * 10, ahead);
-  m.position.set(a.x, plot.y, a.z);
-  m.rotation.set(0, Math.atan2(-(b.z - a.z), b.x - a.x), 0);
+  const pose = itemPose(plot, { x: cellCentre(c.i), y: cellCentre(c.j), rotation });
+  m.position.set(pose.x, plot.y, pose.z);
+  m.rotation.set(0, pose.angle, 0);
 }
 
 /** Lines between the usable grid cells, in world space (the warp bends them a little, so every vertex is mapped). */

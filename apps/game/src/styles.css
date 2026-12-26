@@ -9,6 +9,7 @@
 @import url("./app/windows/windows.css");
 @import url("./plot/plot.css");
 @import url("./map/map.css");
+@import url("./screens/screens.css");
 
 @layer reset {
   *,

@@ -3,6 +3,7 @@
 // debounced, and the chunks that touch a changed plot are rebuilt.
 import type { PlotRecord } from '@profile-garden/core';
 import { type CustomPlot, type CustomPlots, cellKey } from '@profile-garden/worldgen';
+import { type PlotScreen, screensOf } from '../screens/plotScreens.ts';
 import { toCustomPlot } from './custom.ts';
 
 /** What shows customized plots: the chunks and the map. */
@@ -15,7 +16,15 @@ interface Entry {
   cx: number;
   cz: number;
   plot: CustomPlot;
+  screens: readonly PlotScreen[];
 }
+
+const entry = (cx: number, cz: number, record: PlotRecord): Entry => ({
+  cx,
+  cz,
+  plot: toCustomPlot(record),
+  screens: screensOf(record),
+});
 
 /** Edits arrive at most this often (ms); a chunk rebuild takes a few ms per chunk in a worker. */
 const DEBOUNCE_MS = 100;
@@ -36,11 +45,18 @@ export class PlotLayer {
     return [...this.published.values()].map(({ cx, cz }) => ({ cx, cz }));
   }
 
+  /** The screens on a plot, as it is shown now. */
+  public screens(cx: number, cz: number): readonly PlotScreen[] {
+    const { preview } = this;
+    const shown = preview?.cx === cx && preview.cz === cz ? preview : this.published.get(cellKey(cx, cz));
+    return shown?.screens ?? [];
+  }
+
   /** The published record of a plot, or null when it has none (the generated garden shows). */
   public setPublished(cx: number, cz: number, record: PlotRecord | null): void {
     const k = cellKey(cx, cz);
     if (record) {
-      this.published.set(k, { cx, cz, plot: toCustomPlot(record) });
+      this.published.set(k, entry(cx, cz, record));
     } else {
       this.published.delete(k);
     }
@@ -50,7 +66,7 @@ export class PlotLayer {
   /** The draft shown on the plot being edited, or null to show its published record again. */
   public setPreview(cx: number, cz: number, record: PlotRecord | null): void {
     const old = this.preview;
-    this.preview = record ? { cx, cz, plot: toCustomPlot(record) } : null;
+    this.preview = record ? entry(cx, cz, record) : null;
     if (old && (old.cx !== cx || old.cz !== cz)) {
       this.touch(cellKey(old.cx, old.cz), old.cx, old.cz);
     }

@@ -170,15 +170,22 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
   finds the arms by the step in the outline under the hand, and each is built as one round limb. `rows.ts` reads the
   drawing, `solid.ts` fills the cubes, `paint.ts` prepares the colours, `voxel.ts` makes the mesh.
 - Entities: an owner with an rpg.actor sheet stands in their garden (`avatar/Residents.tsx`) and is registered in
-  `game.characters` with a live position. `plot/focus.ts` picks one focus, a plot or a character, and the card shows
+  `game.characters` with a live position. `plot/focus.ts` picks one focus, a plot, a character or a screen, and the card shows
   its actions: Message belongs to the character, and to the plot only when its owner is not around. Remote players
   can register the same way later.
+- Apps and screens: `packages/core/src/apps` has one file per atproto app, with who it is and what the game can show of
+  it: a `feed` to browse or `live` streams. The game reads these capabilities without knowing the app, so a new app is a
+  new file and one line in `all.ts`. A plot can have a screen (`garden.profile.item.screen`), which shows one of them;
+  placing it is the owner's consent. Its asset is stamped like all others, and the picture on the glass is the second
+  path for things that change: a small canvas on a plane of its own, for the four screens nearest to the player
+  (`screens/PlotScreens.tsx`), painted only when its content changes. `screens/Media.ts` keeps every answer for a while
+  and holds the rules of what may be shown. The nearest focus wins; a screen has a shorter reach than a gate, so from
+  the street the card is always the one of the plot. The player of another site loads in a frame after a press on play.
 - Assets are R3F components (`apps/game/src/assets`, one per feature kind, with detail levels and variants). At
   startup the game renders each once, hidden, and keeps its triangles and colours as a template. Workers stamp the
   templates into one merged mesh per chunk (about one draw call per chunk). So a component may use shapes and plain
-  colours only: hooks, animation, textures and per-plot state do not survive. Animated or interactive things (plot
-  customizations, houses with state) will need a second path, for example instanced or individual R3F objects for
-  the few plots near the player.
+  colours only: hooks, animation, textures and per-plot state do not survive. Animated or interactive things (screens;
+  later houses with state) take a second path: R3F objects of their own for the few plots near the player.
 - Chunk streaming outside React: a worker pool (comlink) builds chunk meshes (`buildChunk` in `@profile-garden/assets`),
   stamping the asset templates into one merged mesh per chunk, and transfers typed arrays; the main thread integrates
   at most two chunks per frame. The detail rings are `RINGS` in `world/lod.ts` (full detail 2 chunks around the player

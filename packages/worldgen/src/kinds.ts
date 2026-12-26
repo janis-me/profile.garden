@@ -40,6 +40,8 @@ export const FEATURE_KINDS = [
   { name: 'table' },
   { name: 'birdbath' },
   { name: 'reeds' },
+  // placed by players only (custom.ts)
+  { name: 'screen' },
 ] as const satisfies readonly FeatureKind[];
 
 export type FeatureKindName = (typeof FEATURE_KINDS)[number]['name'];
@@ -68,6 +70,7 @@ export const K = {
   TABLE: 19,
   BIRDBATH: 20,
   REEDS: 21,
+  SCREEN: 22,
 } as const;
 
 export const STRIDE = 8;

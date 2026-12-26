@@ -252,6 +252,7 @@ const DOTS: Partial<Record<number, Rgb>> = {
   [K.BENCH]: hex('#8a5a34'),
   [K.BIRDBATH]: hex('#c9d6d8'),
   [K.REEDS]: hex('#8a9a4a'),
+  [K.SCREEN]: hex('#33415c'),
 };
 /** Half sizes in metres and the two halves of the roof. */
 const ROOFS: Partial<Record<number, { w: number; d: number; lit: Rgb; dark: Rgb }>> = {

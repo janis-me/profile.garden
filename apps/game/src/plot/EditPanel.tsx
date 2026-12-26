@@ -1,6 +1,8 @@
 // The side panel of the plot editor. Every control runs one Action through `run`, so components get stable callbacks and
 // the panel has one place that maps clicks to editor calls.
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { isFeed, SCREEN_APPS, type ScreenApp } from '../screens/Media.ts';
+import { sourceOf } from '../screens/plotScreens.ts';
 import { Button, type ButtonProps } from '../ui/Button.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import type { IconName } from '../ui/icons.ts';
@@ -17,10 +19,11 @@ import {
   fenceStyle,
   GROUND_STYLES,
   groundStyle,
+  SCREEN,
 } from './catalog.ts';
-import { type Draft, setFenceColour, setFenceStyle, setGround } from './draft.ts';
+import { type Draft, setFenceColour, setFenceStyle, setGround, setSource } from './draft.ts';
 import { type EditorState, type PlotEditor, TURN } from './editor.ts';
-import { MAX_ITEMS } from './grid.ts';
+import { MAX_ITEMS, type Placed } from './grid.ts';
 import { ItemPreview, type Thumbnails } from './ItemPreview.tsx';
 import type { ItemGeometries } from './itemMesh.ts';
 import { useStore } from './store.ts';
@@ -31,6 +34,7 @@ type Action =
   | { type: 'fence'; style: string }
   | { type: 'paint'; colour: Rgb }
   | { type: 'ground'; style: string }
+  | { type: 'source'; item: number; source: string }
   | { type: 'pick'; kind: string }
   | { type: 'turn'; degrees: number }
   | { type: 'remove' | 'undo' | 'redo' | 'save' | 'close' | 'latest' | 'overwrite' };
@@ -43,6 +47,8 @@ function draftEdit(a: Action): ((d: Draft) => Draft) | null {
       return d => setFenceColour(d, a.colour);
     case 'ground':
       return d => setGround(d, a.style);
+    case 'source':
+      return d => setSource(d, a.item, a.source);
     default:
       return null;
   }
@@ -130,6 +136,7 @@ export function EditPanel({
     );
   }
   const editing = s.phase === 'editing';
+  const selected = selectedItem(editor, s);
   return (
     <Panel
       className="editor"
@@ -141,6 +148,13 @@ export function EditPanel({
           {s.message === null ? null : (
             <Message tone={s.message.startsWith('could not') ? 'error' : undefined}>{s.message}</Message>
           )}
+          {editing && selected?.deco.id === SCREEN ? (
+            <SourceChoice
+              editor={editor}
+              item={selected.index}
+              source={sourceOf(s.draft.items?.[selected.index]?.item)}
+            />
+          ) : null}
           <Row align="between">
             <Row>
               <IconButton
@@ -186,6 +200,9 @@ export function EditPanel({
     </Panel>
   );
 }
+
+const selectedItem = (editor: PlotEditor, s: EditorState): Placed | undefined =>
+  s.selection === null ? undefined : editor.layout().placed.find(p => p.index === s.selection);
 
 function IconButton({
   editor,
@@ -335,7 +352,7 @@ function Decorations({
   );
   const count = s.draft.items?.length ?? 0;
   const placing = s.tool.type === 'place' ? s.tool : null;
-  const selected = s.selection === null ? undefined : editor.layout().placed.find(p => p.index === s.selection);
+  const selected = selectedItem(editor, s);
   const shown = decorationById.get(hovered ?? placing?.kind ?? selected?.deco.id ?? '') ?? null;
   const full = count >= MAX_ITEMS;
 
@@ -387,6 +404,48 @@ function Decorations({
         />
       </Row>
     </Section>
+  );
+}
+
+/**
+ * What the selected screen shows, in the foot of the panel, where it is in view as soon as a screen is placed. Its owner sees here that placing it shows these things to everybody who comes by.
+ */
+function SourceChoice({ editor, item, source }: { editor: PlotEditor; item: number; source: string | null }) {
+  const app = SCREEN_APPS.find(a => a.id === source);
+  return (
+    <fieldset className="ui-section">
+      <legend>This screen shows</legend>
+      <Row>
+        {SCREEN_APPS.map(a => (
+          <SourceButton key={a.id} editor={editor} item={item} app={a} pressed={a === app} />
+        ))}
+      </Row>
+      <Hint>
+        {app ? `Visitors can ${isFeed(app) ? 'browse' : 'watch'} ${showing(app)}.` : 'Choose what visitors see.'}
+      </Hint>
+    </fieldset>
+  );
+}
+
+const showing = (app: ScreenApp): string =>
+  isFeed(app) ? `your ${app.name} ${app.feed.title.toLowerCase()}` : `your live streams on ${app.name}`;
+
+function SourceButton({
+  editor,
+  item,
+  app,
+  pressed,
+}: {
+  editor: PlotEditor;
+  item: number;
+  app: ScreenApp;
+  pressed: boolean;
+}) {
+  const click = useCallback(() => run(editor, { type: 'source', item, source: app.id }), [editor, item, app]);
+  return (
+    <Button size="small" pressed={pressed} onClick={click}>
+      {app.name}
+    </Button>
   );
 }
 

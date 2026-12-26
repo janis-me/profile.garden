@@ -23,7 +23,8 @@ pnpm monorepo, packages in `pnpm-workspace.yaml`. Top level holds only `apps/` (
   player stands on, sounds of the screen), `src/map` (the in-game map: pixel tiles painted in a worker from worldgen,
   search and explore, the journey between places), `src/assets`
   (one R3F component per feature kind, `registry.ts`, and `TemplateBaker.tsx`, which turns the components into
-  templates at startup), `src/plot` (plot customization: OAuth sign-in in `auth.ts`, the editor state and edit mode,
+  templates at startup), `src/screens` (screens on plots: which app they show, `Media.ts` with everything they read and
+  what may be shown, the picture on the glass, and the window to browse or watch), `src/plot` (plot customization: OAuth sign-in in `auth.ts`, the editor state and edit mode,
   `PlotLayer`, which turns records into worldgen's custom-plot input; design in
   `docs/research/23-plot-editor-design.md`). The dev server listens on 127.0.0.1, because the OAuth loopback client
   redirects there. `src/settings.ts` has the startup options from the URL and the player settings (a zustand store

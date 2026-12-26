@@ -33,6 +33,18 @@ export const SERVICES: readonly Credit[] = [
     url: 'https://atproto.com',
   },
   {
+    name: 'Streamplace',
+    detail: 'Live streams and their player on screens',
+    license: '',
+    url: 'https://stream.place',
+  },
+  {
+    name: 'Tangled',
+    detail: 'Repositories on screens',
+    license: '',
+    url: 'https://tangled.org',
+  },
+  {
     name: 'bluesky-follow-graph',
     detail: 'The dataset of who follows whom that places every garden, by the ArtaQuest Foundation',
     license: 'CC BY 4.0',

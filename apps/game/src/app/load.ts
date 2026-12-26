@@ -24,6 +24,7 @@ import { loadPublishedPlots } from '../plot/published.ts';
 import { OptOuts } from '../profiles/OptOuts.ts';
 import { ProfileFeed } from '../profiles/ProfileFeed.ts';
 import { appViewSource, type ProfileSource, ProfileStore } from '../profiles/ProfileStore.ts';
+import { Media } from '../screens/Media.ts';
 import { type UrlOptions, usePrefs } from '../settings.ts';
 import { groundAt } from '../snapshot/groundHeight.ts';
 import { loadSnapshot, type Snapshot } from '../snapshot/snapshot.ts';
@@ -73,6 +74,8 @@ export interface Streaming {
   editor: PlotEditor;
   /** Single decorations for the editor (ghost, outlines, previews). */
   items: ItemGeometries;
+  /** What screens show. */
+  media: Media;
   /** What characters look like, by account. */
   figures: FigureStore;
   /** Who is walking around near the player. */
@@ -174,6 +177,7 @@ export async function startStreaming(
     plots,
     editor,
     items,
+    media: new Media(world),
     figures,
     characters: new Characters(),
     dispose,
