@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   type Chunk,
+  cellToWorld,
   chunkGridHas,
   chunkSchema,
   DATA_CHUNK,
@@ -15,6 +16,7 @@ import {
   manifestSchema,
   RENDER_CHUNK,
   readMacro,
+  WATER_LEVEL,
 } from '@profile-garden/core';
 import {
   buildGrid,
@@ -23,6 +25,7 @@ import {
   createCtx,
   createWorld,
   K,
+  natural,
   PLAZA_RADIUS,
   type World,
 } from '@profile-garden/worldgen';
@@ -61,6 +64,8 @@ function syntheticInput(): BakeInput {
     size: 0,
     name: level === 1 ? `Town ${n}` : '',
     keywords: [],
+    description: '',
+    adult: level === 1 && n === 1,
   });
   return {
     accounts: dids.length,
@@ -105,6 +110,10 @@ describe('bake', () => {
     }
   });
 
+  it('keeps which places are for adults', () => {
+    expect(snap.labels.groups.filter(g => g.adult).map(g => g.id)).toEqual(['L1-1']);
+  });
+
   it('puts every plot in exactly one chunk listed in the manifest', () => {
     const bitmap = decodeBitmap(snap.manifest.chunks.present);
     let plots = 0;
@@ -130,22 +139,13 @@ describe('bake', () => {
     );
   });
 
-  it('starts the player on the spawn green, which the roads from both towns lead to', () => {
+  it('starts the player on the spawn green', () => {
     const [green] = snap.manifest.landforms;
     expect(green?.kind).toBe('spawn');
     const { x, z } = snap.manifest.spawn;
     const gx = green?.x ?? 0;
     const gz = green?.z ?? 0;
     expect(Math.hypot(x - gx, z - gz)).toBeLessThan(PLAZA_RADIUS + 6);
-    const ends = new Set<number>();
-    for (const c of snap.chunks.values()) {
-      for (const [id, x0, z0] of c.roads) {
-        if (Math.hypot(x0 / 10 - gx, z0 / 10 - gz) < PLAZA_RADIUS) {
-          ends.add(id);
-        }
-      }
-    }
-    expect(ends.size).toBe(2);
   });
 
   it('puts a fountain in the middle of the spawn plaza', () => {
@@ -164,6 +164,29 @@ describe('bake', () => {
     expect(kinds).toContain(K.BENCH);
   });
 
+  it('surrounds the land with a sea that no plot is near', () => {
+    const { minX, minZ, maxX, maxZ } = snap.manifest.bounds;
+    const ground = (x: number, z: number) => natural(world, x, z);
+    for (let t = 0; t <= 1; t += 0.05) {
+      const x = minX + (maxX - minX) * t;
+      const z = minZ + (maxZ - minZ) * t;
+      for (const [ex, ez] of [
+        [x, minZ],
+        [x, maxZ],
+        [minX, z],
+        [maxX, z],
+      ] as const) {
+        expect(ground(ex, ez)).toBeLessThan(WATER_LEVEL - 5);
+      }
+    }
+    const p = { x: 0, z: 0 };
+    for (let i = 0; i < input.accounts; i++) {
+      cellToWorld(SEED, input.cells[i * 2] ?? 0, input.cells[i * 2 + 1] ?? 0, p);
+      const block = Math.max(...[-150, 0, 150].map(d => ground(p.x + d, p.z)));
+      expect(block).toBeGreaterThan(WATER_LEVEL);
+    }
+  });
+
   it('starts the player in front of the largest city without a planned spawn', () => {
     const plain = bake({ ...input, landforms: [] }, { seed: SEED, snapshotVersion: 'test' });
     const largest = plain.labels.groups.filter(g => g.level === 1).sort((a, b) => b.size - a.size)[0];
@@ -176,12 +199,7 @@ describe('bake', () => {
 describe('chunk locality', () => {
   const file = (dcx: number, dcz: number): ChunkTerrainData | null => snap.chunks.get(`${dcx}_${dcz}`) ?? null;
   const own = (x0: number, z0: number) =>
-    createCtx(world, file(Math.floor(x0 / DATA_CHUNK), Math.floor(z0 / DATA_CHUNK)), [
-      x0,
-      z0,
-      x0 + RENDER_CHUNK,
-      z0 + RENDER_CHUNK,
-    ]);
+    createCtx(world, file(Math.floor(x0 / DATA_CHUNK), Math.floor(z0 / DATA_CHUNK)));
   const per = DATA_CHUNK / RENDER_CHUNK;
 
   it('gives identical border heights on both sides of every data chunk border', () => {
@@ -214,20 +232,13 @@ describe('chunk locality', () => {
   });
 
   it('builds the same features from a chunk file as from all files merged', () => {
-    const merged: ChunkTerrainData = { blocks: [], roads: [] };
+    const merged: ChunkTerrainData = { blocks: [] };
     const seenBlocks = new Set<string>();
-    const seenRoads = new Set<number>();
     for (const c of snap.chunks.values() as Iterable<Chunk>) {
       for (const b of c.blocks) {
         if (!seenBlocks.has(`${b[0]},${b[1]}`)) {
           seenBlocks.add(`${b[0]},${b[1]}`);
           merged.blocks.push(b);
-        }
-      }
-      for (const r of c.roads) {
-        if (!seenRoads.has(r[0])) {
-          seenRoads.add(r[0]);
-          merged.roads.push(r);
         }
       }
     }
@@ -240,9 +251,8 @@ describe('chunk locality', () => {
       // one render chunk per data chunk, in a corner, where the ring matters most
       const x0 = dcx * DATA_CHUNK;
       const z0 = dcz * DATA_CHUNK;
-      const bounds = [x0, z0, x0 + RENDER_CHUNK, z0 + RENDER_CHUNK] as const;
       const a = chunkFeatures(own(x0, z0), x0, z0, RENDER_CHUNK, ref);
-      const b = chunkFeatures(createCtx(world, merged, bounds), x0, z0, RENDER_CHUNK, ref);
+      const b = chunkFeatures(createCtx(world, merged), x0, z0, RENDER_CHUNK, ref);
       chunks++;
       instances += a.length / 8;
       if (a.length !== b.length || a.some((v, i) => v !== b[i])) {

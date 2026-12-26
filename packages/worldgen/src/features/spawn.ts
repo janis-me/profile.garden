@@ -6,14 +6,13 @@ import type { Ctx } from '../ctx.ts';
 import { FLOWER_COLOURS, K } from '../kinds.ts';
 import { PLAZA_RADIUS, RING_RADIUS } from '../landforms.ts';
 import { RING } from '../math.ts';
-import type { RuleGrid } from '../rulegrid.ts';
 import { height } from '../sample.ts';
 import type { Emitter } from './emitter.ts';
 
 const SALT = 1001;
 const lp: P2 = { x: 0, z: 0 };
 
-export function spawnFeatures(ctx: Ctx, e: Emitter, rules: RuleGrid): void {
+export function spawnFeatures(ctx: Ctx, e: Emitter): void {
   const sp = ctx.world.spawn;
   if (!sp) {
     return;
@@ -21,15 +20,11 @@ export function spawnFeatures(ctx: Ctx, e: Emitter, rules: RuleGrid): void {
   const { seed } = ctx.world;
   const h = hash32(seed, Math.floor(sp.x), Math.floor(sp.z), SALT);
   const r = rand(h, 3);
-  /** A prop at offset (ox, oz) from the centre, facing (fx, fz); kept off the roads that lead in. */
+  /** A prop at offset (ox, oz) from the centre, facing (fx, fz). */
   const put = (kind: number, ox: number, oz: number, fx: number, fz: number, scale: number, variant: number) => {
     const x = sp.x + ox;
     const z = sp.z + oz;
     if (!e.owns(x, z)) {
-      return;
-    }
-    const q = rules.at(x, z);
-    if (kind !== K.FOUNTAIN && q.road > 0) {
       return;
     }
     toLattice(seed, x, z, lp);

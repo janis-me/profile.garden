@@ -1,28 +1,28 @@
 """Contract E: one lattice cell per account, no overlaps.
 
-The only layer that decides world size and density. Policy "density from the arrangement": scale D globally so
-that the land (whole blocks near any point) holds N / occupancy cells, choose the empty space up front, then assign
-points to the remaining cells by recursive bisection and optimal assignment (Jonker-Volgenant) in small blocks.
-Empty space in D stays empty; dense spots spread over nearby land.
+The only layer that decides world size and density. It works in three steps:
 
-The empty share of the land is deliberate: most of it is whole empty blocks spread evenly over the land, which
-worldgen turns into squares, parks and ponds, and the rest single empty cells in house blocks (worldgen's commons).
+1. territories.py cuts the arrangement along the borders of the regions and moves the pieces apart, a narrow gap
+   between regions that are alike and a wide one between regions that have little in common.
+2. Every territory gets its own land: whole blocks near its points, scaled so that they hold its accounts plus the
+   empty share. Empty space in the arrangement stays empty; dense spots spread over nearby land.
+3. The empty space inside a territory is chosen up front, then the points are assigned to the remaining cells by
+   recursive bisection and optimal assignment (Jonker-Volgenant) in small blocks. Most of the empty space is whole
+   blocks, which worldgen turns into squares, parks and ponds: a part of them forms green belts between cities, the
+   others are spread evenly. The rest is single empty cells in house blocks (worldgen's commons).
 
 Placement also plans the landforms: land that belongs to the world rather than to an account (`landforms.json`,
-part of contract E). For now that is the spawn, a green near the middle of the world on a border between groups,
-where no community lives; it is kept free of plots, and the bake and worldgen build the gathering place there.
+part of contract E). For now that is the spawn, a green in the gap nearest to the middle of the world, where no
+community lives; the bake and worldgen build the gathering place there.
 
 Cells are not square in the world: streets make the mean pitch per cell longer along z than along x (`cell_pitch`,
-from `CELL_PITCH_X` and `CELL_PITCH_Z` in `@profile-garden/core`). D is scaled per axis by the inverse pitch, so the
-arrangement keeps its proportions in meters. Blocks are `block` cells (`BLOCK_X` x `BLOCK_Z` in core), and the
+from `CELL_PITCH_X` and `CELL_PITCH_Z` in `@profile-garden/core`). The arrangement is scaled per axis by the inverse
+pitch, so it keeps its proportions in meters. Blocks are `block` cells (`BLOCK_X` x `BLOCK_Z` in core), and the
 output keeps them aligned: cell (cx, cz) lies in block (cx // block[0], cz // block[1]). The bake checks both.
 """
 
 from __future__ import annotations
 
-import json
-import time
-from collections.abc import Callable
 from dataclasses import dataclass
 
 import lap
@@ -30,7 +30,8 @@ import numpy as np
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
-from garden_map.build import Build
+from garden_map import territories
+from garden_map.build import Build, processes
 
 # The R2 sequence (Roberts 2018): frac(bx * A1 + bz * A2) spreads any lowest share of a grid evenly.
 R2 = (0.7548776662466927, 0.5698402909980532)
@@ -43,23 +44,27 @@ class PlacementParams:
     empty_blocks: float = 0.7
     # Random shift of each block's R2 key: 0 gives a regular pattern of empty blocks, 1 plain random choice.
     empty_jitter: float = 0.3
+    # Share of the empty blocks that lie between cities instead of being spread evenly.
+    belts: float = 0.5
     halo_cells: int = 2
     block_points: int = 600
+    # Raster and reach (m) for cutting the arrangement into territories, and the accounts a territory has at least.
+    cut_step_m: float = 80.0
+    cut_blur_m: float = 240.0
+    min_territory: int = 3000
+    # Gap between two territories (m): the most alike pair, the least alike pair. The bake makes sea of gaps wider
+    # than about 840 m that are open to it.
+    gap_m: tuple[float, float] = (240.0, 1300.0)
+    spread_rounds: int = 300
     seed: int = 0
     # Mean world meters per cell along x and z; must equal CELL_PITCH_X and CELL_PITCH_Z in packages/core/src/world.ts.
     cell_pitch: tuple[float, float] = (17.75, 19.875)
     # Cells per block along x and z; must equal BLOCK_X and BLOCK_Z in packages/core/src/world.ts.
     block: tuple[int, int] = (4, 2)
-    # The spawn green: its radius and a margin around it free of plots (m).
+    # The spawn green: its radius and a margin around it free of plots (m), and the grid step of the search (m).
     spawn_radius_m: float = 110.0
     spawn_margin_m: float = 50.0
-    # Search area around the median of all points, as a share of the larger extent, and its grid step (m).
-    spawn_reach: float = 0.2
     spawn_step_m: float = 40.0
-    # Group level whose borders the spawn prefers (1: cities), and the share of other groups it needs among the
-    # nearest accounts to count as a border.
-    spawn_level: int = 1
-    spawn_mix: float = 0.25
 
 
 def land_blocks(points: np.ndarray, scale: float, halo: int, block: tuple[int, int]) -> np.ndarray:
@@ -83,26 +88,17 @@ def find_scale(
     target: int,
     halo: int,
     block: tuple[int, int],
-    keep: Callable[[np.ndarray, float], np.ndarray] | None = None,
     bounds: tuple[float, float] = (1.0, 2e4),  # 2e4 cells per side keeps the boolean grid under 400 MB
 ) -> tuple[float, np.ndarray]:
-    """
-    Smallest scale (cells per unit) whose land holds at least `target` cells, by bisection on a log scale. `keep`
-    filters the land blocks at a scale (reserved land is no land).
-    """
+    """Smallest scale (cells per unit) whose land holds at least `target` cells, by bisection on a log scale."""
     size = block[0] * block[1]
-
-    def land(scale: float) -> np.ndarray:
-        blocks = land_blocks(points, scale, halo, block)
-        return blocks if keep is None else blocks[keep(blocks, scale)]
-
     lo, hi = bounds
-    best = (hi, land(hi))
+    best = (hi, land_blocks(points, hi, halo, block))
     if len(best[1]) * size < target:
         raise ValueError(f"no scale up to {hi:g} cells per unit holds {target} cells")
     while hi / lo > 1.01:
         mid = (lo * hi) ** 0.5
-        blocks = land(mid)
+        blocks = land_blocks(points, mid, halo, block)
         if len(blocks) * size < target:
             lo = mid
         else:
@@ -117,16 +113,22 @@ def block_cells(blocks: np.ndarray, block: tuple[int, int]) -> np.ndarray:
     return (blocks[:, None, :] * np.asarray(block) + inner[None, :, :]).reshape(-1, 2)
 
 
-def choose_cells(blocks: np.ndarray, n: int, params: PlacementParams) -> tuple[np.ndarray, int]:
+def choose_cells(
+    blocks: np.ndarray, n: int, params: PlacementParams, border: np.ndarray | None = None
+) -> tuple[np.ndarray, int]:
     """
     The n cells to fill and the number of empty blocks. Choosing all empty space up front keeps every assignment
-    block exactly full; otherwise the spare cells of each block clump into wedges at the block edges.
+    block exactly full; otherwise the spare cells of each block clump into wedges at the block edges. `border` says
+    how much each block lies between cities; the blocks with the most of it are emptied first.
     """
     rng = np.random.default_rng(params.seed)
     size = params.block[0] * params.block[1]
     spare = len(blocks) * size - n
     empty = min(int(spare * params.empty_blocks) // size, len(blocks))
     key = (blocks[:, 0] * R2[0] + blocks[:, 1] * R2[1] + params.empty_jitter * rng.random(len(blocks))) % 1.0
+    if border is not None:
+        belt = np.argsort(-border - 1e-6 * key, kind="stable")[: int(empty * params.belts)]
+        key[belt[border[belt] > 0]] = -1.0
     kept = blocks[np.sort(np.argsort(key, kind="stable")[empty:])]
     cells = block_cells(kept, params.block)
     keep = rng.permutation(len(cells))[:n]
@@ -156,115 +158,152 @@ def assign(points: np.ndarray, cells: np.ndarray, block: int) -> np.ndarray:
     return out
 
 
-def border_mix(groups: np.ndarray) -> np.ndarray:
-    """Per row of group ids: the share of entries outside the row's most common group."""
-    same = (groups[:, :, None] == groups[:, None, :]).sum(axis=2)
-    return 1 - same.max(axis=1) / groups.shape[1]
+def city_borders(blocks: np.ndarray, plots: np.ndarray, cities: np.ndarray, block: np.ndarray) -> np.ndarray:
+    """Per block: the share of the nearest plots that are outside the most common city among them."""
+    _, near = cKDTree(plots).query((blocks + 0.5) * block, k=min(48, len(plots)), workers=-1)
+    own = np.sort(cities[near], axis=1)
+    # the longest run of equal ids per row
+    run = np.ones(len(own), np.int64)
+    longest = run.copy()
+    for i in range(1, own.shape[1]):
+        run = np.where(own[:, i] == own[:, i - 1], run + 1, 1)
+        longest = np.maximum(longest, run)
+    return 1 - longest / own.shape[1]
 
 
-def plan_spawn(points_m: np.ndarray, groups: np.ndarray | None, params: PlacementParams) -> tuple[np.ndarray, dict]:
-    """
-    The spawn centre (m, in the frame of `points_m`): the grid point nearest the median of all points that has room
-    for the green and lies on a border between groups. Without such a point it drops the border. Without room
-    anywhere it takes the emptiest border point, whose land placement then clears.
-    """
-    tree = cKDTree(points_m)
-    centre = np.median(points_m, axis=0)
-    reach = params.spawn_reach * float(np.ptp(points_m, axis=0).max())
-    steps = np.arange(-reach, reach + params.spawn_step_m / 2, params.spawn_step_m)
-    gx, gz = np.meshgrid(steps, steps, indexing="ij")
-    cand = centre + np.column_stack([gx.ravel(), gz.ravel()])
-    off = np.linalg.norm(cand - centre, axis=1)
-    cand, off = cand[off <= reach], off[off <= reach]
-    clear, _ = tree.query(cand)
-    room = clear >= params.spawn_radius_m + params.spawn_margin_m
-    mix = np.zeros(len(cand))
-    if groups is not None:
-        for a in range(0, len(cand), 20_000):
-            _, near = tree.query(cand[a : a + 20_000], k=min(24, len(points_m)))
-            mix[a : a + 20_000] = border_mix(groups[near])
-    border = mix >= params.spawn_mix
-    if room.any():
-        pool = room & border if (room & border).any() else room
-        i = int(np.argmin(np.where(pool, off, np.inf)))
-    else:
-        i = int(np.argmax(np.where(border, clear, -1.0))) if border.any() else int(np.argmax(clear))
-    info = {"clearance_m": float(clear[i]), "from_centre_m": float(off[i]), "border_mix": float(mix[i])}
-    return cand[i], info
+def fill(points: np.ndarray, land: np.ndarray, cities: np.ndarray, params: PlacementParams) -> tuple[np.ndarray, int]:
+    """The plots of one territory, and the number of blocks left empty. `points` are in cells, like the land."""
+    cells, empty = choose_cells(land, len(points), params)
+    plots = assign(points, cells, params.block_points)
+    if params.belts > 0 and len(np.unique(cities)) > 1:
+        # the assignment moves the borders between cities, so belts need a first round to show where they are
+        border = city_borders(land, plots, cities, np.asarray(params.block))
+        cells, empty = choose_cells(land, len(points), params, border)
+        plots = assign(points, cells, params.block_points)
+    return plots, empty
+
+
+def plan_spawn(plots_m: np.ndarray, params: PlacementParams) -> tuple[np.ndarray, dict]:
+    """The spawn centre (m): the place nearest the middle of all plots that has room for the green."""
+    tree = cKDTree(plots_m)
+    centre = np.median(plots_m, axis=0)
+    room = params.spawn_radius_m + params.spawn_margin_m
+    lo, hi = plots_m.min(axis=0) - 2 * room, plots_m.max(axis=0) + 2 * room
+    gx, gz = np.meshgrid(*(np.arange(a, b, params.spawn_step_m) for a, b in zip(lo, hi, strict=True)), indexing="ij")
+    grid = np.column_stack([gx.ravel(), gz.ravel()])
+    off = np.linalg.norm(grid - centre, axis=1)
+    order = np.argsort(off)
+    for part in np.array_split(order, len(order) // 50_000 + 1):
+        clear, _ = tree.query(grid[part])
+        if (clear >= room).any():
+            i = int(np.argmax(clear >= room))
+            return grid[part[i]], {"clearance_m": float(clear[i]), "from_centre_m": float(off[part[i]])}
+    raise AssertionError("there is always room outside the plots")
 
 
 def place(
-    arrangement: np.ndarray, params: PlacementParams, groups: np.ndarray | None = None
+    arrangement: np.ndarray,
+    params: PlacementParams,
+    regions: np.ndarray,
+    cities: np.ndarray,
+    vectors: np.ndarray,
 ) -> tuple[np.ndarray, dict, list[dict]]:
-    """Plots, metrics and landforms. `groups` (one id per point) lets the spawn prefer borders between groups."""
+    """Plots, metrics and landforms. `regions` and `cities` are group ids; `vectors` say how alike accounts are."""
     n = len(arrangement)
     if n < 2:
         raise ValueError("placement needs at least 2 points")
     pitch = np.asarray(params.cell_pitch, dtype=np.float64)
     block = np.asarray(params.block, dtype=np.int64)
-    # Squeeze each axis by its pitch, relative to x, so `cells_per_unit` keeps its meaning along x.
-    squeezed = arrangement * (pitch[0] / pitch)
-    target = int(np.ceil(n / params.occupancy))
-    scale, land = find_scale(squeezed, target, params.halo_cells, params.block)
-
-    # The spawn: chosen at this scale, then its land (whole blocks near the green) is taken out and the scale found
-    # again, so the world grows by about the reserved area. Its position is kept in units of D.
-    spawn_m, spawn = plan_spawn(squeezed * scale * pitch, groups, params)
-    spawn_unit = spawn_m / pitch / scale
     block_m = block * pitch
-    free = params.spawn_radius_m + params.spawn_margin_m + float(np.linalg.norm(block_m)) / 2
+    # Squeeze each axis by its pitch, relative to x, so a scale keeps its meaning along x.
+    squeezed = arrangement * (pitch[0] / pitch)
+    unit_m = find_scale(squeezed, int(np.ceil(n / params.occupancy)), params.halo_cells, params.block)[0] * pitch[0]
 
-    def outside_spawn(blocks: np.ndarray, s: float) -> np.ndarray:
-        centres = (blocks + 0.5) * block_m
-        return np.linalg.norm(centres - spawn_unit * s * pitch, axis=1) >= free
+    territory = territories.cut(
+        arrangement, regions, params.cut_step_m / unit_m, params.cut_blur_m / unit_m, params.min_territory
+    )
+    narrow, wide = params.gap_m
+    while True:
+        members = [np.flatnonzero(territory == t) for t in range(int(territory.max()) + 1)]
+        centres = [squeezed[m].mean(axis=0) for m in members]
+        sized = [
+            find_scale(squeezed[m] - c, int(np.ceil(len(m) / params.occupancy)), params.halo_cells, params.block)
+            for m, c in zip(members, centres, strict=True)
+        ]
+        # cubed, so most gaps are narrow and a few are very wide
+        unlike = territories.differences(vectors, territory, np.array(centres) * pitch)
+        at, stuck = territories.spread(
+            [land for _, land in sized],
+            block_m,
+            np.array(centres) * unit_m * pitch / pitch[0],
+            narrow + (wide - narrow) * unlike**3,
+            params.spread_rounds,
+        )
+        if not stuck:
+            break
+        # a territory without room beside its neighbour becomes a part of it
+        small, large = sorted(stuck[0], key=lambda t: len(members[t]))
+        territory[territory == small] = large
+        territory = np.unique(territory, return_inverse=True)[1]
+    count = len(members)
 
-    scale, land = find_scale(squeezed, target, params.halo_cells, params.block, outside_spawn, (scale, scale * 2))
-    reserved = int((~outside_spawn(land_blocks(squeezed, scale, params.halo_cells, params.block), scale)).sum())
-    spawn_cell = spawn_unit * scale
-    cells, empty_blocks = choose_cells(land, n, params)
-    points = squeezed * scale
-    plots = assign(points, cells, params.block_points)
-    # Move the origin by whole blocks only, so cells stay in their blocks.
-    origin = (plots.min(axis=0) // block) * block
-    plots -= origin
-    spawn_cell = np.floor(spawn_cell - origin).astype(np.int64)
+    with processes() as pool:
+        filled = list(
+            pool.map(
+                fill,
+                [(squeezed[m] - c) * scale for m, c, (scale, _) in zip(members, centres, sized, strict=True)],
+                [land for _, land in sized],
+                [cities[m] for m in members],
+                [params] * count,
+            )
+        )
+
+    plots = np.empty((n, 2), np.int64)
+    # Territories move by whole blocks only, so cells stay in their blocks.
+    for m, (own, _), c in zip(members, filled, at, strict=True):
+        plots[m] = own + np.round(c / block_m).astype(np.int64) * block
+    plots -= (plots.min(axis=0) // block) * block
+    if len(np.unique(plots[:, 0] * (1 << 32) + plots[:, 1])) != n:
+        raise AssertionError("two territories share a cell")
+
+    plots_m = (plots + 0.5) * pitch
+    spawn_m, spawn = plan_spawn(plots_m, params)
+    spawn_cell = np.floor(spawn_m / pitch).astype(np.int64)
     landforms = [{"kind": "spawn", "cell": spawn_cell.tolist(), "radius_m": params.spawn_radius_m}]
 
-    # Metrics in meters, where both axes have the same scale.
-    points_m = (points - points.min(axis=0)) * pitch
-    plots_m = (plots - plots.min(axis=0)) * pitch
     sample = np.random.default_rng(params.seed).choice(n, size=min(20_000, n), replace=False)
     k = min(10, n - 1)
-    _, near_d = cKDTree(points_m).query(points_m[sample], k=k + 1)
+    _, near_d = cKDTree(arrangement).query(arrangement[sample], k=k + 1)
     _, near_p = cKDTree(plots_m).query(plots_m[sample], k=k + 1)
     kept = np.mean([len(set(a[1:]) & set(b[1:])) / k for a, b in zip(near_d, near_p, strict=True)])
     extent = plots.max(axis=0) + 1
-    shift = np.linalg.norm(plots_m - points_m, axis=1)
     _, per_block = np.unique(plots // block, axis=0, return_counts=True)
     size = int(block.prod())
+    land_blocks_all = sum(len(land) for _, land in sized)
+    empty_blocks = sum(empty for _, empty in filled)
     metrics = {
-        "cells_per_unit": scale,
-        "land_blocks": len(land),
-        "land_cells": len(land) * size,
+        "territories": count,
+        "territory_sizes": sorted((len(m) for m in members), reverse=True),
+        "scale_spread": [float(f(scale for scale, _ in sized) * pitch[0] / unit_m) for f in (min, max)],
+        "land_blocks": land_blocks_all,
+        "land_cells": land_blocks_all * size,
         "empty_blocks": empty_blocks,
-        "empty_cells": len(land) * size - n - empty_blocks * size,
+        "empty_cells": land_blocks_all * size - n - empty_blocks * size,
         "extent_cells": extent.tolist(),
         "extent_m": (extent * pitch).tolist(),
         "fill": n / float(extent[0] * extent[1]),
         "plots_per_block": np.bincount(per_block, minlength=size + 1)[1:].tolist(),
-        "shift_median_m": float(np.median(shift)),
-        "shift_p95_m": float(np.percentile(shift, 95)),
         "neighbours_kept": float(kept),
-        "spawn": {**spawn, "cell": spawn_cell.tolist(), "reserved_blocks": reserved},
+        "spawn": {**spawn, "cell": spawn_cell.tolist()},
     }
     return plots.astype(np.int32), metrics, landforms
 
 
-def run(build: Build, params: PlacementParams) -> np.ndarray:
-    started = time.time()
-    groups = build.load("membership")[:, params.spawn_level] if build.has("membership") else None
-    plots, metrics, landforms = place(build.load("arrangement"), params, groups)
+def run(build: Build, params: PlacementParams) -> dict:
+    membership = build.load("membership")
+    plots, metrics, landforms = place(
+        build.load("arrangement"), params, membership[:, 0], membership[:, 1], build.load("similarity")
+    )
     build.save("plots", plots)
-    build.path("landforms.json").write_text(json.dumps({"landforms": landforms}, indent=2))
-    build.record("placement", params, metrics, started)
-    return plots
+    build.write_json("landforms.json", {"landforms": landforms}, indent=2)
+    return metrics

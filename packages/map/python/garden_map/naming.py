@@ -1,110 +1,140 @@
-"""Contract L inputs: review cards per group, to be named by an LLM agent and reviewed by a human.
+"""Contract L: a name, keywords and one sentence for every group (`names.json`).
 
-Anchor accounts describe a group by the accounts its members follow, scored with BERTopic's class-based TF-IDF over
-followed accounts instead of words, plus reach (share of members who follow the anchor). This is the audience-
-segmentation practice (Audiense; Bruns et al. 2017) and replaces "most-followed members", which named groups after
-famous minorities. Keyphrases from bios (Toponymy) are a later addition to the cards.
+Names are written by whoever builds the map (an LLM agent, reviewed by a person), not by a program, so this step does
+two things: it gives groups the names they had in earlier builds, and it checks new names.
+
+`names.json` next to `package.json` is the store, tracked in git. Every entry keeps the anchor accounts of the group it
+was written for. A group of a new build that shares enough anchors with an entry is the same community and keeps its
+name. An only child takes the name of its parent. Everything else goes to `to-name.json` in the build, and the
+pipeline stops until `garden-map <build> name <answers>` has put the answers into the store.
 """
 
 from __future__ import annotations
 
 import json
-import time
 from dataclasses import dataclass
+from pathlib import Path
 
-import numpy as np
-
-from garden_map import appview
 from garden_map.build import Build
 
-STEP = 100_000_000
+STORE = Path(__file__).parents[2] / "names.json"
+NAME_LENGTH = 32
+SENTENCE_LENGTH = 140
 
 
 @dataclass(frozen=True)
 class NamingParams:
-    candidates: int = 200_000
-    anchors: int = 8
-    sample_bios: int = 20
-    seed: int = 0
+    # Share of the anchors a group must have in common with a stored one to be the same community.
+    same: float = 0.5
+    # Stop when groups have no name; otherwise they stay without one.
+    complete: bool = True
 
 
-def ctfidf(counts: np.ndarray) -> np.ndarray:
-    """tf(t, c) / |c| * log(1 + mean |c| / f(t)) (Grootendorst 2022)."""
-    totals = counts.sum(axis=1, keepdims=True).astype(np.float64)
-    freq = counts.sum(axis=0).astype(np.float64)
-    return counts / np.maximum(totals, 1) * np.log1p(totals.mean() / np.maximum(freq, 1))
+def read_store(file: Path = STORE) -> list[dict]:
+    return json.loads(file.read_text()) if file.exists() else []
 
 
-def follow_counts(build: Build, labels: np.ndarray, candidates: np.ndarray) -> np.ndarray:
-    """(groups, candidates): how many members of each finest group follow each candidate account."""
-    net = build.network()
-    eligible = build.load("eligible")
-    group_of = np.full(net.accounts, -1, np.int64)
-    group_of[eligible] = labels
-    cand_of = np.full(net.accounts, -1, np.int64)
-    cand_of[candidates] = np.arange(len(candidates))
-    n_groups, n_cand = int(labels.max()) + 1, len(candidates)
-    counts = np.zeros(n_groups * n_cand, np.int64)
-    for a in range(0, len(net.src), STEP):
-        g = group_of[np.asarray(net.src[a : a + STEP])]
-        c = cand_of[np.asarray(net.dst[a : a + STEP])]
-        keep = (g >= 0) & (c >= 0)
-        counts += np.bincount(g[keep] * n_cand + c[keep], minlength=n_groups * n_cand)
-    return counts.reshape(n_groups, n_cand)
-
-
-def run(build: Build, params: NamingParams, in_degree: np.ndarray) -> list[dict]:
-    started = time.time()
-    membership = build.load("membership")
-    eligible = build.load("eligible")
-    candidates = np.argsort(-in_degree)[: params.candidates]
-    hood_counts = follow_counts(build, membership[:, 2], candidates)
-    rng = np.random.default_rng(params.seed)
-
-    cards = []
-    for level in range(3):
-        labels = membership[:, level]
-        n_groups = int(labels.max()) + 1
-        group_of_hood = np.zeros(hood_counts.shape[0], np.int64)
-        group_of_hood[membership[:, 2]] = labels
-        counts = np.zeros((n_groups, len(candidates)), np.int64)
-        np.add.at(counts, group_of_hood, hood_counts)
-        score = ctfidf(counts)
-        sizes = np.bincount(labels, minlength=n_groups)
-        parents = np.zeros(n_groups, np.int64)
-        if level > 0:
-            parents[labels] = membership[:, level - 1]
-        for g in np.flatnonzero(sizes):
-            top = np.argsort(-score[g])[: params.anchors]
-            members = np.flatnonzero(labels == g)
-            sample = rng.choice(members, size=min(params.sample_bios, len(members)), replace=False)
-            cards.append(
-                {
-                    "id": f"L{level}-{g}",
-                    "level": level,
-                    "parent": f"L{level - 1}-{parents[g]}" if level > 0 else None,
-                    "size": int(sizes[g]),
-                    "anchor_nodes": candidates[top].tolist(),
-                    "reach": [round(float(counts[g, c] / sizes[g]), 3) for c in top],
-                    "sample_nodes": eligible[sample].tolist(),
-                }
-            )
-
-    nodes = sorted({n for c in cards for n in c["anchor_nodes"] + c["sample_nodes"]})
-    did_of = dict(zip(nodes, build.dids(np.asarray(nodes)), strict=True))
-    prof = appview.profiles(list(did_of.values()), build.path("profiles.jsonl"))
+def only_children(cards: list[dict]) -> dict[str, str]:
+    """Groups that are the only part of their parent, with that parent."""
+    children: dict[str, list[str]] = {}
     for c in cards:
-        c["anchors"] = [
-            {
-                "handle": prof.get(did_of[n], {}).get("handle"),
-                "name": prof.get(did_of[n], {}).get("name", ""),
-                "reach": r,
-            }
-            for n, r in zip(c.pop("anchor_nodes"), c["reach"], strict=True)
-        ]
-        del c["reach"]
-        c["sample_bios"] = [b for n in c.pop("sample_nodes") if (b := prof.get(did_of[n], {}).get("bio", ""))]
+        if c["parent"]:
+            children.setdefault(c["parent"], []).append(c["id"])
+    return {ids[0]: parent for parent, ids in children.items() if len(ids) == 1}
 
-    build.path("cards.json").write_text(json.dumps(cards, ensure_ascii=False, indent=1))
-    build.record("naming", params, {"cards": len(cards)}, started)
-    return cards
+
+def match(cards: list[dict], store: list[dict], same: float) -> dict[str, dict]:
+    """Stored entries by group: the best matches first, every entry and every group once."""
+    by_anchor: dict[tuple[int, str], list[int]] = {}
+    for i, entry in enumerate(store):
+        for did in entry["anchors"]:
+            by_anchor.setdefault((entry["level"], did), []).append(i)
+    pairs = []
+    for c in cards:
+        anchors = [a["did"] for a in c["anchors"]]
+        shared: dict[int, int] = {}
+        for did in anchors:
+            for i in by_anchor.get((level_of(c["id"]), did), []):
+                shared[i] = shared.get(i, 0) + 1
+        for i, n in shared.items():
+            share = n / min(len(anchors), len(store[i]["anchors"]))
+            if share >= same:
+                pairs.append((-share, -n, c["id"], i))
+    named: dict[str, dict] = {}
+    used: set[int] = set()
+    for _, _, gid, i in sorted(pairs):
+        if gid not in named and i not in used:
+            named[gid] = store[i]
+            used.add(i)
+    return named
+
+
+def level_of(gid: str) -> int:
+    return int(gid[1])
+
+
+def public(entry: dict) -> dict:
+    return {k: entry[k] for k in ("name", "keywords", "description", "adult")}
+
+
+def run(build: Build, params: NamingParams, store: Path = STORE) -> dict:
+    cards = build.read_json("group-cards.json")
+    lonely = only_children(cards)
+    found = match([c for c in cards if c["id"] not in lonely], read_store(store), params.same)
+    names = {gid: public(entry) for gid, entry in found.items()}
+    # parents come before their children
+    for c in cards:
+        parent = lonely.get(c["id"])
+        if parent in names:
+            names[c["id"]] = names[parent]
+    missing = [c for c in cards if c["id"] not in names and c["id"] not in lonely]
+    build.write_json("to-name.json", missing, indent=1)
+    if missing and params.complete:
+        raise SystemExit(
+            f"naming: {len(missing)} of {len(cards)} groups need a name, see {build.path('to-name.json')}.\n"
+            "Write one JSON object {id, name, keywords, description, adult} per line, then run "
+            "`garden-map <build> name <file>`."
+        )
+    build.write_json("names.json", names, indent=1)
+    return {"groups": len(cards), "named": len(names), "adult": sum(n["adult"] for n in names.values())}
+
+
+def problems(answer: dict, taken: set[str]) -> list[str]:
+    out = []
+    if set(answer) != {"id", "name", "keywords", "description", "adult"}:
+        return [f"needs exactly id, name, keywords, description and adult, has {sorted(answer)}"]
+    if not 2 <= len(answer["name"]) <= NAME_LENGTH:
+        out.append(f"the name needs 2 to {NAME_LENGTH} characters")
+    if answer["name"].casefold() in taken:
+        out.append("the name is taken")
+    if not (
+        1 <= len(answer["keywords"]) <= 4 and all(isinstance(k, str) and 0 < len(k) <= 32 for k in answer["keywords"])
+    ):
+        out.append("needs 1 to 4 short keywords")
+    if not 10 <= len(answer["description"]) <= SENTENCE_LENGTH:
+        out.append(f"the description needs 10 to {SENTENCE_LENGTH} characters")
+    if not isinstance(answer["adult"], bool):
+        out.append("adult must be true or false")
+    return out
+
+
+def add(build: Build, answers: list[dict], store: Path = STORE) -> list[str]:
+    """Puts the valid answers for groups of `to-name.json` into the store. Returns what is wrong with the others."""
+    waiting = {c["id"]: c for c in build.read_json("to-name.json")}
+    entries = read_store(store)
+    taken = {e["name"].casefold() for e in entries}
+    wrong = []
+    for answer in answers:
+        gid = answer.get("id", "")
+        found = problems(answer, taken) if gid in waiting else ["is not waiting for a name"]
+        if found:
+            wrong.append(f"{gid} {answer.get('name', '')}: {'; '.join(found)}")
+            continue
+        taken.add(answer["name"].casefold())
+        entries.append(
+            {"level": level_of(gid), **public(answer), "anchors": [a["did"] for a in waiting.pop(gid)["anchors"]]}
+        )
+    entries.sort(key=lambda e: (e["level"], e["name"].casefold()))
+    store.write_text("[\n" + ",\n".join(json.dumps(e, ensure_ascii=False) for e in entries) + "\n]\n")
+    build.write_json("to-name.json", list(waiting.values()), indent=1)
+    return wrong

@@ -1,84 +1,63 @@
-"""Contract A': which accounts get a plot.
+"""Contract A', first half: which accounts are active enough for a plot (the candidates).
 
-v1 rule (owner-approved, deliberately strict): created a follow within `active_days` of the crawl, has at least
-`min_edges` follows plus followers, follows at most `max_follows` (bot cut), and is not excluded. The source has
-follows only, so activity means "created a follow"; posts and likes do not count yet.
+The source has follows only, so activity means "created a follow"; posts and likes do not count. An account is a
+candidate if it follows at most `max_follows` (bot cut) and either
+
+- created a follow within `active_days` of the crawl and has at least `min_edges` follows plus followers, or
+- has at least `known_followers` followers and created a follow within `known_active_days`: well-followed accounts
+  often post for months without following anybody new.
+
+The number of accounts falls smoothly with the age of the last follow, so no cutoff is a natural one.
 """
 
 from __future__ import annotations
 
-import time
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
-import pyarrow as pa
-import pyarrow.compute as pc
-import pyarrow.parquet as pq
 
 from garden_map.build import Build
-
-STEP = 100_000_000
 
 
 @dataclass(frozen=True)
 class EligibilityParams:
-    active_days: int = 90
+    active_days: int = 120
     min_edges: int = 50
+    known_followers: int = 1000
+    known_active_days: int = 365
     max_follows: int = 10_000
 
 
-def account_stats(build: Build) -> dict[str, np.ndarray]:
-    """Out-degree, in-degree and last follow day per account, streamed over the edge arrays. Cached in the build."""
-    cache = build.path("account_stats.npz")
-    if cache.exists():
-        return dict(np.load(cache))
+@dataclass(frozen=True)
+class StatsParams:
+    pass
+
+
+def stats(build: Build, _params: StatsParams) -> dict:
+    """Follows, followers and last follow day per account, streamed over the edges."""
     net = build.network()
     out_deg = np.zeros(net.accounts, np.int64)
     in_deg = np.zeros(net.accounts, np.int64)
     last = np.full(net.accounts, -1, np.int16)
-    for a in range(0, len(net.src), STEP):
-        s = np.asarray(net.src[a : a + STEP])
-        out_deg += np.bincount(s, minlength=net.accounts)
-        in_deg += np.bincount(np.asarray(net.dst[a : a + STEP]), minlength=net.accounts)
-        np.maximum.at(last, s, np.asarray(net.day[a : a + STEP]))
-    stats = {"out_deg": out_deg, "in_deg": in_deg, "last_follow_day": last}
-    np.savez(cache, **stats)
-    return stats
+    for src, dst, day in net.edges():
+        out_deg += np.bincount(src, minlength=net.accounts)
+        in_deg += np.bincount(dst, minlength=net.accounts)
+        np.maximum.at(last, src, day)
+    np.savez(build.path("account_stats.npz"), out_deg=out_deg, in_deg=in_deg, last_follow_day=last)
+    return {"accounts": net.accounts, "edges": len(net.src), "ever_followed": int((out_deg > 0).sum())}
 
 
-def excluded_nodes(build: Build, exclude_file: Path | None) -> np.ndarray:
-    """Node ids of the DIDs listed in `exclude_file` (one per line: opt-outs, !no-unauthenticated, takedowns)."""
-    if exclude_file is None or not exclude_file.exists():
-        return np.zeros(0, np.int64)
-    wanted = {line.strip() for line in exclude_file.read_text().splitlines() if line.strip()}
-    dids = pq.read_table(build.network_dir / "accounts.parquet", columns=["did"]).column("did")
-    mask = pc.is_in(dids, value_set=pa.array(sorted(wanted)))
-    return np.flatnonzero(mask.to_numpy(zero_copy_only=False))
-
-
-def run(build: Build, params: EligibilityParams, exclude_file: Path | None = None) -> np.ndarray:
-    started = time.time()
-    st = account_stats(build)
-    crawl_day = build.network().crawl_day
-    active = st["last_follow_day"] >= crawl_day - params.active_days
-    enough = st["out_deg"] + st["in_deg"] >= params.min_edges
+def run(build: Build, params: EligibilityParams) -> dict:
+    st = build.stats()
+    age = build.network().crawl_day - st["last_follow_day"].astype(np.int32)
+    followed = st["last_follow_day"] >= 0
+    regular = followed & (age <= params.active_days) & (st["out_deg"] + st["in_deg"] >= params.min_edges)
+    known = followed & (age <= params.known_active_days) & (st["in_deg"] >= params.known_followers)
     not_bot = st["out_deg"] <= params.max_follows
-    keep = active & enough & not_bot
-    excluded = excluded_nodes(build, exclude_file)
-    keep[excluded] = False
-    eligible = np.flatnonzero(keep).astype(np.int32)
-    build.save_eligible(eligible)
-    build.record(
-        "eligibility",
-        params,
-        {
-            "eligible": len(eligible),
-            "not_active": int((~active).sum()),
-            "too_few_edges": int((active & ~enough).sum()),
-            "bot_cut": int((active & enough & ~not_bot).sum()),
-            "excluded_by_list": len(excluded),
-        },
-        started,
-    )
-    return eligible
+    candidates = np.flatnonzero((regular | known) & not_bot)
+    build.save_nodes("candidates", candidates)
+    return {
+        "candidates": len(candidates),
+        "only_known": int((known & ~regular & not_bot).sum()),
+        "bot_cut": int(((regular | known) & ~not_bot).sum()),
+    }

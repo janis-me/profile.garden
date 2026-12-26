@@ -49,7 +49,7 @@ function flatMacro(): Macro {
 }
 
 // block (0, 0) is all plots; cell (0, 0) is in its south row, cell (0, 1) in its north row
-const data: ChunkTerrainData = { blocks: [[0, 0, 400, 0xff]], roads: [] };
+const data: ChunkTerrainData = { blocks: [[0, 0, 400, 0xff]] };
 const world = createWorld(SEED, flatMacro(), []);
 
 const CUSTOM: CustomPlot = {
@@ -66,7 +66,7 @@ function cellFeatures(cx: number, cz: number, custom?: Map<number, CustomPlot>) 
   const centre = cellToWorld(SEED, cx, cz, { x: 0, z: 0 });
   const x0 = Math.floor(centre.x / RENDER_CHUNK) * RENDER_CHUNK;
   const z0 = Math.floor(centre.z / RENDER_CHUNK) * RENDER_CHUNK;
-  const f = chunkFeatures(createCtx(world, data, undefined, custom), x0, z0, RENDER_CHUNK, () => 0);
+  const f = chunkFeatures(createCtx(world, data, custom), x0, z0, RENDER_CHUNK, () => 0);
   const inCell: number[][] = [];
   for (let k = 0; k < f.length; k += STRIDE) {
     if (Math.abs(f[k + 1] - centre.x) < 8 && Math.abs(f[k + 3] - centre.z) < 8) {
@@ -159,7 +159,7 @@ describe('customized plots', () => {
     const s = sample(createCtx(world, data), centre.x, centre.z, newSample());
     expect(s.surf).toBe(SURF.LAWN);
     const custom = new Map([[cellKey(0, 0), CUSTOM]]);
-    const c = sample(createCtx(world, data, undefined, custom), centre.x, centre.z, newSample());
+    const c = sample(createCtx(world, data, custom), centre.x, centre.z, newSample());
     expect(c.surf).toBe(SURF.GRAVEL);
     expect(c.markCover).toBe(0);
     expect(c.h).toBe(s.h);

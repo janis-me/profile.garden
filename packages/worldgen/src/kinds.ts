@@ -75,3 +75,6 @@ export const STRIDE = 8;
 /** Variant counts of the flower and vegetable kinds (PLACEMENTS in @profile-garden/assets uses them too). */
 export const FLOWER_COLOURS = 4;
 export const VEGETABLE_KINDS = 3;
+
+/** How high the borders of plots are (m): a character looks over all of them (avatar/size.ts in the game). */
+export const BORDER_HEIGHT = { fence: 0.75, hedge: 0.85, wall: 0.45 } as const;

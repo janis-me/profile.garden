@@ -86,6 +86,37 @@ export function chamfer(grid: Grid, d: Float64Array, labels?: Int32Array): void 
   }
 }
 
+/** The cells that are connected to the border of the grid through open cells, as 0 or 1. */
+export function floodFromBorder(grid: Grid, open: (k: number) => boolean): Uint8Array {
+  const { width: w, height: h } = grid;
+  const flooded = new Uint8Array(w * h);
+  const stack: number[] = [];
+  const visit = (i: number, j: number) => {
+    const k = j * w + i;
+    if (i >= 0 && j >= 0 && i < w && j < h && !flooded[k] && open(k)) {
+      flooded[k] = 1;
+      stack.push(k);
+    }
+  };
+  for (let i = 0; i < w; i++) {
+    visit(i, 0);
+    visit(i, h - 1);
+  }
+  for (let j = 0; j < h; j++) {
+    visit(0, j);
+    visit(w - 1, j);
+  }
+  for (let k = stack.pop(); k !== undefined; k = stack.pop()) {
+    const i = k % w;
+    const j = (k - i) / w;
+    visit(i - 1, j);
+    visit(i + 1, j);
+    visit(i, j - 1);
+    visit(i, j + 1);
+  }
+  return flooded;
+}
+
 /** Separable box blur with clamped edges, radius r cells. */
 export function boxBlur(grid: Grid, src: Float64Array, r: number): Float64Array<ArrayBuffer> {
   const { width: w, height: h } = grid;

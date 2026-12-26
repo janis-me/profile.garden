@@ -1,106 +1,50 @@
-"""`garden-map <build-dir> <step> [--param value ...]`: run one layer of the map bake.
+"""The commands of the map bake.
 
-Steps run in this order: source (hf-download, hf-convert, or fake-network), eligibility, consent, eligibility again
-with `--exclude <build>/exclude.txt`, similarity, grouping-scan (optional, to choose resolutions), grouping,
-arrangement, placement, cards, validate, export (the hand-off to the TypeScript bake). `fake-layers` writes fake
-contracts B, C and D, for the independence test. Every step reads only the contracts of earlier steps, writes its own,
-and records its parameters and metrics in `<step>.json`. Parameters are the fields of the step's Params dataclass.
+    garden-map <build> run [--until <step>]   runs what is not done yet (pipeline.py)
+    garden-map <build> status                 what is done
+    garden-map <build> name <answers.jsonl>   puts names for groups into the store (naming.py)
+
+The steps and their parameters are in a TOML file, `--config`, `build.toml` by default.
 """
 
 from __future__ import annotations
 
 import argparse
-import dataclasses
 import json
-import sys
 from pathlib import Path
-from typing import Any, get_type_hints
 
-from garden_map import arrangement, consent, eligibility, export, fakes, grouping, naming, placement, similarity
-from garden_map.build import Build, validate_aligned
-from garden_map.sources import hf_follow_graph
-
-
-def _params(cls: type, overrides: list[str]) -> Any:
-    hints = get_type_hints(cls)
-    values: dict[str, Any] = {}
-    it = iter(overrides)
-    for flag in it:
-        name = flag.removeprefix("--").replace("-", "_")
-        if name not in hints:
-            raise SystemExit(f"unknown parameter {flag} for {cls.__name__}; known: {', '.join(hints)}")
-        raw = next(it)
-        values[name] = (
-            tuple(float(v) for v in raw.split(",")) if "tuple" in str(hints[name]) else type(getattr(cls(), name))(raw)
-        )
-    return dataclasses.replace(cls(), **values)
+from garden_map import naming, pipeline
+from garden_map.build import Build
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(prog="garden-map", description=__doc__.splitlines()[0])
-    ap.add_argument("build", type=Path, help="build directory")
-    ap.add_argument(
-        "step",
-        choices=[
-            "hf-download",
-            "hf-convert",
-            "fake-network",
-            "eligibility",
-            "consent",
-            "similarity",
-            "grouping-scan",
-            "grouping",
-            "arrangement",
-            "placement",
-            "cards",
-            "validate",
-            "export",
-            "fake-layers",
-        ],
+    ap = argparse.ArgumentParser(
+        prog="garden-map", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--source", type=Path, help="raw dataset folder (hf-download, hf-convert)")
-    ap.add_argument("--exclude", type=Path, help="file with DIDs to exclude, one per line (eligibility)")
-    ap.add_argument("--accounts", type=int, default=5000, help="number of accounts (fake-network)")
-    args, rest = ap.parse_known_args(argv)
+    ap.add_argument("build", type=Path, help="build directory")
+    ap.add_argument("--config", type=Path, default=Path("build.toml"))
+    commands = ap.add_subparsers(dest="command", required=True)
+    run = commands.add_parser("run")
+    run.add_argument("--until", choices=[s.name for s in pipeline.STEPS])
+    commands.add_parser("status")
+    name = commands.add_parser("name")
+    name.add_argument("answers", type=Path, help="one JSON object per line")
+    args = ap.parse_args(argv)
     build = Build(args.build)
 
-    match args.step:
-        case "hf-download":
-            hf_follow_graph.download(args.source)
-        case "hf-convert":
-            hf_follow_graph.convert(args.source, build)
-        case "fake-network":
-            fakes.network(build, accounts=args.accounts, communities=12)
-        case "eligibility":
-            eligibility.run(build, _params(eligibility.EligibilityParams, rest), args.exclude)
-        case "consent":
-            consent.run(build, _params(consent.ConsentParams, rest))
-        case "similarity":
-            stats = eligibility.account_stats(build)
-            similarity.run(build, _params(similarity.SimilarityParams, rest), stats["last_follow_day"])
-        case "grouping-scan":
-            grouping.scan(build, _params(grouping.ScanParams, rest))
-        case "grouping":
-            grouping.run(build, _params(grouping.GroupingParams, rest))
-        case "arrangement":
-            arrangement.run(build, _params(arrangement.ArrangementParams, rest))
-        case "placement":
-            placement.run(build, _params(placement.PlacementParams, rest))
-        case "cards":
-            stats = eligibility.account_stats(build)
-            naming.run(build, _params(naming.NamingParams, rest), stats["in_deg"])
-        case "validate":
-            print(json.dumps({"valid": validate_aligned(build)}))
-        case "export":
-            print(export.run(build))
-        case "fake-layers":
-            fakes.similarity(build)
-            fakes.grouping(build)
-            fakes.arrangement(build)
-    step_file = build.path(f"{args.step}.json")
-    if step_file.exists():
-        print(step_file.read_text())
+    match args.command:
+        case "run":
+            pipeline.run(build, pipeline.read_config(args.config), args.until)
+        case "status":
+            for step, done in pipeline.status(build, pipeline.read_config(args.config)):
+                print(f"{'done' if done else 'open'}  {step}")
+        case "name":
+            lines = args.answers.read_text().splitlines()
+            wrong = naming.add(build, [json.loads(line) for line in lines if line.strip()])
+            print("\n".join([*wrong, f"{len(build.read_json('to-name.json'))} groups still need a name"]))
+            if wrong:
+                raise SystemExit(1)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main()

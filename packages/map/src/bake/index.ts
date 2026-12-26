@@ -22,7 +22,6 @@ import type { BakeInput, PlannedLandform } from './input.ts';
 import { groupLabels, majorCities } from './labels.ts';
 import { layout } from './layout.ts';
 import { bakeMacro } from './macro.ts';
-import { roadSegments } from './roads.ts';
 
 export interface BakeOptions {
   seed: number;
@@ -58,10 +57,9 @@ export function bake(input: BakeInput, options: BakeOptions): Snapshot {
   const cities = majorCities(input, groups);
   const landforms = input.landforms.map(l => toWorldLandform(seed, l));
   const planned = spawnOf(landforms);
-  const { macro, roadLines } = timed('macro raster', () => bakeMacro(seed, lay, cities, planned));
+  const macro = timed('macro raster', () => bakeMacro(seed, lay, cities, planned));
   const world = createWorld(seed, macro, landforms);
   const heights = timed('block heights', () => blockHeights(world, lay.blocks));
-  const roads = timed('roads', () => roadSegments(world, roadLines));
 
   const rows: BlockRow[] = [];
   const { blocks } = lay;
@@ -73,13 +71,11 @@ export function bake(input: BakeInput, options: BakeOptions): Snapshot {
     }
   }
   const plots: Plot[] = input.dids.map((did, i) => [input.cells[i * 2], input.cells[i * 2 + 1], did]);
-  const chunkSet = timed('chunks', () => buildChunks(lay.bounds, rows, roads, plots, lay.plotWorld));
+  const chunkSet = timed('chunks', () => buildChunks(lay.bounds, rows, plots, lay.plotWorld));
   const shards = timed('DID index', () => didIndex(input.dids, input.cells, shardCount(input.accounts)));
 
   const spawn = planned ? spawnStart(planned) : spawnPoint(seed, input, groups, anchors);
-  log(
-    `${input.accounts} plots, ${rows.length} block rows, ${cities.centres.length} major cities, ${roads.length} road segments`,
-  );
+  log(`${input.accounts} plots, ${rows.length} block rows, ${cities.count} major cities`);
 
   const manifest: Manifest = {
     formatVersion: FORMAT_VERSION,

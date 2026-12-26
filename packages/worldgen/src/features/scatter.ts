@@ -1,5 +1,5 @@
 // Layer "scatter": wild trees, bushes and rocks. One candidate per cell of a jittered grid per layer, kept when a
-// per-cell hash is below a density from the rules (biome, forest noise, slope, height, water, roads, streets, lots,
+// per-cell hash is below a density from the rules (biome, forest noise, slope, height, water, streets, lots,
 // farmland). A candidate belongs to the chunk that contains its point, so neighbours never disagree.
 import {
   AXIS_X,
@@ -128,7 +128,7 @@ interface Site {
 }
 
 const site: Site = {
-  r: { h: 0, city: 0, road: 0, roadW: 0, street: 0, farm: 0, cover: 0, veg: [0, 0, 0, 0], ny: 1 },
+  r: { h: 0, city: 0, street: 0, farm: 0, cover: 0, veg: [0, 0, 0, 0], ny: 1 },
   x: 0,
   z: 0,
   garden: false,
@@ -156,7 +156,7 @@ function treeDensity(ctx: Ctx, s: Site): number {
   const { r } = s;
   const slopeOk = smooth(clamp01((r.ny - 0.8) / 0.1));
   const treeline = 1 - smooth(clamp01((r.h - 170) / 60));
-  return (0.05 * r.veg[0] + 0.8 * forestAt(ctx, s)) * slopeOk * treeline * (1 - r.roadW) * wild(s);
+  return (0.05 * r.veg[0] + 0.8 * forestAt(ctx, s)) * slopeOk * treeline * wild(s);
 }
 
 function bushDensity(ctx: Ctx, s: Site): number {
@@ -168,7 +168,7 @@ function bushDensity(ctx: Ctx, s: Site): number {
   }
   const { r } = s;
   const slopeOk = smooth(clamp01((r.ny - 0.72) / 0.1));
-  return r.veg[2] * (0.15 + 0.85 * forestAt(ctx, s)) * 0.7 * slopeOk * (1 - r.roadW) * wild(s);
+  return r.veg[2] * (0.15 + 0.85 * forestAt(ctx, s)) * 0.7 * slopeOk * wild(s);
 }
 
 function stoneDensity(s: Site, kind: number): number {
@@ -180,7 +180,7 @@ function stoneDensity(s: Site, kind: number): number {
   if (kind === K.ROCK) {
     return (r.veg[3] + 0.35 * s.steep) * (1 - r.city) * open;
   }
-  return (0.02 + 0.5 * s.steep) * (1 - r.city) * (1 - r.roadW) * open;
+  return (0.02 + 0.5 * s.steep) * (1 - r.city) * open;
 }
 
 function sizeOf(kind: number, sr: number, steep: number): number {
@@ -253,10 +253,10 @@ function place(ctx: Ctx, rules: RuleGrid, layer: Layer, h0: number, gx: number, 
   out.push(kind, x, site.r.h, z, fx, fz, sizeOf(kind, sr, site.steep), dir & 255);
 }
 
-/** Fills `site` for a candidate point; false when nothing may grow there (water, roads, streets, plots). */
+/** Fills `site` for a candidate point; false when nothing may grow there (water, streets, plots). */
 function describe(ctx: Ctx, rules: RuleGrid, x: number, z: number): boolean {
   const r = rules.at(x, z);
-  if (r.h < WATER_LEVEL + 0.5 || r.road > 0 || r.street > 0.02) {
+  if (r.h < WATER_LEVEL + 0.5 || r.street > 0.02) {
     return false;
   }
   let use: number = USE.OPEN;

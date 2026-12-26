@@ -1,8 +1,8 @@
 // Layer "ground": height and ground fields at a world point, combining the layers in order:
 //   terrain (natural height, climate) -> districts (city weight, farmland weight from the macro distance)
-//   -> streets and lots (city.ts) -> fields (fields.ts) -> planned land (landforms.ts) -> roads.
+//   -> streets and lots (city.ts) -> fields (fields.ts) -> planned land (landforms.ts).
 // Features and scatter read the result through `sample` (directly or via the rule grid).
-import { type P2, ROAD_FALLOFF, toLattice } from '@profile-garden/core';
+import { type P2, toLattice, WATER_LEVEL } from '@profile-garden/core';
 import { type BiomeBlend, newBlend } from './biomes.ts';
 import { cityGround, cityWeight } from './city.ts';
 import type { Ctx } from './ctx.ts';
@@ -18,14 +18,11 @@ export interface Sample {
   h: number;
   /** 1 on city ground (lots, streets), fading to 0 over CITY_FADE. */
   city: number;
-  /** Paved strip of streets and roads (path texture layer). */
+  /** Paved strip of streets (path texture layer). */
   paved: number;
   /** Any street strip (paved or dirt), and its kind (-1: none). */
   street: number;
   streetKind: number;
-  /** Road surface and the road's flattening weight. */
-  road: number;
-  roadW: number;
   /** 1 inside a plot pad. */
   pad: number;
   /** Lot kind of the block under the point (LOT.NONE outside the city). */
@@ -54,8 +51,6 @@ export function newSample(): Sample {
     paved: 0,
     street: 0,
     streetKind: -1,
-    road: 0,
-    roadW: 0,
     pad: 0,
     lot: 0,
     surf: 0,
@@ -77,7 +72,9 @@ const FARM_MAX = 720;
 const CITY_MAX = 200;
 /** Farmland starts this far (macro distance) from dense blocks. */
 const FARM_MIN = 12;
-const TRACK_WIDTH = 1.4;
+/** Farmland starts this high above the water (m) and is complete one FARM_SHORE higher, so lakes keep a bare shore. */
+const FARM_DRY = 0.6;
+const FARM_SHORE = 1.5;
 
 const ms = newMacroSample();
 const lp: P2 = { x: 0, z: 0 };
@@ -109,12 +106,11 @@ export function sample(ctx: Ctx, x: number, z: number, s: Sample): Sample {
   const sp = world.spawn;
   const sd = sp ? spawnDistance(sp, x, z) : -1;
   if (near && ms.dist > FARM_MIN && s.city < 1) {
-    fields(world, x, z, ms, s, sp ? greenWeight(sp, sd) : 0);
+    fields(world, x, z, ms, s, h, sp ? greenWeight(sp, sd) : 0);
   }
   if (sp && sd >= 0) {
     spawnGround(sp, world.noise, x, z, sd, s);
   }
-  h = roads(ctx, x, z, h, s);
   s.h = Math.fround(h);
   return s;
 }
@@ -151,9 +147,13 @@ function farmWeight(world: World, x: number, z: number, m: MacroSample): number 
 const parcel = newParcel();
 const edge: NearestEdge = { d: 0, kind: 0 };
 
-/** Fields where the city and the spawn green (weight `green`) leave room: parcel, field kind, border distance and the painted surface. */
-function fields(world: World, x: number, z: number, m: MacroSample, s: Sample, green: number): void {
-  const farm = farmWeight(world, x, z, m) * (1 - s.city) * (1 - green);
+/**
+ * Fields on dry land (`h` is the height) where the city and the spawn green (weight `green`) leave room: parcel, field
+ * kind, border distance and the painted surface.
+ */
+function fields(world: World, x: number, z: number, m: MacroSample, s: Sample, h: number, green: number): void {
+  const dry = smooth(clamp01((h - WATER_LEVEL - FARM_DRY) / FARM_SHORE));
+  const farm = farmWeight(world, x, z, m) * dry * (1 - s.city) * (1 - green);
   s.farm = farm;
   if (farm <= 0.02) {
     return;
@@ -167,51 +167,8 @@ function fields(world: World, x: number, z: number, m: MacroSample, s: Sample, g
   if (s.cover >= farm) {
     return;
   }
-  if (edge.kind === EDGE.TRACK && edge.d < TRACK_WIDTH) {
-    s.surf = SURF.DIRT;
-    s.cover = farm * smooth(clamp01((TRACK_WIDTH - edge.d + s.jitter * 0.5) / 0.6));
-  } else if (fk !== FIELD.COPSE) {
+  if (fk !== FIELD.COPSE) {
     s.surf = FIELD_KINDS[fk].surface;
     s.cover = farm * smooth(clamp01((edge.d - 1.2 + s.jitter * 0.6) / 1.5));
   }
-}
-
-/** Roads flatten the ground towards their baked height, outside the city. Returns the new height. */
-function roads(ctx: Ctx, x: number, z: number, height0: number, s: Sample): number {
-  let h = height0;
-  let road = 0;
-  let roadW = 0;
-  const r = ctx.roads;
-  for (let k = 0; k < r.length; k += 7) {
-    const x0 = r[k];
-    const z0 = r[k + 1];
-    const dx = r[k + 3] - x0;
-    const dz = r[k + 4] - z0;
-    const hw = r[k + 6];
-    const reach = hw + ROAD_FALLOFF;
-    const len2 = dx * dx + dz * dz;
-    const t = clamp01(len2 > 0 ? ((x - x0) * dx + (z - z0) * dz) / len2 : 0);
-    const px = x - (x0 + dx * t);
-    const pz = z - (z0 + dz * t);
-    const d2 = px * px + pz * pz;
-    if (d2 >= reach * reach) {
-      continue;
-    }
-    const d = Math.sqrt(d2);
-    const w = smooth(clamp01(1 - (d - hw) / ROAD_FALLOFF)) * (1 - s.city);
-    const rh = r[k + 2] + (r[k + 5] - r[k + 2]) * t;
-    h = h * (1 - w) + rh * w;
-    if (d < hw + 1) {
-      road = Math.max(road, (1 - s.city) * clamp01(hw + 1 - d));
-    }
-    if (w > roadW) {
-      roadW = w;
-    }
-  }
-  s.road = road;
-  s.roadW = roadW;
-  if (road > s.paved) {
-    s.paved = road;
-  }
-  return h;
 }

@@ -8,7 +8,7 @@ export interface Biome {
   readonly m: number;
   readonly e: number;
   readonly tint: readonly [number, number, number];
-  /** Ground mix before slope, roads and plots: grass, dirt, stone. */
+  /** Ground mix before slope, streets and plots: grass, dirt, stone. */
   readonly ground: readonly [number, number, number];
   /** Scale of the hill relief. */
   readonly amp: number;

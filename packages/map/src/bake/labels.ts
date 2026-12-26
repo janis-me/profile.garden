@@ -3,7 +3,6 @@
 import type { GroupLabel } from '@profile-garden/core';
 import type { BakeInput } from './input.ts';
 import type { Cities } from './macro.ts';
-import type { Point } from './roads.ts';
 
 export interface GroupAnchors {
   groups: GroupLabel[];
@@ -62,6 +61,8 @@ export function groupLabels(input: BakeInput, plotWorld: Float64Array): GroupAnc
         parent: g.parent,
         name: g.name,
         keywords: g.keywords,
+        description: g.description,
+        adult: g.adult,
         size: count[i],
         x,
         z,
@@ -72,23 +73,21 @@ export function groupLabels(input: BakeInput, plotWorld: Float64Array): GroupAnc
   return out;
 }
 
-/** Cities with fewer plots get no ground level of their own and no road. */
+/** Cities with fewer plots get no ground level of their own. */
 const MAJOR_CITY = 300;
 const CITY_LEVEL = 1;
 
-/** The major cities, centred on their label anchors (cities of the grouping, not of the map). */
+/** The major cities (cities of the grouping, not of the map). */
 export function majorCities(input: BakeInput, labels: readonly GroupLabel[]): Cities {
   const major = new Map<number, number>();
-  const centres: Point[] = [];
   for (const g of labels) {
     if (g.level === CITY_LEVEL && g.size >= MAJOR_CITY) {
-      major.set(Number(g.id.slice(3)), centres.length);
-      centres.push([g.x, g.z]);
+      major.set(Number(g.id.slice(3)), major.size);
     }
   }
   const cityOf = new Int32Array(input.accounts);
   for (let a = 0; a < input.accounts; a++) {
     cityOf[a] = major.get(input.membership[a * 3 + CITY_LEVEL]) ?? -1;
   }
-  return { cityOf, centres };
+  return { cityOf, count: major.size };
 }

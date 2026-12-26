@@ -1,5 +1,5 @@
 // Data chunk files (contract F): each holds the block rows whose lattice rectangle lies within CHUNK_RING of the
-// chunk, the roads within reach, and the plots whose warped cell centre is inside it. So a chunk file is all that
+// chunk, and the plots whose warped cell centre is inside it. So a chunk file is all that
 // worldgen needs for the chunk, and chunk borders need no stitching.
 import {
   AXIS_X,
@@ -16,11 +16,8 @@ import {
   PAD_X,
   PAD_Z,
   type Plot,
-  ROAD_FALLOFF,
-  ROAD_HALF_WIDTH,
 } from '@profile-garden/core';
 import type { Bounds } from './layout.ts';
-import type { RoadSegment } from './roads.ts';
 
 export interface ChunkSet {
   grid: ChunkGrid;
@@ -28,13 +25,9 @@ export interface ChunkSet {
   chunks: Map<string, Chunk>;
 }
 
-/** Reach of a road segment's influence on heights, in decimeters. */
-const ROAD_REACH_DM = (ROAD_HALF_WIDTH + ROAD_FALLOFF) * 10;
-
 export function buildChunks(
   bounds: Bounds,
   rows: readonly BlockRow[],
-  roads: readonly RoadSegment[],
   plots: readonly Plot[],
   plotWorld: Float64Array,
 ): ChunkSet {
@@ -50,7 +43,7 @@ export function buildChunks(
     const key = chunkKey(cx, cz);
     let c = chunks.get(key);
     if (!c) {
-      c = { v: FORMAT_VERSION, plots: [], blocks: [], roads: [] };
+      c = { v: FORMAT_VERSION, plots: [], blocks: [] };
       chunks.set(key, c);
     }
     return c;
@@ -65,19 +58,6 @@ export function buildChunks(
       for (let cx = Math.floor(x0 / DATA_CHUNK); cx <= Math.floor(x1 / DATA_CHUNK); cx++) {
         if (inGrid(cx, cz)) {
           chunk(cx, cz).blocks.push(row);
-        }
-      }
-    }
-  }
-  for (const road of roads) {
-    const cx0 = Math.floor((Math.min(road[1], road[4]) - ROAD_REACH_DM) / 10 / DATA_CHUNK);
-    const cx1 = Math.floor((Math.max(road[1], road[4]) + ROAD_REACH_DM) / 10 / DATA_CHUNK);
-    const cz0 = Math.floor((Math.min(road[2], road[5]) - ROAD_REACH_DM) / 10 / DATA_CHUNK);
-    const cz1 = Math.floor((Math.max(road[2], road[5]) + ROAD_REACH_DM) / 10 / DATA_CHUNK);
-    for (let cz = cz0; cz <= cz1; cz++) {
-      for (let cx = cx0; cx <= cx1; cx++) {
-        if (inGrid(cx, cz)) {
-          chunk(cx, cz).roads.push(road);
         }
       }
     }

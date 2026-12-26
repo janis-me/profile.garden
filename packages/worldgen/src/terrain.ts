@@ -1,4 +1,4 @@
-// Layer "terrain": natural height and climate from the seed and the macro raster, before any city, field or road.
+// Layer "terrain": natural height and climate from the seed and the macro raster, before any city or field.
 import type { Landform, Macro } from '@profile-garden/core';
 import { type BiomeBlend, blendBiomes, newBlend } from './biomes.ts';
 import { type SpawnLandform, spawnOf } from './landforms.ts';
@@ -65,7 +65,7 @@ export function naturalWith(noise: Noise, x: number, z: number, m: MacroSample, 
 const ms = newMacroSample();
 const blend = newBlend();
 
-/** Natural terrain without city ground and roads. The bake uses it for block and road heights. */
+/** Natural terrain without city ground. The bake uses it for block heights. */
 export function natural(world: World, x: number, z: number): number {
   sampleMacro(world.macro, x, z, ms);
   const amp = climate(world, x, z, ms, blend).amp;

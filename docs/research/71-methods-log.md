@@ -70,6 +70,44 @@ This is a complete record of what the test build in 70 did: the data fetched, ev
 - **known flaw:** "top accounts" are ranked by global in-degree, not by followers inside the group. Labels therefore come from the most famous members, which can describe a minority of the group. This caused the test account's dev neighbourhood to look "French".
 - **not done:** LLM naming, sibling-aware names, and manual overrides.
 
+### Names of build `verify` (2026-12-25)
+
+- `cards.json` (920 groups) from the `cards` step: 8 anchor accounts per group by c-TF-IDF, and up to 20 sample bios.
+- **manual step:** a Claude Code agent (Opus) read the anchors with their reach and the most frequent bio words of every group, and wrote `names.json`: name, tags and one sentence. 84 regions, 218 towns and 485 neighbourhoods were named by hand; the others are the only child of their parent and share its name. The owner has not reviewed them yet.
+- **assumed:** names describe what a group follows, not who its members are. Sensitive traits were left out on purpose, and adult groups are tagged "after dark".
+- **manual step:** the `adult` flag of a group was set from its "after dark" tag: 186 of 920 groups (9 regions, the others towns and neighbourhoods).
+- **known flaw:** groups that follow almost nobody have weak cards. They are called "new gardens" or "mixed".
+- `names.json` belongs to one build, because group ids change with every grouping run.
+
+## Build `2026-12`
+
+The first build of the pipeline in `packages/map/python/garden_map/pipeline.py`, from a clean conversion of the dataset
+(without the 12 edges that were added by hand to the test build). Parameters are the defaults in code.
+
+- **decided:** candidates created a follow within 120 days and have 50 follows plus followers, or have 1,000 followers and
+  a follow within a year. 2,719,009 candidates.
+- **decided:** consent before everything else. 27,752 accounts are gone and 399,290 ask to be shown to signed-in users
+  only; nobody has opted out yet. 2,291,967 accounts have a plot.
+- **assumed:** grouping from the top down (Leiden with modularity, sizes per level from `GroupingParams`), then detached
+  pieces join the neighbourhood around them. Because of that last step some groups are smaller than the minimum size.
+- **assumed:** territories: the arrangement is cut along the regions and the pieces are moved apart, farther the less
+  the regions have in common.
+- **manual step:** names. 750 entries of the `verify` names were put into `names.json` with their anchor accounts (entries
+  with fewer than 5 known anchors were left out). About 20 names of tiny old groups did not fit and were written again, and
+  every entry now has the 20 anchors of its new group. 618 of 1,139 groups found a name there or in their parent. A Claude
+  Code agent named the other 521 from the anchors, terms and the share of adult labels. The owner has not reviewed them.
+- **manual step:** `adult` follows from the tag "after dark" (296 of 1,139 groups). The measured share of accounts with an
+  adult label was read, but is low even where the anchors are plainly adult, because few accounts label themselves.
+
+| Measure | `verify` | `2026-12` |
+| --- | --- | --- |
+| Similar accounts within 200 m / 500 m | 61 % / 76 % | 64 % / 79 % |
+| Median distance of similar accounts | 140 m | 124 m |
+| Nearest plots in the same neighbourhood | 83 % | 93 % |
+| Neighbourhood members outside its main area | 18 % | 10 % |
+| Smallest neighbourhood | 17 | 820 |
+| Regions with one city, cities with one neighbourhood | 50, 106 | 4, 8 |
+
 ## Viewer (09, 10)
 
 - Colours: the region sets the hue and the city varies hue and brightness. The image has 1 px per plot. Labels sit at the median plot position of a group. Thresholds: regions of at least 15k accounts are shown at the overview, cities of at least 2k from zoom -0.5, and neighbourhoods of at least 800 from zoom 1.5.

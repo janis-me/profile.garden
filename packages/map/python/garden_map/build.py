@@ -11,21 +11,31 @@ Layout of a build directory:
       edges.dst.i32     followed node ids
       edges.day.i16     follow day, days since 2023-01-01 UTC
       network.json      source, crawl day, counts
-    eligible.npy      contract A': int32 node ids of the accounts that get a plot
+    account_stats.npz follows, followers and last follow day of every account
+    candidates.npy    int32 node ids that pass the activity rules
+    profiles.parquet  public profile of every candidate (handle, name, bio, labels); profiles.jsonl is its download
+    eligible.npy      contract A': int32 node ids of the accounts that get a plot: candidates minus consent
+    knn.npz           nearest-neighbour graph of the similarity vectors
     similarity.npz    contract B: float32 (n, d); cosine similarity means "alike", nothing more
     membership.npz    contract C: int32 (n, 3) group ids for level 0 (region), 1 (city), 2 (neighbourhood)
     groups.parquet    contract C: id, level, parent, size, cohesion
     arrangement.npz   contract D: float64 (n, 2), unitless, longer bbox axis spans [0, 1]
     plots.npz         contract E: int32 (n, 2) lattice cells, unique
     landforms.json    contract E: land planned for the world, not for an account (the spawn green; placement.py)
-    <step>.json       parameters and metrics of each step, for the methods log
+    group-cards.json   what describes each group, for naming
+    names.json        contract L: {group id: {name, keywords, description, adult}}
+    export/           the hand-off to the TypeScript bake
+    <step>.json       key, parameters and metrics of each finished step (pipeline.py)
 """
 
 from __future__ import annotations
 
 import json
-import time
-from dataclasses import asdict, dataclass, is_dataclass
+import multiprocessing
+import os
+from collections.abc import Iterator
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +44,14 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 EPOCH = "2023-01-01"
+# Edges are read in slices of this many, so the edge list never has to fit in memory.
+EDGE_SLICE = 100_000_000
+
+
+def processes() -> ProcessPoolExecutor:
+    """A pool for work on parts of the map. Not forked, because the libraries around it have threads."""
+    context = multiprocessing.get_context("forkserver")
+    return ProcessPoolExecutor(max_workers=min(8, os.cpu_count() or 1), mp_context=context)
 
 
 class ContractError(ValueError):
@@ -47,6 +65,12 @@ class Network:
     dst: np.ndarray
     day: np.ndarray
     crawl_day: int
+
+    def edges(self) -> Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]:
+        """(follower, followed, day) in slices, in the order of the source."""
+        for a in range(0, len(self.src), EDGE_SLICE):
+            part = slice(a, a + EDGE_SLICE)
+            yield np.asarray(self.src[part]), np.asarray(self.dst[part]), np.asarray(self.day[part])
 
 
 class Build:
@@ -85,18 +109,19 @@ class Build:
     # -- aligned arrays (A', B, C, D, E) ---------------------------------------------------------------------------
     # Every array is stored with the node ids of its rows. Loading checks them against the current eligible set, so
     # a layer that reorders or drops rows fails loudly instead of silently mixing up accounts.
-    def save_eligible(self, nodes: np.ndarray) -> None:
-        np.save(self.path("eligible.npy"), nodes.astype(np.int32))
+    def save_nodes(self, name: str, nodes: np.ndarray) -> None:
+        np.save(self.path(f"{name}.npy"), nodes.astype(np.int32))
+
+    def nodes(self, name: str) -> np.ndarray:
+        return np.load(self.path(f"{name}.npy"))
 
     def eligible(self) -> np.ndarray:
-        return np.load(self.path("eligible.npy"))
+        return self.nodes("eligible")
 
     def save(self, name: str, array: np.ndarray) -> None:
         np.savez(self.path(f"{name}.npz"), nodes=self.eligible(), values=array)
 
     def load(self, name: str) -> np.ndarray:
-        if name == "eligible":
-            return self.eligible()
         with np.load(self.path(f"{name}.npz")) as f:
             if not np.array_equal(f["nodes"], self.eligible()):
                 raise ContractError(f"{name}: rows do not match the current eligible set; rerun the layer")
@@ -111,17 +136,29 @@ class Build:
     def groups(self) -> pa.Table:
         return pq.read_table(self.path("groups.parquet"))
 
-    # -- step metadata -------------------------------------------------------------------------------------------
-    def record(self, step: str, params: Any, metrics: dict[str, Any], started: float) -> None:
-        p = asdict(params) if is_dataclass(params) and not isinstance(params, type) else params
-        out = {"step": step, "params": p, "metrics": metrics, "seconds": round(time.time() - started, 1)}
-        self.path(f"{step}.json").write_text(json.dumps(out, indent=2, default=float))
+    # -- text and tables -------------------------------------------------------------------------------------------
+    def write_json(self, name: str, value: Any, indent: int | None = None) -> None:
+        """Replaces the file in one go, so a reader never sees half of it."""
+        tmp = self.path(f"{name}.tmp")
+        tmp.write_text(json.dumps(value, ensure_ascii=False, indent=indent, default=float))
+        os.replace(tmp, self.path(name))
+
+    def read_json(self, name: str) -> Any:
+        return json.loads(self.path(name).read_text())
+
+    def stats(self) -> dict[str, np.ndarray]:
+        """Per account of the network: out_deg, in_deg, last_follow_day (eligibility.py)."""
+        return dict(np.load(self.path("account_stats.npz")))
+
+    def profiles(self, columns: list[str]) -> pa.Table:
+        """Profiles aligned with the candidates."""
+        return pq.read_table(self.path("profiles.parquet"), columns=columns)
 
 
 def validate_aligned(build: Build) -> list[str]:
     """Check the contracts that exist in a build. Returns the names of the checked contracts."""
     checked = []
-    eligible = build.load("eligible")
+    eligible = build.eligible()
     n = len(eligible)
     if len(np.unique(eligible)) != n:
         raise ContractError("eligible: duplicate node ids")

@@ -27,8 +27,8 @@ const FIELD_WEIGHTS = FIELD_KINDS.map(k => k.weight);
 const FIELD_SUM = FIELD_WEIGHTS.reduce((a, w) => a + w, 0);
 
 /** Parcel border kinds. */
-export const EDGE = { HEDGE: 0, WALL: 1, TRACK: 2, OPEN: 3 } as const;
-const EDGE_WEIGHTS = [5, 2, 1.4, 1.6];
+export const EDGE = { HEDGE: 0, WALL: 1, OPEN: 2 } as const;
+const EDGE_WEIGHTS = [5, 2, 3];
 const EDGE_SUM = EDGE_WEIGHTS.reduce((a, w) => a + w, 0);
 
 /** Mean parcel column width and row depth, lattice meters. */

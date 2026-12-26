@@ -28,7 +28,7 @@ export function fieldFeatures(e: Emitter, rules: RuleGrid, lx0: number, lz0: num
       return null;
     }
     const r = rules.at(w.x, w.z);
-    const claimed = r.city > 0.05 || r.roadW > 0.2 || r.street > 0 || r.h < WATER_LEVEL + 0.4;
+    const claimed = r.city > 0.05 || r.street > 0 || r.h < WATER_LEVEL + 0.4;
     return r.farm < minFarm || claimed ? null : r;
   };
   const i0 = parcelAt(seed, lx0, lz0, parcel).i;

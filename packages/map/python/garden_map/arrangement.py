@@ -1,12 +1,11 @@
 """Contract D: a 2D arrangement where nearby points are similar accounts.
 
-openTSNE on uniform affinities of the kNN graph that grouping already built (no second neighbour search), PCA
+openTSNE on uniform affinities of the kNN graph that grouping uses too, PCA
 initialization, FFT gradients. Only placement reads the result; nothing downstream knows it came from t-SNE.
 """
 
 from __future__ import annotations
 
-import time
 from dataclasses import dataclass
 
 import numpy as np
@@ -45,10 +44,8 @@ def tsne(x: np.ndarray, adj: sp.csr_matrix, params: ArrangementParams) -> np.nda
     return normalize(np.asarray(emb, dtype=np.float64))
 
 
-def run(build: Build, params: ArrangementParams) -> np.ndarray:
-    started = time.time()
+def run(build: Build, params: ArrangementParams) -> dict:
     adj = sp.load_npz(build.path("knn.npz"))
     y = tsne(build.load("similarity"), adj, params)
     build.save("arrangement", y)
-    build.record("arrangement", params, {"points": len(y)}, started)
-    return y
+    return {"points": len(y)}

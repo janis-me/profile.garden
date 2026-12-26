@@ -1,0 +1,13 @@
+# A small world from made-up accounts: every layer that can be fake is. It proves that the layers only depend on the
+# contracts between them, and needs no network.
+fake = ["source", "profiles", "consent", "similarity", "arrangement", "grouping", "cards"]
+
+[eligibility]
+min_edges = 1
+
+[placement]
+block_points = 300
+min_territory = 400
+
+[naming]
+complete = false

@@ -43,7 +43,7 @@ export function chunkFeatures(ctx: Ctx, x0: number, z0: number, size: number, pl
     }
   }
   fieldFeatures(e, rules, x0 - MARGIN, z0 - MARGIN, x0 + size + MARGIN, z0 + size + MARGIN);
-  spawnFeatures(ctx, e, rules);
+  spawnFeatures(ctx, e);
   scatter(ctx, rules, x0, z0, size, e.out);
   return new Float32Array(e.out);
 }

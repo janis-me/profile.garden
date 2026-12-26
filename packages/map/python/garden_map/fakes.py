@@ -4,6 +4,9 @@ the test that the layers are independent (docs/architecture.md).
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
+
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -11,6 +14,29 @@ import scipy.sparse as sp
 
 from garden_map.build import Build
 from garden_map.grouping import groups_table
+from garden_map.profiles import SCHEMA as PROFILE_SCHEMA
+
+
+@dataclass(frozen=True)
+class FakeParams:
+    accounts: int = 8000
+    communities: int = 12
+    seed: int = 0
+
+
+def source(build: Build, params: FakeParams) -> dict:
+    network(build, params.accounts, params.communities, params.seed)
+    return {"accounts": params.accounts}
+
+
+def layer(make: Callable[..., None]) -> Callable[[Build, FakeParams], dict]:
+    """A fake as a pipeline step."""
+
+    def run(build: Build, params: FakeParams) -> dict:
+        make(build, seed=params.seed)
+        return {}
+
+    return run
 
 
 def network(build: Build, accounts: int, communities: int, seed: int = 0) -> None:
@@ -40,13 +66,13 @@ def network(build: Build, accounts: int, communities: int, seed: int = 0) -> Non
 
 
 def similarity(build: Build, dims: int = 16, seed: int = 0) -> None:
-    n = len(build.load("eligible"))
+    n = len(build.eligible())
     x = np.random.default_rng(seed).normal(size=(n, dims)).astype(np.float32)
     build.save("similarity", x / np.linalg.norm(x, axis=1, keepdims=True))
 
 
 def grouping(build: Build, sizes: tuple[int, int, int] = (3, 9, 27), seed: int = 0) -> None:
-    n = len(build.load("eligible"))
+    n = len(build.eligible())
     hood = np.random.default_rng(seed).integers(0, sizes[2], n)
     hood = np.unique(hood, return_inverse=True)[1]
     city = hood % sizes[1]
@@ -58,7 +84,7 @@ def grouping(build: Build, sizes: tuple[int, int, int] = (3, 9, 27), seed: int =
 
 def arrangement(build: Build, blobs: int = 6, seed: int = 0) -> None:
     """Random points in a few round blobs, so a fake world has towns with open land between them."""
-    n = len(build.load("eligible"))
+    n = len(build.eligible())
     rng = np.random.default_rng(seed)
     centres = rng.random((blobs, 2))
     spread = rng.uniform(0.03, 0.08, blobs)
@@ -66,3 +92,21 @@ def arrangement(build: Build, blobs: int = 6, seed: int = 0) -> None:
     y = centres[which] + rng.normal(size=(n, 2)) * spread[which, None]
     y -= y.min(axis=0)
     build.save("arrangement", y / y.max())
+
+
+def profiles(build: Build, seed: int = 0) -> None:
+    """Made-up accounts have no profiles; the handles say which community they come from."""
+    truth = np.load(build.path("fake_truth.npy"))
+    nodes = build.nodes("candidates")
+    rows = [
+        {"did": did, "handle": f"a{n}.c{truth[n]}.test", "name": f"Account {n}", "bio": "", "labels": []}
+        for did, n in zip(build.dids(nodes), nodes.tolist(), strict=True)
+    ]
+    pq.write_table(pa.Table.from_pylist(rows, schema=PROFILE_SCHEMA), build.path("profiles.parquet"))
+
+
+def cards(build: Build, seed: int = 0) -> None:
+    """Groups of made-up accounts have nothing that describes them."""
+    g = build.groups().to_pydict()
+    rows = [{"id": gid, "parent": parent, "anchors": []} for gid, parent in zip(g["id"], g["parent"], strict=True)]
+    build.write_json("group-cards.json", rows)

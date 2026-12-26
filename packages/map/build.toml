@@ -1,0 +1,2 @@
+# The map of the public game. Everything that is not listed uses the defaults in code (the ...Params classes), which are
+# tuned for this build; the reasons are in docs/research/71-methods-log.md.

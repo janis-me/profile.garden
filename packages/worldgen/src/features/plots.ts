@@ -16,7 +16,7 @@ import {
 import { cellHeight, homesteadPlowed, streetSurface } from '../city.ts';
 import type { Ctx } from '../ctx.ts';
 import { CUSTOM_STRIDE, type CustomPlot, cellKey } from '../custom.ts';
-import { FEATURE_KINDS, K } from '../kinds.ts';
+import { BORDER_HEIGHT, FEATURE_KINDS, K } from '../kinds.ts';
 import { LOT } from '../lots.ts';
 import { commonsFeatures } from './commons.ts';
 import type { Emitter } from './emitter.ts';
@@ -76,12 +76,12 @@ export function plotFeatures(
 function border(h: number): [kind: number, height: number] {
   const style = (h >>> 24) % 10;
   if (style < 4) {
-    return [K.FENCE, 1.1];
+    return [K.FENCE, BORDER_HEIGHT.fence];
   }
   if (style < 7) {
-    return [K.HEDGE, 0.9 + ((h >>> 3) & 3) * 0.15];
+    return [K.HEDGE, BORDER_HEIGHT.hedge + (((h >>> 3) & 3) - 1) * 0.12];
   }
-  return [K.WALL, 0.45];
+  return [K.WALL, BORDER_HEIGHT.wall];
 }
 
 /**

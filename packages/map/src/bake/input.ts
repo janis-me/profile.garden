@@ -20,6 +20,8 @@ const groupSchema = z.object({
   size: z.number().int().nonnegative(),
   name: z.string(),
   keywords: z.array(z.string()),
+  description: z.string(),
+  adult: z.boolean(),
 });
 type GroupRow = z.infer<typeof groupSchema>;
 

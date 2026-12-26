@@ -9,8 +9,6 @@ export const RULE_STEP = 4;
 export interface Rules {
   h: number;
   city: number;
-  road: number;
-  roadW: number;
   street: number;
   farm: number;
   cover: number;
@@ -19,8 +17,8 @@ export interface Rules {
   ny: number;
 }
 
-/** Fields per grid point: h, city, road, roadW, street, farm, cover, veg (4), normal y. */
-const F = 12;
+/** Fields per grid point: h, city, street, farm, cover, veg (4), normal y. */
+const F = 10;
 
 export class RuleGrid {
   private readonly g: Float64Array;
@@ -28,8 +26,6 @@ export class RuleGrid {
   private readonly out: Rules = {
     h: 0,
     city: 0,
-    road: 0,
-    roadW: 0,
     street: 0,
     farm: 0,
     cover: 0,
@@ -54,15 +50,13 @@ export class RuleGrid {
         const o = (j * n + i) * F;
         g[o] = s.h;
         g[o + 1] = s.city;
-        g[o + 2] = s.road;
-        g[o + 3] = s.roadW;
-        g[o + 4] = Math.max(s.street, s.paved);
-        g[o + 5] = s.farm;
-        g[o + 6] = s.cover;
-        g[o + 7] = s.blend.veg[0];
-        g[o + 8] = s.blend.veg[1];
-        g[o + 9] = s.blend.veg[2];
-        g[o + 10] = s.blend.veg[3];
+        g[o + 2] = Math.max(s.street, s.paved);
+        g[o + 3] = s.farm;
+        g[o + 4] = s.cover;
+        g[o + 5] = s.blend.veg[0];
+        g[o + 6] = s.blend.veg[1];
+        g[o + 7] = s.blend.veg[2];
+        g[o + 8] = s.blend.veg[3];
       }
     }
     for (let j = 0; j < n; j++) {
@@ -73,7 +67,7 @@ export class RuleGrid {
         const jr = Math.min(j + 1, n - 1);
         const nx = (g[(j * n + il) * F] - g[(j * n + ir) * F]) / ((ir - il) * RULE_STEP);
         const nz = (g[(jl * n + i) * F] - g[(jr * n + i) * F]) / ((jr - jl) * RULE_STEP);
-        g[(j * n + i) * F + 11] = 1 / Math.sqrt(nx * nx + 1 + nz * nz);
+        g[(j * n + i) * F + 9] = 1 / Math.sqrt(nx * nx + 1 + nz * nz);
       }
     }
   }
@@ -99,16 +93,14 @@ export class RuleGrid {
     const r = this.out;
     r.h = v(0);
     r.city = v(1);
-    r.road = v(2);
-    r.roadW = v(3);
-    r.street = v(4);
-    r.farm = v(5);
-    r.cover = v(6);
-    r.veg[0] = v(7);
-    r.veg[1] = v(8);
-    r.veg[2] = v(9);
-    r.veg[3] = v(10);
-    r.ny = v(11);
+    r.street = v(2);
+    r.farm = v(3);
+    r.cover = v(4);
+    r.veg[0] = v(5);
+    r.veg[1] = v(6);
+    r.veg[2] = v(7);
+    r.veg[3] = v(8);
+    r.ny = v(9);
     return r;
   }
 }

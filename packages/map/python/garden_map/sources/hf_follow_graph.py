@@ -9,8 +9,8 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
-import time
 import urllib.request
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -28,6 +28,12 @@ ATTRIBUTION = "Follow graph: ArtaQuest Foundation, bluesky-follow-graph (CC BY 4
 CRAWL_DAY = 1414
 EPOCH_US = 1672531200 * 1_000_000
 US_PER_DAY = 86_400 * 1_000_000
+
+
+@dataclass(frozen=True)
+class SourceParams:
+    # Folder of the raw dataset (60 GB), shared by all builds; relative to packages/map.
+    raw: str = "data/sources/bluesky-follow-graph"
 
 
 def _remote_files() -> dict[str, tuple[int, str | None]]:
@@ -71,9 +77,14 @@ def download(target: Path) -> None:
         print(f"ok {rel}", flush=True)
 
 
-def convert(source: Path, build: Build) -> None:
+def run(build: Build, params: SourceParams) -> dict:
+    raw = Path(params.raw)
+    download(raw)
+    return convert(raw, build)
+
+
+def convert(source: Path, build: Build) -> dict:
     """CSV chunks -> contract A. Edges keep the dataset order (sorted by creation time)."""
-    started = time.time()
     meta = json.loads((source / "graph_meta.json").read_text())
     out = build.network_dir
 
@@ -118,5 +129,5 @@ def convert(source: Path, build: Build) -> None:
         accounts=len(full),
         edges=rows,
         crawl_day=CRAWL_DAY,
-        converted_seconds=round(time.time() - started),
     )
+    return {"accounts": len(full), "edges": rows}

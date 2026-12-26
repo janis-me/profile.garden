@@ -1,7 +1,7 @@
 // Layer "landforms": land that placement planned for the world rather than for an account (manifest `landforms`).
 // The spawn is the gathering place: a green around a paved plaza with a fountain, ringed by a worn path. The bake
-// calms the terrain under it and leads the country roads to its centre; this layer paints the ground, scatter keeps
-// the green open, and features/spawn.ts places its props.
+// calms the terrain under it; this layer paints the ground, scatter keeps the green open, and
+// features/spawn.ts places its props.
 import type { Landform, P2 } from '@profile-garden/core';
 import { clamp01, smooth } from './math.ts';
 import type { Noise } from './noise.ts';

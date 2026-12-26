@@ -6,7 +6,7 @@
   "scripts": {
     "map": "uv run garden-map",
     "bake": "node src/cli/bake.ts",
-    "fixture": "uv run garden-map data/builds/fixture fake-network --accounts 8000 && uv run garden-map data/builds/fixture eligibility --min-edges 1 && uv run garden-map data/builds/fixture fake-layers && uv run garden-map data/builds/fixture placement --block-points 300 && uv run garden-map data/builds/fixture export && node src/cli/bake.ts data/builds/fixture/export ../../apps/game/public/snapshot-fixture --version fixture",
+    "fixture": "uv run garden-map data/builds/fixture --config fixture.toml run && node src/cli/bake.ts data/builds/fixture/export ../../apps/game/public/snapshot-fixture --version fixture",
     "typecheck": "tsc --noEmit",
     "test:py": "uv run pytest",
     "lint:py": "uv run ruff check && uv run ruff format --check"
