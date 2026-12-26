@@ -21,7 +21,7 @@ interface UiStore {
   dialog: (() => void) | null;
   /** The mouse turns the camera (pointer lock): the cursor is hidden and the plot card is used by its keys. */
   looking: boolean;
-  /** The map moves the camera (map/MapCamera.tsx): the player stands still and does not steer it. */
+  /** The map or the photo mode moves the camera (MapCamera.tsx, PhotoCamera.tsx): the player stands still and does not steer it. */
   cameraTaken: boolean;
   /** A message at the top of the screen; `n` restarts its timer when the same text comes again. */
   notice: { text: string; n: number } | null;

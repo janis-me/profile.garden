@@ -65,6 +65,8 @@ export interface Prefs {
   quality: Quality;
   /** A built-in gardener (avatar/gardeners.ts), or null for the account's own character where it has one. */
   character: string | null;
+  /** Off silences everything at once; the volume stays as it was. */
+  sound: boolean;
   /** Loudness of the sounds, 0 to 1. */
   volume: number;
   debug: DebugPrefs;
@@ -78,6 +80,7 @@ interface PrefsStore extends Prefs {
   setViewDistance(meters: number): void;
   setQuality(quality: Quality): void;
   setCharacter(character: string | null): void;
+  setSound(on: boolean): void;
   setVolume(volume: number): void;
   setDebug(flag: DebugFlag, on: boolean): void;
 }
@@ -91,6 +94,7 @@ const DEFAULT_PREFS: Prefs = {
   viewDistance: VIEW_DISTANCE.default,
   quality: 'high',
   character: null,
+  sound: true,
   volume: 0.6,
   debug: { stats: false, colliders: false },
 };
@@ -127,6 +131,7 @@ export const usePrefs = create<PrefsStore>()(
         setViewDistance: m => choose({ viewDistance: clampView(m) }),
         setQuality: quality => choose({ quality }),
         setCharacter: character => choose({ character }),
+        setSound: sound => choose({ sound }),
         setVolume: volume => choose({ volume: clampVolume(volume) }),
         setDebug: (flag, on) => choose({ debug: { ...get().debug, [flag]: on } }),
       };
@@ -159,6 +164,9 @@ export function cleanPrefs(stored: unknown): Partial<Prefs> {
   }
   if (typeof s.character === 'string') {
     out.character = s.character;
+  }
+  if (typeof s.sound === 'boolean') {
+    out.sound = s.sound;
   }
   if (typeof s.volume === 'number' && Number.isFinite(s.volume)) {
     out.volume = clampVolume(s.volume);

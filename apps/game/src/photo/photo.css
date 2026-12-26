@@ -1,0 +1,199 @@
+/* The photo mode and the window that shares the picture. */
+@layer app {
+  /* only the controls take touches; the rest moves the camera */
+  .photo {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-panel);
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .photo :is(.ui-panel, .photo__bar > *) {
+    pointer-events: auto;
+  }
+
+  .photo__frame {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    outline: 2px solid var(--color-paper);
+    box-shadow: 0 0 0 200vmax rgb(43 28 14 / 45%);
+    transform: translate(-50%, -50%);
+    transition:
+      width var(--fade),
+      height var(--fade);
+  }
+
+  /* the same place and size as in the picture (take.ts) */
+  .photo__mark {
+    --o: calc(var(--mark) * 0.05);
+
+    position: absolute;
+    right: calc(var(--mark) * 0.6);
+    bottom: calc(var(--mark) * 0.6);
+    font: var(--mark) / 0.6 var(--font-title);
+    color: var(--color-paper);
+    text-shadow:
+      0 var(--o) 0 var(--color-wood-dark),
+      0 calc(-1 * var(--o)) 0 var(--color-wood-dark),
+      var(--o) 0 0 var(--color-wood-dark),
+      calc(-1 * var(--o)) 0 0 var(--color-wood-dark),
+      0 calc(2 * var(--o)) 0 var(--color-wood-dark);
+  }
+
+  .photo__bar {
+    position: absolute;
+    bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    transform: translateX(-50%);
+  }
+
+  .photo__shutter {
+    min-width: 96px;
+    min-height: 72px;
+  }
+
+  .photo__last {
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    background: var(--color-paper);
+    border: 0;
+    box-shadow: var(--outline);
+    cursor: pointer;
+  }
+
+  .photo__last img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .photo__options {
+    position: absolute;
+    top: var(--space-4);
+    right: calc(var(--space-4) + env(safe-area-inset-right));
+    width: 300px;
+    max-height: calc(100% - 2 * var(--space-4));
+  }
+
+  .photo__flash {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+  }
+
+  .share__picture {
+    display: block;
+    align-self: center;
+    justify-self: center;
+    max-width: 100%;
+    max-height: 46vh;
+  }
+
+  /* what is written about it has to fit on the screen too */
+  .share:has(form, textarea) .share__picture {
+    max-height: 20vh;
+  }
+
+  .share__left {
+    color: var(--color-ink-muted);
+  }
+
+  .share__left[data-over] {
+    color: var(--color-error);
+  }
+
+  .share__post {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    background: #fffaea;
+    box-shadow: inset 0 0 0 var(--px) var(--color-paper-line);
+  }
+
+  .share__author {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .share__handle {
+    overflow: hidden;
+    color: var(--color-ink-muted);
+    text-overflow: ellipsis;
+  }
+
+  .share__text {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .share__link {
+    color: var(--color-focus);
+  }
+
+  /* an upright phone: the options are a sheet above the buttons */
+  @media (max-width: 600px) {
+    .photo__options {
+      top: auto;
+      right: var(--space-2);
+      bottom: calc(100px + env(safe-area-inset-bottom));
+      left: var(--space-2);
+      width: auto;
+    }
+
+    /* two columns, so more of the frame stays in sight */
+    .photo__options > .ui-panel__body {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-2) var(--space-3);
+      padding: var(--space-3);
+    }
+
+    .photo__options :is(.ui-choice, .ui-row) {
+      grid-column: 1 / -1;
+    }
+
+    .photo__options .ui-toggle {
+      padding-right: 0;
+      padding-left: 0;
+    }
+  }
+
+  /* a phone held sideways: the buttons are beside the frame (FLAT_SCREEN in frame.ts) */
+  @media (max-height: 499px) {
+    .photo__bar {
+      right: calc(var(--space-2) + env(safe-area-inset-right));
+      bottom: 50%;
+      left: auto;
+      flex-direction: column;
+      transform: translateY(50%);
+    }
+
+    .photo__shutter {
+      min-width: 80px;
+    }
+
+    .photo__options {
+      right: auto;
+      left: calc(var(--space-2) + env(safe-area-inset-left));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .photo__frame {
+      transition: none;
+    }
+
+    .photo__flash {
+      background: rgb(43 28 14 / 45%);
+    }
+  }
+}

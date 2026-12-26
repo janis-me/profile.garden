@@ -143,13 +143,15 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
   steps, landings and the sounds of the screen are CC0 recordings from `@profile-garden/assets`. `sound/effects.ts`
   says what each effect is made of, `sound/footing.ts` what the player stands on (from the control map of the chunk),
   and `sound/useScreenSounds.ts` derives the sounds of buttons, windows and the editor from their state.
+  One switch (N, the menu, the settings) turns everything off: then no sound file is loaded and the audio context is
+  not created, or suspended (`allowed` in `sound/engine.ts`).
 - Character: ecctrl with Rapier, a capsule as high as the figure, jumping, a first-person toggle. ecctrl 2.0.2 does not read drei
   `KeyboardControls`, so the movement is forwarded to `setMovement` every frame, with our own forward direction
   (the camera's may be the map's). A teleport moves the body; the `<Ecctrl>` component must not be mounted again for
   it, because that broke the Rapier world.
 - Camera: one `CameraControls` for walking, flying, the plot editor and the map (`player/camera.ts`), so every change
-  of mode is a glide. The map takes it over with `cameraTaken`.
-- Keys: E is the main action, F the second, B or Esc go back, M is the map (`player/keys.ts`). They mean the same
+  of mode is a glide. The map and the photo mode take it over with `cameraTaken`.
+- Keys: E is the main action, F the second, B or Esc go back, M is the map, P the camera, N the sound (`player/keys.ts`). They mean the same
   everywhere, including the editor.
 - Skateboard (R): other values for ecctrl (`ON_BOARD` in `player/Walker.tsx`: up to 13 m/s, slow to speed up and to
   stop) and another pose. What a character does is a small `Pose` (speed, climb, grounded, riding, turn, a count of
@@ -164,6 +166,16 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
   gate post is the same as on a desktop, but smaller, and its rows are buttons without key hints. The view turns to
   where the stick points while the player walks, so one thumb is enough; a second finger, or standing still, leaves
   it to the player. The plot editor is a sheet at the bottom of an upright phone.
+- Photo mode (`src/photo`): a full-screen window like the map, with its own limits for the camera (`limits.ts`). A
+  picture is one extra frame at a fixed size through the same post-processing, whatever the resolution of the game is
+  at that moment. `look/capture.ts` draws it and reads the canvas in the same task, so it is never shown. The reader
+  has to encode the canvas (`toBlob`, `toDataURL`): `drawImage` from a WebGPU canvas gave an empty picture in headless
+  Chromium.
+- Sharing a picture: `photo/targets.ts` lists where it can go; a new place is one entry there. Posting on Bluesky needs
+  `POST_SCOPE` (`plot/auth.ts`), which is not part of the normal sign-in: the player is asked for it at the first post,
+  and the picture and its text wait in IndexedDB until the browser comes back (`photo/pending.ts`). A session with more
+  permissions than the game needs is kept. The client metadata of a release must list `CLIENT_SCOPE`.
+- Feedback goes out by the player's own mail program (`app/feedback.ts`), because there is no server for it.
 - Plain HTTP (the dev server opened from a phone on the local network): browsers have no Web Locks and no WebGPU
   there. The game runs on WebGL2 and without sign-in (`canSignIn` in `plot/auth.ts`).
 - Sizes: characters are 1.5 m high (`avatar/size.ts`). They are drawn like children, 0.6 times as wide as high, so

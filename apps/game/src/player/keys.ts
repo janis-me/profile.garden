@@ -1,5 +1,5 @@
 // The keys of the game. The roles are the same everywhere: E does the main thing, F the second one, B goes back (Esc
-// too), M is the map; while walking, R takes the skateboard and G says hello. Movement keys go through drei's KeyboardControls (App.tsx).
+// too), M is the map, P takes a picture, N turns the sounds off; while walking, R takes the skateboard and G says hello. Movement keys go through drei's KeyboardControls (App.tsx).
 
 /** `KeyboardEvent.code` of each role. */
 export const KEYS = {
@@ -9,6 +9,8 @@ export const KEYS = {
   map: 'KeyM',
   board: 'KeyR',
   greet: 'KeyG',
+  photo: 'KeyP',
+  sound: 'KeyN',
 } as const;
 
 export const MOVE_KEYS = [

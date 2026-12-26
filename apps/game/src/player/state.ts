@@ -18,6 +18,8 @@ export interface PlayerState {
   launch: number | null;
   /** A requested jump to a ground position; the active controller moves there and clears it. */
   teleport: { x: number; y: number; z: number; heading: number } | null;
+  /** A requested turn of the standing character to a heading; the walker does it and clears it. */
+  face: number | null;
 }
 
 /** The fly camera hovers this high above the ground at the start and after a teleport (m). */
@@ -32,6 +34,7 @@ export const createPlayerState = (x: number, y: number, z: number): PlayerState 
   pose: standing(),
   launch: null,
   teleport: null,
+  face: null,
 });
 
 /** Whether keyboard input belongs to a text field rather than to movement. */

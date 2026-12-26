@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { MapOverlay } from '../map/MapOverlay.tsx';
+import { PhotoOverlay } from '../photo/PhotoOverlay.tsx';
+import { usePendingShare } from '../photo/pending.ts';
 import { TouchControls } from '../player/TouchControls.tsx';
 import { EditPanel } from '../plot/EditPanel.tsx';
 import { PlotCard } from '../plot/PlotCard.tsx';
@@ -28,6 +30,7 @@ export function Hud({ game, stats, webgl }: { game: Game; stats: FrameStats; web
   const touch = useTouch();
   const lookHint = useUi(s => !(s.looking || s.dialog));
   useWindowKeys(!editing);
+  usePendingShare();
   useEffect(() => {
     if (game.note !== null) {
       notify(game.note);
@@ -55,7 +58,8 @@ export function Hud({ game, stats, webgl }: { game: Game; stats: FrameStats; web
           <PlotCard profiles={game.profiles} characters={game.characters} editor={game.editor} />
           {lookHint && !touch ? (
             <p className="sign look-hint">
-              Click to look around <Kbd>R</Kbd> Skateboard <Kbd>G</Kbd> Hello <Kbd>M</Kbd> Map <Kbd>Esc</Kbd> Menu
+              Click to look around <Kbd>R</Kbd> Skateboard <Kbd>G</Kbd> Hello <Kbd>M</Kbd> Map <Kbd>P</Kbd> Camera{' '}
+              <Kbd>Esc</Kbd> Menu
             </p>
           ) : null}
         </>
@@ -65,7 +69,8 @@ export function Hud({ game, stats, webgl }: { game: Game; stats: FrameStats; web
       ) : (
         <>
           <MapOverlay game={game} />
-          <Windows game={game} />
+          <PhotoOverlay game={game} />
+          <Windows game={game} stats={stats} />
         </>
       )}
       <EditPanel editor={game.editor} geoms={game.items} forceWebGL={webgl} />

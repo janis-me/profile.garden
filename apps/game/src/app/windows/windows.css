@@ -134,6 +134,19 @@
     margin: 0;
   }
 
+  .form {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+
+  /* long lines without spaces, such as a browser's name for itself */
+  .form .ui-toggle__hint {
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+
   .plain-list {
     display: grid;
     gap: var(--space-2);
