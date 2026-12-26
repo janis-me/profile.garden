@@ -41,12 +41,13 @@ interface EdgeRule {
  * - cylinder, box: scaled by the instance scale
  * - ball: centred `lift` above the base
  * - wall (edge kinds): a box along the edge, as high as the instance
+ * - kerb (edge kinds): a wall that a character walks up and over, because its foot slopes out on every side
  */
 export type Solid =
   | { shape: 'cylinder'; radius: number; height: number }
   | { shape: 'ball'; radius: number; lift: number }
   | { shape: 'box'; size: readonly [x: number, y: number, z: number] }
-  | { shape: 'wall'; thickness: number };
+  | { shape: 'wall' | 'kerb'; thickness: number };
 
 export interface Placement {
   rule: PointRule | EdgeRule;
@@ -56,16 +57,16 @@ export interface Placement {
   variantOf: (variant: number) => number;
   /** Brightness variation by up to +-amount/2 (0: none). */
   shade: number;
-  /** What the player bumps into near them; null or absent: they walk through it (plants, ponds). */
-  solid?: (variant: number) => Solid | null;
+  /** What the player bumps into near them; absent: they walk through it (plants, ponds). */
+  solid?: (variant: number) => readonly Solid[];
 }
 
-const point = (base: PointRule['base'], variants = 1, shade = 0.25, solid?: Solid): Placement => ({
+const point = (base: PointRule['base'], variants = 1, shade = 0.25, ...solid: Solid[]): Placement => ({
   rule: { shape: 'point', base },
   variants,
   variantOf: v => v % variants,
   shade,
-  ...(solid && { solid: () => solid }),
+  ...(solid.length > 0 && { solid: () => solid }),
 });
 
 const cylinder = (radius: number, height: number): Solid => ({ shape: 'cylinder', radius, height });
@@ -87,7 +88,8 @@ export const PLACEMENTS: Readonly<Record<FeatureKindName, Placement>> = {
   plot_anchor: point('given', 1, 0),
   lamp: point('ground', 1, 0, cylinder(0.12, 4)),
   bench: point('ground', 1, 0, box(0.6, 0.9, 2.2)),
-  fountain: point('given', 1, 0, cylinder(3.2, 0.6)),
+  // the basin, and the falling water with the bowl on top of it
+  fountain: point('given', 1, 0, cylinder(3.2, 0.6), cylinder(1.1, 2.7)),
   pond: { rule: { shape: 'point', base: 'given', stretch: true }, variants: 1, variantOf: () => 0, shade: 0 },
   barn: point('ground', 1, 0.15, box(14, 6, 9)),
   shed: point('ground', 1, 0.2, box(3.2, 2.4, 2.4)),
@@ -114,14 +116,14 @@ export const PLACEMENTS: Readonly<Record<FeatureKindName, Placement>> = {
     // a third of the fences are painted white; fences a player painted (negative variants) start from white too
     variantOf: v => (v < 0 || v % 3 === 0 ? 1 : 0),
     shade: 0.2,
-    solid: () => wall(0.18),
+    solid: () => [wall(0.18)],
   },
   hedge: {
     rule: { shape: 'edge', follow: v => v === FIELD_HEDGE, postSpacing: 0 },
     variants: 2,
     variantOf: v => (v === FIELD_HEDGE ? 1 : 0),
     shade: 0.15,
-    solid: v => wall(v === FIELD_HEDGE ? 1.4 : 0.7),
+    solid: v => [wall(v === FIELD_HEDGE ? 1.4 : 0.7)],
   },
   wall: {
     rule: { shape: 'edge', follow: v => v === FIELD_WALL, postSpacing: 0 },
@@ -133,8 +135,9 @@ export const PLACEMENTS: Readonly<Record<FeatureKindName, Placement>> = {
       return v === FIELD_WALL ? 2 : 0;
     },
     shade: 0.1,
-    // retaining walls run along the terrace edge, gate included: the ramp of the ground is the way up
-    solid: v => (v === RETAINING_WALL ? null : wall(v === FIELD_WALL ? 0.7 : 0.44)),
+    // Retaining walls run along the whole edge of a terrace, across its gate too. The step is about half a metre
+    // everywhere, so a kerb is the way in and out.
+    solid: v => (v === RETAINING_WALL ? [{ shape: 'kerb', thickness: 0.6 }] : [wall(v === FIELD_WALL ? 0.7 : 0.44)]),
   },
 };
 

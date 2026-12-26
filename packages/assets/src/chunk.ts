@@ -11,7 +11,7 @@ import {
   STRIDE,
   type World,
 } from '@profile-garden/worldgen';
-import { type Ground, PLACEMENTS, type Placement, stampFeatures } from './placement.ts';
+import { type Ground, PLACEMENTS, type Placement, type Solid, stampFeatures } from './placement.ts';
 import { MeshWriter, type TemplateSet } from './template.ts';
 import { LODS, surfaceHeight, type TerrainMesh, terrainMesh } from './terrain.ts';
 
@@ -45,7 +45,8 @@ export interface ChunkMesh {
   heightfield: Float32Array | null;
   /**
    * LOD 0 only: the physics shapes of the props, SOLID_STRIDE floats each: shape (SOLID), centre x, y, z, then
-   * cylinder: radius, half height; ball: radius; box: half extents x, y, z and the rotation about +y (rad).
+   * cylinder: radius, half height; ball: radius; box: half extents x, y, z and the rotation about +y (rad); kerb: the
+   * same as a box for its top, while its foot is KERB_FOOT wider on every side.
    */
   solids: Float32Array;
   stats: { instances: number; triangles: number };
@@ -54,7 +55,9 @@ export interface ChunkMesh {
 const PLACEMENT_BY_KIND = FEATURE_KINDS.map(k => PLACEMENTS[k.name]);
 
 export const SOLID_STRIDE = 8;
-export const SOLID = { CYLINDER: 0, BALL: 1, BOX: 2 } as const;
+export const SOLID = { CYLINDER: 0, BALL: 1, BOX: 2, KERB: 3 } as const;
+/** How far the foot of a kerb reaches out (m): a toe that touches the stone is already on its way up. */
+export const KERB_FOOT = 0.5;
 
 export function buildChunk(
   world: World,
@@ -98,7 +101,7 @@ export function buildChunk(
       }
     }
     if (lod === 0) {
-      addSolid(solids, PLACEMENT_BY_KIND[kind], inst, k, worldGround);
+      addSolids(solids, PLACEMENT_BY_KIND[kind], inst, k, worldGround);
     }
   }
   return {
@@ -114,13 +117,21 @@ export function buildChunk(
   };
 }
 
-/** The physics shape of instance k (world coordinates) as one row of `solids`. */
-function addSolid(out: number[], placement: Placement, inst: Float32Array, k: number, ground: Ground): void {
-  const solid = placement.solid?.(inst[k + 7]);
-  if (!solid) {
-    return;
+/** The physics shapes of instance k (world coordinates), one row of `solids` each. */
+function addSolids(out: number[], placement: Placement, inst: Float32Array, k: number, ground: Ground): void {
+  for (const solid of placement.solid?.(inst[k + 7]) ?? []) {
+    addSolid(out, solid, placement.rule, inst, k, ground);
   }
-  const { rule } = placement;
+}
+
+function addSolid(
+  out: number[],
+  solid: Solid,
+  rule: Placement['rule'],
+  inst: Float32Array,
+  k: number,
+  ground: Ground,
+): void {
   const x = inst[k + 1];
   const z = inst[k + 3];
   const ax = inst[k + 4];
@@ -129,7 +140,7 @@ function addSolid(out: number[], placement: Placement, inst: Float32Array, k: nu
   // Rapier turns local +x to (cos a, 0, -sin a) for a rotation a about +y
   const yaw = Math.atan2(-az, ax);
   if (rule.shape === 'edge') {
-    if (solid.shape !== 'wall') {
+    if (solid.shape !== 'wall' && solid.shape !== 'kerb') {
       return;
     }
     const follow = rule.follow(inst[k + 7]);
@@ -138,7 +149,8 @@ function addSolid(out: number[], placement: Placement, inst: Float32Array, k: nu
     const base = Math.min(ya, yb);
     const half = (scale + Math.abs(ya - yb)) / 2;
     const len = Math.hypot(ax, az);
-    out.push(SOLID.BOX, x + ax / 2, base + half, z + az / 2, len / 2, half, solid.thickness / 2, yaw);
+    const shape = solid.shape === 'kerb' ? SOLID.KERB : SOLID.BOX;
+    out.push(shape, x + ax / 2, base + half, z + az / 2, len / 2, half, solid.thickness / 2, yaw);
     return;
   }
   const y = rule.base === 'ground' ? ground(x, z) : inst[k + 2];

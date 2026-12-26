@@ -1,4 +1,4 @@
-import { type Chunk, encodeElev, FORMAT_VERSION, type Macro, RENDER_CHUNK } from '@profile-garden/core';
+import { CELL, type Chunk, encodeElev, FORMAT_VERSION, type Macro, RENDER_CHUNK } from '@profile-garden/core';
 import { cellKey, createWorld, FEATURE_KINDS, K, paintedVariant, SURF } from '@profile-garden/worldgen';
 import { describe, expect, it } from 'vitest';
 import { buildChunk, SOLID, SOLID_STRIDE, transferables } from '../src/chunk.ts';
@@ -181,7 +181,8 @@ describe('placement', () => {
   });
 });
 
-function flatWorld() {
+/** Ground that rises by `rise` metres per raster cell towards +x. */
+function flatWorld(rise = 0) {
   const width = 16;
   const n = width * width;
   const macro: Macro = {
@@ -190,7 +191,7 @@ function flatWorld() {
     cell: 72,
     originX: -576,
     originZ: -576,
-    baseDm: new Uint16Array(n).fill(encodeElev(40)),
+    baseDm: Uint16Array.from({ length: n }, (_, i) => encodeElev(40 + rise * ((i % width) - width / 2))),
     dist: new Uint8Array(n),
     hill: new Uint8Array(n).fill(60),
     mtn: new Uint8Array(n),
@@ -237,6 +238,22 @@ describe('buildChunk', () => {
       expect(hy).toBeGreaterThan(0);
       expect(hz).toBeGreaterThan(0);
       expect(y).toBeGreaterThan(hy);
+    }
+  });
+
+  it('gives the retaining walls of a terrace a kerb along every edge', () => {
+    // steep enough that every terrace stands off its streets
+    const m = buildChunk(flatWorld(4), templates, data, 0, 0, 0);
+    const kerbs = [];
+    for (let i = 0; i < m.solids.length; i += SOLID_STRIDE) {
+      if (m.solids[i] === SOLID.KERB) {
+        kerbs.push(m.solids.subarray(i, i + SOLID_STRIDE));
+      }
+    }
+    expect(kerbs.length).toBeGreaterThan(0);
+    for (const [, , , , half, height] of kerbs) {
+      expect(half).toBeCloseTo(CELL / 2, 0);
+      expect(height).toBeGreaterThan(0);
     }
   });
 
