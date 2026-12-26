@@ -1,28 +1,51 @@
 import { PLAZA_RADIUS, RING_RADIUS } from '@profile-garden/worldgen';
 import { describe, expect, it } from 'vitest';
 import { dayOf, guestsOf } from '../src/avatar/guests.ts';
-import { BALLS, obstacles, RAMP_FOOT, RAMPS, rampPoints, TRAMPOLINES } from '../src/playground/layout.ts';
+import {
+  BALLS,
+  matUnder,
+  obstacles,
+  RAMP_FOOT,
+  RAMPS,
+  RIM,
+  rampPoints,
+  TRAMPOLINES,
+} from '../src/playground/layout.ts';
 
 describe('guestsOf', () => {
-  const accounts = Array.from({ length: 200 }, (_, i) => `did:plc:${i}`);
-
-  it('picks the same accounts for everybody on a day, whatever their order', () => {
+  it('has the same visitors for everybody on a day, and others on another', () => {
     const day = dayOf(Date.UTC(2026, 11, 25, 12));
-    const guests = guestsOf(accounts, day, 10);
-    expect(new Set(guests).size).toBe(10);
-    expect(guestsOf([...accounts].reverse(), day, 10)).toEqual(guests);
-    expect(guestsOf(accounts, day + 1, 10)).not.toEqual(guests);
+    const guests = guestsOf(day);
+    expect(guests.length).toBeGreaterThan(8);
+    expect(new Set(guests).size).toBe(guests.length);
+    expect(guestsOf(dayOf(Date.UTC(2026, 11, 25, 23)))).toEqual(guests);
+    const next = guestsOf(day + 1);
+    expect(new Set(next)).toEqual(new Set(guests));
+    expect(new Set(next.slice(0, 8))).not.toEqual(new Set(guests.slice(0, 8)));
+  });
+});
+
+describe('matUnder', () => {
+  const mat = TRAMPOLINES[0];
+  if (!mat) {
+    throw new Error('no trampoline');
+  }
+
+  it('is the trampoline under feet that touch it', () => {
+    expect(matUnder(mat.at, () => 0)).toBe(mat);
+    expect(matUnder(mat.at, () => -0.05)).toBe(mat);
   });
 
-  it('takes all of a short list', () => {
-    expect(new Set(guestsOf(['a', 'b'], 1, 10))).toEqual(new Set(['a', 'b']));
+  it('is nothing in the air above it, and nothing beside it', () => {
+    expect(matUnder(mat.at, () => 0.8)).toBeUndefined();
+    expect(matUnder({ x: mat.at.x + mat.radius + 0.1, z: mat.at.z }, () => 0)).toBeUndefined();
   });
 });
 
 describe('the playground', () => {
   const things = [
     ...RAMPS.map(r => ({ at: r.at, radius: Math.max(...r.profile.map(([x]) => Math.hypot(x, r.width / 2))) })),
-    ...TRAMPOLINES.map(t => ({ at: t.at, radius: t.radius + 0.25 })),
+    ...TRAMPOLINES.map(t => ({ at: t.at, radius: t.radius + RIM })),
   ];
 
   it('stands between the plaza and the old trees, off the start and off each other', () => {
