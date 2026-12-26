@@ -188,6 +188,9 @@ catalogs:
     '@atcute/oauth-browser-client':
       specifier: ^6.0.1
       version: 6.0.1
+    '@atcute/tid':
+      specifier: ^1.1.5
+      version: 1.1.5
   data:
     zod:
       specifier: ^4.6.7
@@ -408,6 +411,9 @@ importers:
       '@atcute/lexicons':
         specifier: catalog:atproto
         version: 3.0.0
+      '@atcute/tid':
+        specifier: catalog:atproto
+        version: 1.1.5
       '@profile-garden/lexicons':
         specifier: workspace:*
         version: link:../lexicons
@@ -587,6 +593,12 @@ packages:
       '@atcute/cbor': ^2.0.0
       '@atcute/cid': ^2.5.0
       '@atcute/crypto': ^3.0.0
+
+  '@atcute/tid@1.1.5':
+    resolution: {integrity: sha512-2bdeUl9xDMsyTEk46V8yRN8T12f6DHiO1G6VezVGntje9rKjwYyX+iHRwl6KvKyM3MrTFxPn4jo5KdtZ6OEsbA==}
+
+  '@atcute/time-ms@1.3.3':
+    resolution: {integrity: sha512-FeK2Xsv4ymP+PoTWtmMFuJmpxDBQsj+jNMnd/YpIm3etcIPj1YFb7DeTAG1c/Xvp8AM38MLdqUCc35/mANnBtw==}
 
   '@atcute/uint8array@1.2.1':
     resolution: {integrity: sha512-qsDY5lKIutT5FJeVOD3Au0OxqRJjEd5UKm4z7zM0kMQFX4vMKfBIEmBMDAEUpwZXlpxkvGhVZ1PEu67BG9o8cw==}
@@ -2153,6 +2165,12 @@ snapshots:
       '@atcute/crypto': 3.1.0
       '@atcute/uint8array': 1.2.1
       '@mary-ext/ds-queue': 0.1.0
+
+  '@atcute/tid@1.1.5':
+    dependencies:
+      '@atcute/time-ms': 1.3.3
+
+  '@atcute/time-ms@1.3.3': {}
 
   '@atcute/uint8array@1.2.1': {}
 

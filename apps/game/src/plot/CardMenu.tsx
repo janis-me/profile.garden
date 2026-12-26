@@ -6,7 +6,7 @@
 // also a button, for touch screens and a free cursor. The card's size follows its page with a short animation.
 import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { inputBlocked, look, useUi } from '../app/ui.ts';
-import { KEYS } from '../player/keys.ts';
+import { KEYS, keyLabel } from '../player/keys.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { Skeleton } from '../ui/Skeleton.tsx';
 import type { MenuItem, MenuPage } from './menu.ts';
@@ -26,11 +26,6 @@ const BACK: Pick<MenuItem, 'id' | 'key' | 'label' | 'symbol'> = {
   label: 'Back',
   symbol: 'back',
 };
-
-/** What a key cap shows for a `KeyboardEvent.code`. */
-function keyLabel(code: string): string {
-  return code.replace(/^Key|^Digit/, '').replace('Escape', 'Esc');
-}
 
 export function CardMenu({
   page,

@@ -106,8 +106,21 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
 - three.js with `WebGPURenderer` and its automatic WebGL2 fallback, all shaders in TSL. React Three Fiber 9 (v10 is
   in beta and not yet supported by the Rapier bindings). Post-processing uses three's own `RenderPipeline` (GTAO,
   bloom, a colour grade, SMAA), which runs on both backends; `@react-three/postprocessing` is WebGL-only and not used.
-  `?quality=low` turns off shadows, AO, bloom, grass and SMAA (FXAA instead); it is the default on touch devices.
-  In both qualities `app/governor.ts` lowers the resolution while the frame rate is low, and takes a step back when it
+  The low quality turns off shadows, AO, bloom, grass and SMAA (FXAA instead).
+- Default settings: `app/device.ts` reads a few signals (touch, the name of the GPU, processors, memory) before the
+  canvas is made. Phones, graphics inside Intel processors and small computers start with low quality and 500 m, a
+  software renderer with 250 m, everything else with high quality and 760 m. It also picks WebGL2 when WebGPU offers
+  only a software adapter, which would show nothing but the sky. Only what the player chose is saved, so a default can
+  follow the device. detect-gpu is not used: it loads benchmark tables from a CDN, knows GPUs only by their WebGL name,
+  and its last release (February 2025) is older than current GPUs.
+- The start is one timeline (`app/intro.ts`): the name over the sky, the ground, what stands on it, the player, the HUD.
+  `Intro.tsx` runs its clock and holds it until the land within 150 m is built, the playground at the start is mounted
+  and 0.15 s have passed without a slow frame, so that shaders are compiled while only the sky is seen. The game itself
+  runs from the first moment: any key, click or tap lets the rest pass in a quarter of a second. With reduced motion
+  the finished picture fades in. Two numbers in `look/reveal.ts` do the revealing: the distance at which the fog closes
+  (the fog in full is the sky below the horizon, so land appears without an edge), and how far a wave that lifts props
+  out of the ground has come. After the start the fog distance is the view distance; a longer one opens as chunks arrive.
+- In both qualities `app/governor.ts` lowers the resolution while the frame rate is low, and takes a step back when it
   did not help (a phone that saves power stays at 30 fps whatever is drawn).
 - Ground: worldgen writes a control map per chunk (two strongest of seven ground materials, their share, flags), packed
   into one atlas texture. The terrain material blends the two materials by height, with normal maps, world-space UVs
@@ -119,24 +132,29 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
   the asset components, `SURFACE` in `@profile-garden/assets`), and the prop shader draws a grain of cubes from the
   position in the world, in a few shades like the map (`look/pixels.ts`). It fades to a plain colour with distance.
   Leaves are lit as round bodies, and near crowns have a second shell with gaps (`TUFT`) for a ragged outline.
-- Water: all of it is the same see-through film with a net of light, read from one small repeating picture that is
-  computed at the start (`look/waterTexture.ts`). The sea, rivers and lakes are one flat plane with sky and glitter;
-  the blues by depth, the foam at the shore and the caustics are drawn on the ground below it, which knows its depth,
-  so no depth texture is read. Ponds and the fountain are surfaces of props over a floor of one colour. Chunks that
-  lie deep under water everywhere get a plain seabed material. All of it is in `look/water.ts`.
+- Water: all of it is the same see-through film with a net of light, sky and glitter, read from one small repeating
+  picture that is computed at the start (`look/waterTexture.ts`). The sea, rivers and lakes are one flat plane; ponds and
+  the basins of fountains and birdbaths are small surfaces (`<Water>` in the asset components), one more mesh in a chunk
+  that has some, and none far away. The blues by depth, the foam at the edge and the caustics are drawn on what lies
+  below, which knows its depth, so no depth texture is read: the ground from its height, or in a pond from the fourth tint
+  byte (worldgen digs the basin and says how high the water stands, `TerrainGrid.pond`), and the stone of a basin
+  (`<Basin>`, `SURFACE.BASIN`) from its vertices. Chunks that lie deep under water everywhere get a plain seabed
+  material. All of it is in `look/water.ts`.
 - No noise functions in shaders that fill the screen (ground, water, sky, props): they were most of the frame time on
   a weak GPU. The noise is computed once into small repeating textures (`look/tileable.ts`).
 - Sound: Web Audio, started by the first click or key. Loops (wind, water, wheels) and most effects are made in code;
   steps, landings and the sounds of the screen are CC0 recordings from `@profile-garden/assets`. `sound/effects.ts`
   says what each effect is made of, `sound/footing.ts` what the player stands on (from the control map of the chunk),
   and `sound/useScreenSounds.ts` derives the sounds of buttons, windows and the editor from their state.
+  One switch (N, or the settings) turns everything off: then no sound file is loaded and the audio context is
+  not created, or suspended (`allowed` in `sound/engine.ts`).
 - Character: ecctrl with Rapier, a capsule as high as the figure, jumping, a first-person toggle. ecctrl 2.0.2 does not read drei
   `KeyboardControls`, so the movement is forwarded to `setMovement` every frame, with our own forward direction
   (the camera's may be the map's). A teleport moves the body; the `<Ecctrl>` component must not be mounted again for
   it, because that broke the Rapier world.
 - Camera: one `CameraControls` for walking, flying, the plot editor and the map (`player/camera.ts`), so every change
-  of mode is a glide. The map takes it over with `cameraTaken`.
-- Keys: E is the main action, F the second, B or Esc go back, M is the map (`player/keys.ts`). They mean the same
+  of mode is a glide. The map and the photo mode take it over with `cameraTaken`.
+- Keys: E is the main action, F the second, B or Esc go back, M is the map, P the camera, N the sound (`player/keys.ts`). They mean the same
   everywhere, including the editor.
 - Skateboard (R): other values for ecctrl (`ON_BOARD` in `player/Walker.tsx`: up to 13 m/s, slow to speed up and to
   stop) and another pose. What a character does is a small `Pose` (speed, climb, grounded, riding, turn, a count of
@@ -151,6 +169,16 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
   gate post is the same as on a desktop, but smaller, and its rows are buttons without key hints. The view turns to
   where the stick points while the player walks, so one thumb is enough; a second finger, or standing still, leaves
   it to the player. The plot editor is a sheet at the bottom of an upright phone.
+- Photo mode (`src/photo`): a full-screen window like the map, with its own limits for the camera (`limits.ts`). A
+  picture is one extra frame at a fixed size through the same post-processing, whatever the resolution of the game is
+  at that moment. `look/capture.ts` draws it and reads the canvas in the same task, so it is never shown. The reader
+  has to encode the canvas (`toBlob`, `toDataURL`): `drawImage` from a WebGPU canvas gave an empty picture in headless
+  Chromium.
+- Sharing a picture: `photo/targets.ts` lists where it can go; a new place is one entry there. Posting on Bluesky needs
+  `POST_SCOPE` (`plot/auth.ts`), which is not part of the normal sign-in: the player is asked for it at the first post,
+  and the picture and its text wait in IndexedDB until the browser comes back (`photo/pending.ts`). A session with more
+  permissions than the game needs is kept. The client metadata of a release must list `CLIENT_SCOPE`.
+- Feedback goes out by the player's own mail program (`app/feedback.ts`), because there is no server for it.
 - Plain HTTP (the dev server opened from a phone on the local network): browsers have no Web Locks and no WebGPU
   there. The game runs on WebGL2 and without sign-in (`canSignIn` in `plot/auth.ts`).
 - Sizes: characters are 1.5 m high (`avatar/size.ts`). They are drawn like children, 0.6 times as wide as high, so
@@ -193,8 +221,11 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
   later houses with state) take a second path: R3F objects of their own for the few plots near the player.
 - Chunk streaming outside React: a worker pool (comlink) builds chunk meshes (`buildChunk` in `@profile-garden/assets`),
   stamping the asset templates into one merged mesh per chunk, and transfers typed arrays; the main thread integrates
-  at most two chunks per frame. The detail rings are `RINGS` in `world/lod.ts` (full detail 2 chunks around the player
-  in high quality, 1 in low). Merging matters because `WebGPURenderer` has a high cost per object. Heightfield
+  at most two chunks per frame, or as many as fit in 8 ms while a journey from the map ends. The detail rings are `RINGS` in `world/lod.ts` (full detail 2 chunks around the player
+  in high quality, 1 in low). From 900 m on, 4 x 4 chunks (one data chunk) are a single far tile with an 8 m grid and
+  only trees and buildings, which is what makes the longest view distance (3000 m, chosen in the settings; the
+  default is 760 m) possible: 1,060 meshes instead of 5,600, filled in 5 s. A chunk or tile that is no longer wanted
+  stays until what replaces it has arrived. Merging matters because `WebGPURenderer` has a high cost per object. Heightfield
   colliders only for the 3 x 3 chunks around the player.
 - Plot cards instead of name signs: worldgen places an invisible plot anchor on the gate post on the lattice +x side
   of each gate, and the game shows a card with the owner's name and actions over the nearest one (it moves to another
@@ -209,6 +240,17 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
   camera rising out of the garden, and far journeys fly over it (van Wijk paths). Search takes accounts and places.
   Places show their tags and description from the snapshot; `names.ts` makes up a name only for a group that has
   none (the fixture world).
+- Journeys from the map: the player is moved when the map starts to fly, so the world there loads behind it. The map
+  waits only for the ground the camera sees from the top (`arrive` in `app/travel.ts`), not for the whole view. A
+  journey to a bare point ends at the nearest spot that is dry, outside of the blocks of a town and clear of solid props
+  (`map/landing.ts`).
+- Likes and markers (`map/marks.ts`): `garden.profile.like` and `garden.profile.marker` records in the player's own
+  account, public like all records. A change shows at once and goes back to what the account holds when it cannot be
+  saved. A like is about an account, so a new map does not touch it. A marker in a garden belongs to the garden too. A
+  marker elsewhere keeps the version of the map, its coordinates and the way to it from the 8 gardens nearest to it. On
+  another map it is where at least half of those gardens agree it is; if they do not, it is listed as lost and never
+  drawn, and the player puts it somewhere new. The record is only rewritten when the player changes the marker. A
+  `snapshotVersion` must therefore never be used for two different maps.
 - Credits: `app/credits.ts` lists the art, services, data and code by others for the credits window, together with the
   asset manifest. A test fails when a dependency is missing there, and the build writes `licenses.md`.
 - Measured on an RTX 5070 Ti: about 7 ms to build a chunk in a worker, 1.3 ms of main-thread work per frame. An

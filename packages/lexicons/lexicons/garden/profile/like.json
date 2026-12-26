@@ -1,0 +1,23 @@
+{
+  "lexicon": 1,
+  "id": "garden.profile.like",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "The account likes the garden of another account in profile.garden. The record key is the DID of the liked account, so there is one like per garden; where the two differ, the subject counts. Every account on the map has a garden, with or without a garden.profile.plot record.",
+      "record": {
+        "type": "object",
+        "required": ["subject", "createdAt"],
+        "properties": {
+          "subject": {
+            "type": "string",
+            "format": "did",
+            "description": "The account whose garden is liked."
+          },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}

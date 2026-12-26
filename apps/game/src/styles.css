@@ -10,6 +10,7 @@
 @import url("./plot/plot.css");
 @import url("./map/map.css");
 @import url("./screens/screens.css");
+@import url("./photo/photo.css");
 
 @layer reset {
   *,

@@ -1,13 +1,13 @@
 // Street and square furniture. Point assets face +x.
 import { SCREEN_FACE } from '../screens/face.ts';
-import { type AssetProps, Block, Body, Disc, Frustum, Surface } from './parts.tsx';
+import { type AssetProps, Basin, Block, Body, Disc, Frustum, Surface, Turned, Water } from './parts.tsx';
 
 const IRON = '#3c3e42';
 const LIGHT = '#fae4a0';
 const BENCH = '#8c623c';
 const LEGS = '#464646';
 const STONE = '#8a8880';
-const WATER = '#467896';
+const FALLING = '#7fd0cf';
 const CASE = '#a5683c';
 const GLASS = '#1c2433';
 const BRASS = '#d9b36a';
@@ -44,27 +44,67 @@ export function Bench({ detail }: AssetProps) {
   );
 }
 
+/** The two basins of the fountain: outside and rim, the inside under water, and how high the water stands. */
+const POOL = {
+  level: 0.54,
+  rim: [
+    [3.2, 0],
+    [3.2, 0.6],
+    [2.8, 0.6],
+    [2.75, 0.54],
+  ],
+  inside: [
+    [2.75, 0.54],
+    [2.4, 0.2],
+    [0, 0.2],
+  ],
+} as const;
+const BOWL = {
+  level: 1.94,
+  rim: [
+    [0.25, 1.68],
+    [0.6, 1.68],
+    [1.05, 2],
+    [0.95, 2],
+    [0.92, 1.94],
+  ],
+  inside: [
+    [0.92, 1.94],
+    [0.7, 1.78],
+    [0, 1.78],
+  ],
+} as const;
+
 export function Fountain({ detail }: AssetProps) {
   return (
-    <Body>
-      <Surface of="STONE">
-        <Frustum y0={0} y1={0.6} r0={3.2} r1={3.2} sides={8} color={STONE} />
-        <Frustum y0={0} y1={1.8} r0={0.35} r1={0.25} sides={6} color={STONE} />
-        <Frustum y0={1.7} y1={2} r0={0.6} r1={1.05} sides={8} color={STONE} />
-        {detail === 0 ? <Frustum y0={2} y1={2.7} r0={0.16} r1={0.12} sides={6} color={STONE} /> : null}
-      </Surface>
-      <Surface of="WATER">
-        <Disc y={0.62} radius={2.8} sides={8} color={WATER} />
-        <Disc y={2.02} radius={0.9} sides={8} color={WATER} />
-      </Surface>
-      {detail === 0 ? (
-        <Surface of="FALL">
-          <Frustum y0={0.62} y1={2.02} r0={1.42} r1={1.04} sides={16} color={WATER} />
-          <Frustum y0={2.65} y1={3} r0={0.3} r1={0.04} sides={10} color={WATER} />
-          <Frustum y0={2.02} y1={2.65} r0={0.46} r1={0.3} sides={10} color={WATER} />
+    <>
+      <Body>
+        <Surface of="STONE">
+          <Turned profile={POOL.rim} sides={8} color={STONE} />
+          <Frustum y0={0} y1={1.7} r0={0.35} r1={0.25} sides={6} color={STONE} />
+          <Turned profile={BOWL.rim} sides={8} color={STONE} />
+          {detail === 0 ? <Frustum y0={1.78} y1={2.7} r0={0.16} r1={0.12} sides={6} color={STONE} /> : null}
         </Surface>
+        {[POOL, BOWL].map(({ level, inside }) => (
+          <Basin key={level} level={level}>
+            <Turned profile={inside} sides={8} color={STONE} />
+          </Basin>
+        ))}
+        {detail === 0 ? (
+          <Surface of="FALL">
+            <Frustum y0={0.5} y1={2.02} r0={1.42} r1={1.04} sides={16} color={FALLING} open />
+            <Frustum y0={2.65} y1={3} r0={0.3} r1={0.04} sides={10} color={FALLING} open />
+            <Frustum y0={1.9} y1={2.65} r0={0.46} r1={0.3} sides={10} color={FALLING} open />
+          </Surface>
+        ) : null}
+      </Body>
+      {detail < 2 ? (
+        <Water>
+          <Disc y={POOL.level} radius={2.75} sides={8} />
+          <Disc y={BOWL.level} radius={0.92} sides={8} />
+        </Water>
       ) : null}
-    </Body>
+    </>
   );
 }
 
@@ -102,13 +142,14 @@ export function Screen({ detail }: AssetProps) {
   );
 }
 
-/** A unit disc; the placement stretches it to the pond's radii. */
-export function Pond() {
-  return (
-    <Body>
-      <Surface of="WATER">
-        <Disc y={0} radius={1} sides={20} color={WATER} />
-      </Surface>
-    </Body>
-  );
+/**
+ * Only the water: worldgen digs the basin and the ground shows its depth (world/ground/material.ts). A unit disc, which
+ * the placement stretches to the pond's radii. From far away the colour of the ground is enough.
+ */
+export function Pond({ detail }: AssetProps) {
+  return detail < 2 ? (
+    <Water>
+      <Disc y={0} radius={1} sides={20} />
+    </Water>
+  ) : null;
 }

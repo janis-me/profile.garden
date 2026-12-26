@@ -24,6 +24,7 @@ import {
   vec3,
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import { reveal } from './reveal.ts';
 import { cloudPixels } from './tileable.ts';
 
 type V3 = THREE.Node<'vec3'>;
@@ -113,9 +114,9 @@ export const skyNode = Fn(() => {
 
 /**
  * Fog for every lit material: haze through air plus mist that thickens towards the water level (analytic height fog),
- * and a ramp to the full sky colour at the view distance, which hides where chunks end.
+ * and a ramp to the full sky colour where the sight ends, which hides where chunks end.
  */
-export function createFogNode(viewDistance: number) {
+export const fogNode = (() => {
   const factor = Fn(() => {
     const ray = positionWorld.sub(cameraPosition);
     const d = ray.length();
@@ -128,9 +129,9 @@ export function createFogNode(viewDistance: number) {
       .mul(d)
       .mul(shape);
     const optical = atmosphere.fogDensity.mul(d).add(mist);
-    const edge = smoothstep(viewDistance * 0.62, viewDistance * 0.98, d);
+    const edge = smoothstep(reveal.sight.mul(0.62), reveal.sight.mul(0.98), d);
     return max(exp(optical.negate()).oneMinus(), edge);
   })();
   const color = hazeAt(normalize(positionWorld.sub(cameraPosition)));
   return fog(color, factor);
-}
+})();

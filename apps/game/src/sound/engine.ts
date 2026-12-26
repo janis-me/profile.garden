@@ -1,5 +1,6 @@
 // Plays all sounds with Web Audio: loops of filtered noise made here (wind, water, wheels) and the effects of effects.ts.
-// Browsers start sound only after a click or a key, so nothing is loaded or running before that.
+// Browsers start sound only after a click or a key, so nothing is loaded or running before that, nor while the volume
+// is 0.
 import { SOUNDS } from '@profile-garden/assets';
 import { between, type Effect, effect } from './effects.ts';
 
@@ -43,9 +44,11 @@ class SoundEngine implements Voice {
   private readonly loops = new Map<LoopName, GainNode>();
   private readonly recordings = new Map<Recording, AudioBuffer[]>();
   private volume = 0;
+  /** The player has clicked or pressed a key, so the browser lets sound start. */
+  private allowed: boolean = false;
   private nextBird = 0;
 
-  /** 0 to 1; at 0 nothing runs. */
+  /** 0 to 1; at 0 nothing runs, and nothing is loaded that was not needed before. */
   public setVolume(volume: number): void {
     this.volume = volume;
     const { context, master } = this;
@@ -53,11 +56,18 @@ class SoundEngine implements Voice {
       // loudness is heard roughly as the square root of the gain
       master.gain.setTargetAtTime(volume * volume, context.currentTime, 0.05);
       this.awake(!document.hidden);
+    } else if (this.allowed) {
+      this.start();
     }
   }
 
   /** Call from a click or a key press. */
   public start(): void {
+    this.allowed = true;
+    if (this.context?.state === 'suspended') {
+      // a key that browsers do not count (Esc) made it
+      this.awake(!document.hidden);
+    }
     if (this.context || this.volume === 0) {
       return;
     }
@@ -112,7 +122,7 @@ class SoundEngine implements Voice {
   /** Call every now and then with what is around the player. */
   public update(loops: Loops, birds: boolean): void {
     const { context } = this;
-    if (context?.state !== 'running') {
+    if (context?.state !== 'running' || this.volume === 0) {
       return;
     }
     const t = context.currentTime;
@@ -129,7 +139,8 @@ class SoundEngine implements Voice {
 
   public play(name: Effect): void {
     const { context } = this;
-    if (context?.state === 'running') {
+    // the context is suspended a moment after the sounds were turned off
+    if (context?.state === 'running' && this.volume > 0) {
       effect(name)(this, context.currentTime);
     }
   }

@@ -14,7 +14,7 @@ import { itemPose } from '../screens/near.ts';
 import { type Decoration, decorationById, variantAt } from './catalog.ts';
 import { type PlotEditor, TURN } from './editor.ts';
 import { cellCentre, GRID, GRID_UNITS, gridCell, type Placed } from './grid.ts';
-import { createItemMaterial, createOutlineMaterial, type ItemGeometries } from './itemMesh.ts';
+import { createItemMaterials, createOutlineMaterial, type ItemGeometries } from './itemMesh.ts';
 import { useStore } from './store.ts';
 
 /** Pointer travel (px) below which a press and release count as a click, not a drag. */
@@ -141,7 +141,7 @@ function useLook() {
         side: THREE.DoubleSide,
       });
     return {
-      ghost: createItemMaterial(0.6),
+      ghost: createItemMaterials(0.6),
       hover: createOutlineMaterial(COLOURS.hover, 0.05),
       selected: createOutlineMaterial(COLOURS.selected, 0.07),
       free: overlay(COLOURS.free),
@@ -151,7 +151,7 @@ function useLook() {
   }, []);
   useEffect(
     () => () => {
-      for (const m of Object.values(look)) {
+      for (const m of Object.values(look).flat()) {
         m.dispose();
       }
     },

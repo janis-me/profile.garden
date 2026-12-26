@@ -81,6 +81,11 @@ const EFFECTS = {
   close: (v, t) => v.recording(t, 'close', 0.3),
   place: (v, t) => v.recording(t, 'place', 0.4),
   remove: (v, t) => v.recording(t, 'remove', 0.4),
+  /** The two clicks of a camera. */
+  shutter: (v, t) => {
+    v.burst(t, 3200, 0.035, 0.3);
+    v.burst(t + 0.09, 2100, 0.06, 0.24);
+  },
   saved: (v, t) => v.recording(t, 'done', 0.22),
 } as const satisfies Readonly<Record<string, Play>>;
 

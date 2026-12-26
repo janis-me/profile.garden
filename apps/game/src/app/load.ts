@@ -12,6 +12,7 @@ import { spawnOf } from '@profile-garden/worldgen';
 import { Characters } from '../avatar/Characters.ts';
 import { type EarlySheet, FigureStore } from '../avatar/FigureStore.ts';
 import { createSeabedMaterial } from '../look/water.ts';
+import { Marks } from '../map/marks.ts';
 import { type Place, placesOf } from '../map/places.ts';
 import { TileStore } from '../map/TileStore.ts';
 import { createPlayerState, type PlayerState } from '../player/state.ts';
@@ -34,7 +35,7 @@ import { GroundControl } from '../world/ground/control.ts';
 import { GroundCover } from '../world/ground/cover.ts';
 import { createTerrainMaterial, loadGroundTextures } from '../world/ground/material.ts';
 import { RINGS } from '../world/lod.ts';
-import { createPropMaterial } from '../world/materials.ts';
+import { createPondMaterial, createPropMaterial } from '../world/materials.ts';
 
 /**
  * Grass around the player (high quality only): a 112 m patch, 14 blades per square metre (about 176k blades). Its half
@@ -72,6 +73,8 @@ export interface Streaming {
   /** Customized plots shown in the chunks and on the map. */
   plots: PlotLayer;
   editor: PlotEditor;
+  /** What the signed-in player likes and marked on the map. */
+  marks: Marks;
   /** Single decorations for the editor (ghost, outlines, previews). */
   items: ItemGeometries;
   /** What screens show. */
@@ -128,6 +131,7 @@ export async function startStreaming(
     terrainMaterial: createTerrainMaterial(textures, ground.texture),
     seabedMaterial: createSeabedMaterial(),
     propMaterial: createPropMaterial(),
+    waterMaterial: createPondMaterial(),
     viewDistance: usePrefs.getState().viewDistance,
     rings: RINGS[usePrefs.getState().quality],
   });
@@ -137,6 +141,7 @@ export async function startStreaming(
   const published = new AbortController();
   const items = new ItemGeometries(templates);
   let cover: GroundCover | null = null;
+  let marks: Marks | null = null;
   const dispose = () => {
     published.abort();
     items.dispose();
@@ -144,6 +149,7 @@ export async function startStreaming(
     plots.dispose();
     tiles.dispose();
     manager.dispose();
+    marks?.dispose();
     cover?.dispose();
     textures.color.dispose();
     textures.data.dispose();
@@ -165,6 +171,8 @@ export async function startStreaming(
     locate,
     optOuts: world.optOuts,
   });
+  const ownMarks = new Marks({ snapshot: world.snapshot, editor, locate, optOuts: world.optOuts });
+  marks = ownMarks;
   const signedIn = editor.init();
   if (own) {
     await Promise.race([Promise.all([own, signedIn]), new Promise(done => setTimeout(done, OWN_CHARACTER_MS))]);
@@ -176,6 +184,7 @@ export async function startStreaming(
     places,
     plots,
     editor,
+    marks: ownMarks,
     items,
     media: new Media(world),
     figures,

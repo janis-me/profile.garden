@@ -1,8 +1,10 @@
-// Draws the map on a 2D canvas: the tiles as crisp pixels, clouds, the names of the places that fit, and the markers.
+// Draws the map on a 2D canvas: the tiles as crisp pixels, clouds, the names of the places that fit, and the signs.
 import { CELL, type P2, PLOT_UNITS, plotToWorld } from '@profile-garden/core';
 import { ICON_SIZE, type IconName, iconPath } from '../ui/icons.ts';
 import { LEVELS, levelFor, tileSize, visibleTiles } from './levels.ts';
+import { SIGN_COLOURS } from './markerLook.ts';
 import type { Place } from './places.ts';
+import { placeSigns, SIGN, type Sign } from './signs.ts';
 import type { TileStore } from './TileStore.ts';
 import { type Size, toScreen, type View } from './view.ts';
 
@@ -12,16 +14,7 @@ const COLOURS = {
   cream: '#fff3d2',
   marigold: '#ffc93f',
   leaf: '#84c354',
-  rose: '#dd5f48',
-  sky: '#cfe6b4',
 };
-
-export interface Marker {
-  x: number;
-  z: number;
-  icon: IconName;
-  colour: 'leaf' | 'marigold' | 'rose';
-}
 
 export interface Scene {
   view: View;
@@ -30,7 +23,7 @@ export interface Scene {
   dpr: number;
   tiles: TileStore;
   places: readonly Place[];
-  markers: readonly Marker[];
+  signs: readonly Sign[];
   /** The player, with the picture of their character once it is known. */
   player: { x: number; z: number; heading: number; picture: HTMLImageElement | null };
   /** Outlined plots: under the pointer and chosen. */
@@ -40,13 +33,23 @@ export interface Scene {
   time: number;
 }
 
-/** A name on the map, where it was drawn, for clicks (CSS pixels). */
-export interface LabelBox {
-  place: Place;
+interface Box {
   x: number;
   y: number;
   w: number;
   h: number;
+}
+
+/** A name on the map, where it was drawn (CSS pixels). */
+interface LabelBox extends Box {
+  place: Place;
+}
+
+/** What was drawn where, for clicks. */
+export interface Drawn {
+  labels: readonly LabelBox[];
+  /** The last one is on top. */
+  signs: readonly (Box & { sign: Sign })[];
 }
 
 type Ctx = CanvasRenderingContext2D;
@@ -193,7 +196,7 @@ function iconOf(name: IconName): { full: Path2D; half: Path2D } {
 }
 
 /** A little sign on a peg, its tip at (x, y) in CSS pixels. */
-function drawMarker(c: Ctx, dpr: number, x: number, y: number, icon: IconName, colour: string): void {
+function drawSign(c: Ctx, dpr: number, x: number, y: number, icon: IconName, colour: string): void {
   c.save();
   c.translate(Math.round(x * dpr), Math.round(y * dpr));
   c.scale(dpr, dpr);
@@ -290,9 +293,9 @@ function drawCells(c: Ctx, { view, size, dpr, cells, seed }: Scene): void {
   }
 }
 
-/** Draws everything; returns where the names are. */
-export function drawMap(c: Ctx, scene: Scene): LabelBox[] {
-  const { size, dpr, view, markers, time } = scene;
+/** Draws everything. */
+export function drawMap(c: Ctx, scene: Scene): Drawn {
+  const { size, dpr, view, time } = scene;
   c.imageSmoothingEnabled = false;
   c.fillStyle = COLOURS.paper;
   c.fillRect(0, 0, size.w * dpr, size.h * dpr);
@@ -300,12 +303,14 @@ export function drawMap(c: Ctx, scene: Scene): LabelBox[] {
   drawCells(c, scene);
   drawClouds(c, scene);
   const labels = drawLabels(c, scene);
-  for (const m of markers) {
-    const [x, y] = toScreen(view, size, m.x, m.z);
-    // the chosen one hops
-    const hop = m.colour === 'marigold' ? Math.abs(Math.sin(time * 3.2)) * 6 : 0;
-    drawMarker(c, dpr, x, y - hop, m.icon, COLOURS[m.colour]);
+  const placed = placeSigns(scene.signs, size, (x, z) => toScreen(view, size, x, z));
+  for (const { sign, x, y } of placed) {
+    const hop = sign.chosen ? Math.abs(Math.sin(time * 3.2)) * 6 : 0;
+    drawSign(c, dpr, x, y - hop, sign.icon, SIGN_COLOURS[sign.colour]);
   }
   drawPlayer(c, scene);
-  return labels;
+  return {
+    labels,
+    signs: placed.map(({ sign, x, y }) => ({ sign, x: x - SIGN.w / 2, y: y - SIGN.h, w: SIGN.w, h: SIGN.h })),
+  };
 }

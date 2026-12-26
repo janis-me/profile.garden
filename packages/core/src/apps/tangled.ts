@@ -2,7 +2,7 @@
 // is the name) that points to the repository, an account of its own with a description in its manifest. Accounts have
 // either or both, so both are read (docs/research/24-atproto-apps.md).
 import { z } from 'zod';
-import { fetchRecord, listRecords } from '../repos.ts';
+import { fetchRecord, fetchRecords } from '../repos.ts';
 import { type Actor, type AppAccess, type AtprotoApp, byHandle, type FeedItem, type FeedPage } from './app.ts';
 
 const PAGE = 12;
@@ -39,11 +39,11 @@ export const tangled: AtprotoApp = {
 async function repositories(actor: Actor, access: AppAccess): Promise<Repository[]> {
   const [now, before] = await Promise.all(
     (['org.tangled.repo.declaration', 'sh.tangled.repo'] as const).map(collection =>
-      listRecords(actor.did, collection, access.locate, access),
+      fetchRecords(actor.did, collection, access.locate, access),
     ),
   );
   const byName = new Map<string, Repository>();
-  for (const { rkey, value } of before ?? []) {
+  for (const { rkey, value } of before) {
     const r = legacy.safeParse(value).data;
     // a server on the owner's own machine: nobody else can open it
     if (r && !r.knot?.startsWith('localhost')) {
@@ -51,7 +51,7 @@ async function repositories(actor: Actor, access: AppAccess): Promise<Repository
       byName.set(name.toLowerCase(), { name, did: null, description: r.description ?? null, at: r.createdAt ?? null });
     }
   }
-  for (const { rkey, value } of now ?? []) {
+  for (const { rkey, value } of now) {
     const r = declaration.safeParse(value).data;
     if (r) {
       const old = byName.get(rkey.toLowerCase());

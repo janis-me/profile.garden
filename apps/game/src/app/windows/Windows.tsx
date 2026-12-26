@@ -3,8 +3,10 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { CharacterWindow } from '../../avatar/CharacterWindow.tsx';
 import { MiniMap } from '../../map/MiniMap.tsx';
+import { ShareWindow } from '../../photo/ShareWindow.tsx';
 import { ScreenWindow } from '../../screens/ScreenWindow.tsx';
 import type { Game } from '../load.ts';
+import type { FrameStats } from '../stats.ts';
 import { useUi } from '../ui.ts';
 import { visibleWindows, type WindowId } from '../windowStack.ts';
 import { AccountWindow } from './AccountWindow.tsx';
@@ -15,20 +17,22 @@ import { SettingsWindow } from './SettingsWindow.tsx';
 
 const closeAll = () => useUi.getState().closeWindows();
 
-/** The map is not drawn here: it comes and goes with the camera (map/MapOverlay.tsx). */
-const WINDOWS: Record<Exclude<WindowId, 'map'>, (game: Game) => ReactNode> = {
+/** The map and the photo mode are not drawn here: they come and go with the camera (MapOverlay.tsx, PhotoOverlay.tsx). */
+type PanelId = Exclude<WindowId, 'map' | 'photo'>;
+const WINDOWS: Record<PanelId, (game: Game, stats: FrameStats) => ReactNode> = {
   hub: game => <HubWindow game={game} />,
+  share: game => <ShareWindow game={game} />,
   character: game => <CharacterWindow game={game} />,
   account: game => <AccountWindow game={game} />,
   settings: () => <SettingsWindow />,
-  help: () => <HelpWindow />,
+  help: (game, stats) => <HelpWindow game={game} stats={stats} />,
   credits: game => <CreditsWindow game={game} />,
   screen: game => <ScreenWindow game={game} />,
 };
 
-export function Windows({ game }: { game: Game }) {
+export function Windows({ game, stats }: { game: Game; stats: FrameStats }) {
   const stack = useUi(s => s.windows);
-  const shown = visibleWindows(stack).filter(id => id !== 'map');
+  const shown = visibleWindows(stack).filter((id): id is PanelId => id !== 'map' && id !== 'photo');
   const alone = shown.length === 1 && shown[0] === 'hub';
   const box = useRef<HTMLDivElement>(null);
   useArrowKeys(box, shown.length > 0);
@@ -46,7 +50,7 @@ export function Windows({ game }: { game: Game }) {
       />
       {shown.map(id => (
         <div key={id} className="window" data-window={id} role="dialog">
-          {WINDOWS[id](game)}
+          {WINDOWS[id](game, stats)}
         </div>
       ))}
       {alone ? (
@@ -67,12 +71,13 @@ function useArrowKeys(box: { current: HTMLElement | null }, open: boolean): void
     const onKey = (e: KeyboardEvent) => {
       const step = { ArrowDown: 1, ArrowUp: -1 }[e.code];
       const from = document.activeElement;
-      // a slider uses the arrows itself
-      if (step === undefined || (from instanceof HTMLInputElement && from.type === 'range')) {
+      // a slider and a text of several lines use the arrows themselves
+      const own = from instanceof HTMLTextAreaElement || (from instanceof HTMLInputElement && from.type === 'range');
+      if (step === undefined || own) {
         return;
       }
       const all = [
-        ...(box.current?.querySelectorAll<HTMLElement>('.window :is(button, input, a):not(:disabled)') ?? []),
+        ...(box.current?.querySelectorAll<HTMLElement>('.window :is(button, input, textarea, a):not(:disabled)') ?? []),
       ];
       if (all.length === 0) {
         return;

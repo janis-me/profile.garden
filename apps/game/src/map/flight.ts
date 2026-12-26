@@ -4,12 +4,15 @@
 //
 // rising: the camera climbs until it looks straight down, and the map fades in over that view at the same scale. open:
 // the map is used. landing: the map flies back to the player, or to the place to travel to, down to the scale of the
-// camera; a traveller is moved there behind it. falling: the map fades out and the camera comes down. The map is wanted
-// as long as its window is on top, so opening it again on the way down turns the camera around.
+// camera; a traveller is moved there at once, so the world there loads behind the map while it flies. falling: the map
+// fades out and the camera comes down. The map is wanted as long as its window is on top, so opening it again on the way
+// down turns the camera around.
 
+import type { MarkerLook } from '@profile-garden/core';
 import { create } from 'zustand';
 import type { Snapshot } from '../snapshot/snapshot.ts';
 import { inFrontOf } from '../snapshot/spawn.ts';
+import type { Garden } from './gardens.ts';
 import type { Place } from './places.ts';
 
 type Phase = 'away' | 'rising' | 'open' | 'landing' | 'falling';
@@ -26,17 +29,36 @@ export interface Destination {
 
 /** What is chosen on the map. */
 export type Selection =
-  | { kind: 'plot'; did: string; cx: number; cz: number; x: number; z: number }
-  | { kind: 'place'; place: Place; x: number; z: number };
+  | Garden
+  | { kind: 'place'; place: Place; x: number; z: number }
+  | { kind: 'marker'; rkey: string; garden: Garden | null; x: number; z: number }
+  | Draft;
+
+/** A marker that is being placed or changed, not saved yet. */
+export interface Draft {
+  kind: 'draft';
+  /** The marker it changes, or null for a new one. */
+  rkey: string | null;
+  /** The player chose the place just now. Else it is where the marker was. */
+  placed: boolean;
+  /** Set when the marker stands in a garden: it belongs to the garden then, not to the spot. */
+  garden: Garden | null;
+  look: MarkerLook;
+  x: number;
+  z: number;
+}
 
 interface FlightStore {
   phase: Phase;
   destination: Destination | null;
   selection: Selection | null;
+  /** The next click on the map chooses the place of this marker: a new one, or one whose place is lost. */
+  placing: Pick<Draft, 'rkey' | 'look'> | null;
   /** Set when the map should open with the cursor in its search field. */
   search: boolean;
   setPhase(phase: Phase): void;
   select(selection: Selection | null): void;
+  setPlacing(placing: FlightStore['placing']): void;
   setSearch(search: boolean): void;
   /** Goes to a place: closes the map onto it. From the game, the map opens for the journey first. */
   travel(destination: Destination): void;
@@ -47,9 +69,11 @@ export const useFlight = create<FlightStore>()(set => ({
   phase: 'away',
   destination: null,
   selection: null,
+  placing: null,
   search: false,
   setPhase: phase => set({ phase }),
-  select: selection => set({ selection }),
+  select: selection => set({ selection, placing: null }),
+  setPlacing: placing => set(placing ? { placing, selection: null } : { placing }),
   setSearch: search => set({ search }),
   travel: destination => set({ destination }),
   arrived: () => set({ destination: null }),
@@ -72,6 +96,10 @@ export const topHeight = (viewDistance: number): number => Math.min(320, viewDis
 /** Metres per CSS pixel of the ground as a camera at a height sees it, looking straight down. */
 export const groundScale = (height: number, fov: number, screenHeight: number): number =>
   (2 * height * Math.tan((fov * Math.PI) / 360)) / Math.max(1, screenHeight);
+
+/** Distance (m) from the middle of that view to its corners. */
+export const groundRadius = (height: number, fov: number, screen: { w: number; h: number }): number =>
+  (groundScale(height, fov, screen.h) * Math.hypot(screen.w, screen.h)) / 2;
 
 /** The street before a plot, as a destination. */
 export const toPlot = (snapshot: Snapshot, did: string, cell: { cx: number; cz: number }): Destination => ({

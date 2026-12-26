@@ -8,7 +8,16 @@
  */
 @layer components {
   /* state selectors use :where() so every rule of a component has the same weight and the later one wins */
-  :where(.ui-button, .ui-tile, .ui-swatch, .ui-slider__input, .ui-tab, .ui-toggle, .ui-list-row):focus-visible,
+  :where(
+    .ui-button,
+    .ui-tile,
+    .ui-swatch,
+    .ui-slider__input,
+    .ui-tab,
+    .ui-toggle,
+    .ui-list-row,
+    .ui-context-menu__row
+  ):focus-visible,
   .ui-field:where(:focus-visible, :focus-within) {
     outline: var(--px) solid var(--color-focus);
     outline-offset: var(--px);
@@ -324,6 +333,23 @@
     display: none;
   }
 
+  /* a text of several lines, in the same box */
+  .ui-field--lines {
+    display: block;
+    height: auto;
+    min-height: 0;
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .ui-field--lines > .ui-field__input {
+    display: block;
+    width: 100%;
+    line-height: 1.25;
+    resize: none;
+    user-select: auto;
+    -webkit-user-select: auto;
+  }
+
   .ui-hint {
     margin: 0;
     font-size: var(--text-s);
@@ -395,6 +421,11 @@
     cursor: pointer;
   }
 
+  .ui-slider__input:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
   .ui-slider__input::-webkit-slider-runnable-track {
     height: 8px;
     background: var(--color-paper-raised);
@@ -454,6 +485,7 @@
 
   /* index tabs of a notebook, standing on the line above the page */
   .ui-tabs {
+    flex: none;
     display: flex;
     gap: calc(2 * var(--px));
     padding: var(--px) var(--space-2) 0;
@@ -566,11 +598,18 @@
     list-style: none;
   }
 
-  .ui-list-row {
+  .ui-list__item {
     display: flex;
     align-items: center;
+    gap: var(--space-1);
+  }
+
+  .ui-list-row {
+    display: flex;
+    flex: 1;
+    align-items: center;
     gap: var(--space-3);
-    width: 100%;
+    min-width: 0;
     min-height: 42px;
     padding: var(--space-1) var(--space-2);
     font: var(--text-m) / 1.05 var(--font-body);
@@ -615,8 +654,70 @@
     color: var(--color-ink-muted);
   }
 
+  .ui-list-row[data-wrap] .ui-list-row__detail {
+    white-space: normal;
+  }
+
   .ui-list-row[aria-current="true"] .ui-list-row__detail {
     color: inherit;
+  }
+
+  /* a menu at the pointer */
+  .ui-context-menu {
+    position: absolute;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    max-width: calc(100% - 16px);
+    font: var(--text-m) / 1 var(--font-body);
+    color: var(--color-ink);
+    background: var(--color-paper);
+    box-shadow: var(--outline), var(--frame-shadow);
+    animation: context-menu-in 120ms ease-out;
+  }
+
+  .ui-context-menu__row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 36px;
+    padding: 0 var(--space-2) 0 var(--space-3);
+    font: inherit;
+    text-align: left;
+    white-space: nowrap;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  /* inside, as the rows touch each other */
+  .ui-context-menu__row:where(:focus-visible) {
+    outline-offset: calc(-1 * var(--px));
+  }
+
+  .ui-context-menu__row > span {
+    flex: 1;
+  }
+
+  .ui-context-menu__row:where(:hover, :focus) {
+    background: var(--color-paper-hover);
+  }
+
+  .ui-context-menu__row[data-primary] {
+    color: var(--color-on-leaf);
+    background: var(--color-leaf);
+  }
+
+  .ui-context-menu__row[data-primary]:where(:hover, :focus) {
+    background: var(--color-leaf-light);
+  }
+
+  @keyframes context-menu-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
   }
 
   .ui-avatar {
@@ -666,7 +767,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .ui-skeleton {
+    .ui-skeleton,
+    .ui-context-menu {
       animation: none;
     }
   }
@@ -679,7 +781,12 @@
       min-height: 44px;
     }
 
-    :where(.ui-button, .ui-list-row, .ui-panel__bar) .ui-kbd {
+    .ui-context-menu__row {
+      min-height: 48px;
+      padding-right: var(--space-4);
+    }
+
+    :where(.ui-button, .ui-list-row, .ui-panel__bar, .ui-context-menu__row) .ui-kbd {
       display: none;
     }
   }

@@ -3,12 +3,15 @@
 // It fades and springs in when the player comes close and fades out when they leave. E is the main action, F the
 // second: a character is there to talk to (E messages them, F opens their profiles in other apps), a plot shows its
 // owner's profiles (E), and your own plot can be edited (E) with your profiles second (F). Where the owner is not around
-// in person, their plot takes messages for them (F). A screen opens what it shows (E) and its owner's profiles (F). The profiles are a page of the menu: 1 to 9 open one, B or Esc go
+// in person, their plot takes messages for them (F). L likes the plot. A screen opens what it shows (E) and its owner's
+// profiles (F). The profiles are a page of the menu: 1 to 9 open one, B or Esc go
 // back. On touch screens the card is smaller and its rows are buttons without key hints and second lines (plot.css).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useUi } from '../app/ui.ts';
 import type { Characters } from '../avatar/Characters.ts';
+import type { Marks } from '../map/marks.ts';
+import { KEYS } from '../player/keys.ts';
 import type { ProfileFeed } from '../profiles/ProfileFeed.ts';
 import type { Profile } from '../profiles/ProfileStore.ts';
 import { isFeed, type ScreenApp, screenApp } from '../screens/Media.ts';
@@ -32,9 +35,10 @@ interface Props {
   profiles: ProfileFeed;
   characters: Characters;
   editor: PlotEditor;
+  marks: Marks;
 }
 
-export function PlotCard({ profiles, characters, editor }: Props) {
+export function PlotCard({ profiles, characters, editor, marks }: Props) {
   const focus = useFocus(s => s.focus);
   // the last one stays a moment after the focus is gone, for the fade-out
   const [shown, setShown] = useState(focus);
@@ -60,7 +64,15 @@ export function PlotCard({ profiles, characters, editor }: Props) {
   }
   return (
     // keyed, so the entrance plays again for everything new
-    <Card key={shown.id} focus={shown} leaving={leaving} profiles={profiles} characters={characters} editor={editor} />
+    <Card
+      key={shown.id}
+      focus={shown}
+      leaving={leaving}
+      profiles={profiles}
+      characters={characters}
+      editor={editor}
+      marks={marks}
+    />
   );
 }
 
@@ -82,7 +94,14 @@ const watchItem = (app: ScreenApp): Pick<MenuItem, 'label' | 'detail'> =>
     ? { label: `Browse ${app.feed.title.toLowerCase()}`, detail: `From ${app.name}` }
     : { label: 'Watch', detail: `Live streams on ${app.name}` };
 
-function Card({ focus, leaving, profiles, characters, editor }: Props & { focus: AccountFocus; leaving: boolean }) {
+function Card({
+  focus,
+  leaving,
+  profiles,
+  characters,
+  editor,
+  marks,
+}: Props & { focus: AccountFocus; leaving: boolean }) {
   const { did, kind } = focus;
   const app = focus.kind === 'screen' ? screenApp(focus.source) : null;
   const profile = useProfile(profiles, did);
@@ -91,6 +110,7 @@ function Card({ focus, leaving, profiles, characters, editor }: Props & { focus:
   const around = useStore(characters.here, s => s.dids.has(did));
   // a plot whose owner is around has no message row
   const reachable = useReachable(kind === 'character' || !around ? account : null, did);
+  const liked = useStore(marks.store, s => s.likes.has(did));
   const [view, setView] = useState<View>('actions');
 
   const showActions = useCallback(() => setView('actions'), []);
@@ -145,8 +165,16 @@ function Card({ focus, leaving, profiles, characters, editor }: Props & { focus:
     if (kind === 'character') {
       return actions(messageItem, profilesItem);
     }
-    return around ? actions(profilesItem) : actions(profilesItem, messageItem);
-  }, [profile, profilesPage, app, own, kind, around, account, reachable, did, editor]);
+    const likeItem: MenuItem = {
+      id: 'like',
+      key: KEYS.like,
+      label: liked ? 'You like this garden' : 'Like this garden',
+      detail: liked ? 'Press again to take it back' : 'It gets a heart on your map',
+      symbol: 'heart',
+      run: () => marks.toggleLike(did),
+    };
+    return actions(profilesItem, around ? null : messageItem, [likeItem]);
+  }, [profile, profilesPage, app, own, kind, around, account, reachable, liked, did, editor, marks]);
 
   if (!(profile && page)) {
     return null;

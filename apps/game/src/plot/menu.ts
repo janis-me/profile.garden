@@ -37,10 +37,14 @@ export interface MenuPage {
   readonly back?: () => void;
 }
 
-/** The first page: the main action on E, the second on F. */
-export const actions = (first: MenuItem, second?: MenuItem): MenuPage => ({
+/** The first page: the main action on E, the second on F, and more that bring their own key. */
+export const actions = (first: MenuItem, second?: MenuItem | null, more: readonly MenuItem[] = []): MenuPage => ({
   id: 'actions',
-  items: [{ ...first, key: KEYS.primary, primary: true }, ...(second ? [{ ...second, key: KEYS.secondary }] : [])],
+  items: [
+    { ...first, key: KEYS.primary, primary: true },
+    ...(second ? [{ ...second, key: KEYS.secondary }] : []),
+    ...more,
+  ],
 });
 
 /** `KeyboardEvent.code` of the number keys 1 to 9 for the first nine rows of a list, then none. */
