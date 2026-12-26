@@ -5,6 +5,7 @@ import { usePlayerFigure } from '../../avatar/usePlayerFigure.ts';
 import { toPlot } from '../../map/flight.ts';
 import { useStore } from '../../plot/store.ts';
 import { useProfile } from '../../profiles/useProfiles.ts';
+import { usePrefs } from '../../settings.ts';
 import { Button } from '../../ui/Button.tsx';
 import { Icon } from '../../ui/Icon.tsx';
 import type { IconName } from '../../ui/icons.ts';
@@ -27,10 +28,12 @@ export function HubWindow({ game }: { game: Game }) {
           <ListRow icon="leaf" label="Back to the garden" aside={<Kbd>Esc</Kbd>} onClick={resume} />
           <WindowRow window="map" icon="map" label="Map" detail="Search, explore and travel" />
           <HomeRow game={game} />
+          <WindowRow window="photo" icon="camera" label="Camera" detail="Take a picture and share it" />
           <WindowRow window="character" icon="person" label="Character" detail="Who you walk around as" />
         </ul>
         <hr className="hub__line" />
         <ul className="ui-list">
+          <SoundRow />
           <WindowRow window="settings" icon="gear" label="Settings" detail="Graphics, sound and views" />
           <WindowRow window="help" icon="book" label="Help" detail="How to play" />
           <WindowRow window="credits" icon="star" label="Credits" detail="Art, data and code by others" />
@@ -81,6 +84,19 @@ function HomeRow({ game }: { game: Game }) {
     detail = home ? 'Go there to edit it' : 'Your account is not on this map yet';
   }
   return <ListRow icon="house" label="My plot" detail={detail} disabled={account !== null && !home} onClick={go} />;
+}
+
+function SoundRow() {
+  const on = usePrefs(s => s.sound);
+  const toggle = useCallback(() => usePrefs.getState().setSound(!on), [on]);
+  return (
+    <ListRow
+      icon={on ? 'sound' : 'silent'}
+      label={on ? 'Turn off the sounds' : 'Turn on the sounds'}
+      aside={<Kbd>N</Kbd>}
+      onClick={toggle}
+    />
+  );
 }
 
 function WindowRow({

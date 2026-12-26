@@ -1,5 +1,5 @@
 // The one camera of the game: a CameraControls (drei) that GameCamera.tsx mounts and every mode drives (walking, the
-// free camera, the plot editor, the map). A mode sets its rig, the limits and what the pointer does; since the controls
+// free camera, the plot editor, the map, the photo mode). A mode sets its rig, the limits and what the pointer does; since the controls
 // stay the same, changing the mode glides from one view to the next instead of cutting.
 import { CameraControlsImpl } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
@@ -27,6 +27,8 @@ export const RIGS = {
   eyes: { distance: [EYE, EYE], polar: [0.05, Math.PI - 0.05], zoom: false, pan: false },
   /** The way up to the map: the camera is moved, not steered. */
   map: { distance: [EYE, 1000], polar: [0, Math.PI], zoom: false, pan: false },
+  /** Around the character for a picture; photo/limits.ts keeps it out of the ground. */
+  photo: { distance: [1, 14], polar: [0.1, 2.8], zoom: true, pan: true },
   plot: { distance: [5, 40], polar: [0.15, 1.25], zoom: true, pan: true },
 } as const satisfies Record<string, CameraRig>;
 

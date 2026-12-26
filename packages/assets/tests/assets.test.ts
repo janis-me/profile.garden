@@ -1,10 +1,10 @@
-import { type Chunk, encodeElev, FORMAT_VERSION, type Macro, RENDER_CHUNK } from '@profile-garden/core';
+import { type Chunk, DATA_CHUNK, encodeElev, FORMAT_VERSION, type Macro, RENDER_CHUNK } from '@profile-garden/core';
 import { cellKey, createWorld, FEATURE_KINDS, K, paintedVariant, SURF } from '@profile-garden/worldgen';
 import { describe, expect, it } from 'vitest';
 import { buildChunk, SOLID, SOLID_STRIDE, transferables } from '../src/chunk.ts';
 import { type Instance, PLACEMENTS, stampInstance } from '../src/placement.ts';
 import { MeshWriter, newAffine, SURFACE, surfaceByte, type TemplatePart, type TemplateSet } from '../src/template.ts';
-import { POND_DEPTH, terrainMesh } from '../src/terrain.ts';
+import { FAR_TILE, LODS, POND_DEPTH, terrainMesh } from '../src/terrain.ts';
 
 /** Axis-aligned box from (x0, y0, z0) to (x1, y1, z1) with outward normals, as a template part. */
 function box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): TemplatePart {
@@ -269,6 +269,22 @@ describe('buildChunk', () => {
     expect(m.stats.instances).toBeLessThan(plain.stats.instances);
     expect(m.solids.length).toBeLessThan(plain.solids.length);
     expect(m.terrain.control).not.toEqual(plain.terrain.control);
+  });
+
+  it('draws a whole data chunk as one far tile, with only its large things', () => {
+    const m = buildChunk(flatWorld(), templates, data, 0, 0, FAR_TILE);
+    const side = (axis: number) => m.terrain.position.filter((_, i) => i % 3 === axis);
+    expect(Math.max(...side(0))).toBe(DATA_CHUNK);
+    expect(Math.max(...side(2))).toBe(DATA_CHUNK);
+    expect(m.terrain.control).toHaveLength((LODS[FAR_TILE] + 1) ** 2 * 4);
+    expect(m.anchors).toHaveLength(0);
+    // the same things stand there as on its 16 chunks, but the small ones are not drawn
+    const chunks = Array.from({ length: 16 }, (_, i) =>
+      buildChunk(flatWorld(), templates, data, i % 4, Math.floor(i / 4), 2),
+    );
+    expect(m.stats.instances).toBe(chunks.reduce((n, c) => n + c.stats.instances, 0));
+    expect(m.stats.triangles).toBeLessThan(chunks.reduce((n, c) => n + c.stats.triangles, 0));
+    expect(m.stats.triangles).toBeGreaterThan(0);
   });
 
   it('skips the heightfield and colliders away from the player', () => {

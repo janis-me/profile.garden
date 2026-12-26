@@ -1,10 +1,20 @@
 // Terrain mesh layout shared by the worker (vertex data) and the main thread (index buffers). Vertices: (segs + 1)^2
 // grid rows (z) of columns (x), then 4 * segs skirt vertices that walk the border counter-clockwise seen from above,
-// pushed down by SKIRT_DEPTH. Skirts hide cracks between chunks of different LOD.
+// pushed down. Skirts hide cracks between chunks of different LOD.
+import { DATA_CHUNK, RENDER_CHUNK } from '@profile-garden/core';
 import type { TerrainGrid } from '@profile-garden/worldgen';
 
-/** Segments per render chunk side for each LOD: 1 m, 2 m, 4 m. */
-export const LODS = [72, 36, 18] as const;
+/** Segments per side of a chunk mesh for each LOD: 1 m, 2 m, 4 m and 8 m. */
+export const LODS = [72, 36, 18, 36] as const;
+export type Lod = 0 | 1 | 2 | 3;
+/** The far tile: one mesh for a whole data chunk, for what is so far away that single chunks would be too many. */
+export const FAR_TILE: Lod = 3;
+/** Render chunks along one side of a far tile. */
+export const FAR_TILE_CHUNKS = DATA_CHUNK / RENDER_CHUNK;
+/** Metres along one side of a mesh of a LOD. */
+export const lodSize = (lod: Lod): number => (lod === FAR_TILE ? DATA_CHUNK : RENDER_CHUNK);
+
+/** How far skirts reach down (m): at least this, and more where the grid is so coarse that cracks can be higher. */
 const SKIRT_DEPTH = 3;
 
 /**
@@ -75,6 +85,7 @@ export function terrainMesh(g: TerrainGrid): TerrainMesh {
   const { segs, step } = g;
   const n = segs + 1;
   const count = vertexCount(segs);
+  const skirt = Math.max(SKIRT_DEPTH, step);
   const position = new Float32Array(count * 3);
   const normal = new Float32Array(count * 3);
   const tint = new Uint8Array(count * 4);
@@ -101,12 +112,12 @@ export function terrainMesh(g: TerrainGrid): TerrainMesh {
     const src = loop[k];
     const dst = n * n + k;
     position[dst * 3] = position[src * 3];
-    position[dst * 3 + 1] = position[src * 3 + 1] - SKIRT_DEPTH;
+    position[dst * 3 + 1] = position[src * 3 + 1] - skirt;
     position[dst * 3 + 2] = position[src * 3 + 2];
     normal.copyWithin(dst * 3, src * 3, src * 3 + 3);
     tint.copyWithin(dst * 4, src * 4, src * 4 + 4);
   }
-  return { position, normal, tint, control: g.control, minY: minY - SKIRT_DEPTH, maxY };
+  return { position, normal, tint, control: g.control, minY: minY - skirt, maxY };
 }
 
 const pondByte = (depth: number): number => {

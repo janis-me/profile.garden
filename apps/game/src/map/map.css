@@ -154,6 +154,62 @@
     gap: var(--space-2);
   }
 
+  /* on wide screens a second line of actions under the way there, on phones the same line */
+  .map-card__more {
+    display: flex;
+  }
+
+  .map-card__more > .ui-button:first-child {
+    flex: 1;
+  }
+
+  /* a marker as it stands on the map */
+  .marker-sign {
+    --px: 2px;
+
+    display: grid;
+    flex: none;
+    place-items: center;
+    min-width: 34px;
+    min-height: 34px;
+    margin: var(--px);
+    color: var(--color-ink);
+    box-shadow: var(--outline);
+  }
+
+  .map-card__row > .marker-sign {
+    min-width: 52px;
+    min-height: 52px;
+  }
+
+  .marker-form {
+    padding-right: var(--space-3);
+  }
+
+  .marker-form__looks,
+  .marker-form__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .marker-form__actions {
+    gap: var(--space-1);
+  }
+
+  @media (pointer: coarse) {
+    .marker-form .ui-button[data-size="small"] {
+      min-width: 42px;
+      min-height: 42px;
+    }
+
+    .marker-form .ui-swatch {
+      width: 40px;
+      height: 40px;
+    }
+  }
+
   /* the profiles: two columns, as the card is wide */
   .map-card .plot-card__body {
     max-width: none;
@@ -317,7 +373,8 @@
       flex-direction: row;
     }
 
-    .map-card__actions > .ui-button {
+    .map-card__actions > *,
+    .marker-form__actions > .ui-button:not([data-icon-only]) {
       flex: 1;
     }
 

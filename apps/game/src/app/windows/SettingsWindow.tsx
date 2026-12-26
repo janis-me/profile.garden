@@ -43,9 +43,25 @@ export function SettingsWindow() {
 const percent = (v: number) => `${Math.round(v * 100)} %`;
 
 function SoundPage() {
+  const sound = usePrefs(s => s.sound);
+  const setSound = usePrefs(s => s.setSound);
   const volume = usePrefs(s => s.volume);
   const setVolume = usePrefs(s => s.setVolume);
-  return <Slider label="Volume" min={0} max={1} step={0.05} value={volume} format={percent} onChange={setVolume} />;
+  return (
+    <>
+      <Toggle label="Sounds" hint="Turns all of them off at once (N)" checked={sound} onChange={setSound} />
+      <Slider
+        label="Volume"
+        min={0}
+        max={1}
+        step={0.05}
+        value={volume}
+        format={percent}
+        disabled={!sound}
+        onChange={setVolume}
+      />
+    </>
+  );
 }
 
 function GraphicsPage() {
@@ -69,6 +85,7 @@ function GraphicsPage() {
         format={metres}
         onChange={setViewDistance}
       />
+      <Hint>A long view needs a strong graphics card and takes longer to appear.</Hint>
     </>
   );
 }

@@ -256,6 +256,8 @@ back to the backend's index later. The relay's answer can lag behind recent firs
 
 ## 7. Permissions
 
+The current plan, with the steps to publish, is in `docs/lexicons.md`.
+
 - Development, before DNS exists: scope `atproto repo:garden.profile.plot` (with the `http://localhost` loopback
   client).
 - Release: publish `garden.profile.authFull`, a `permission-set` lexicon in the `garden.profile` group with

@@ -3,7 +3,7 @@
 // apply while the game runs.
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { isTouch } from './ui/touch.ts';
+import type { DeviceDefaults } from './app/device.ts';
 
 /**
  * Startup options from the URL.
@@ -48,7 +48,7 @@ export function plotUrl(href: string, plot: string | null): URL {
 
 export type Quality = 'high' | 'low';
 
-export const VIEW_DISTANCE = { min: 150, max: 1500, step: 50, default: 760 } as const;
+export const VIEW_DISTANCE = { min: 150, max: 3000, step: 50, default: 760 } as const;
 
 /** Developer views, each on its own: frame statistics (F3) and the physics shapes. */
 interface DebugPrefs {
@@ -65,15 +65,22 @@ export interface Prefs {
   quality: Quality;
   /** A built-in gardener (avatar/gardeners.ts), or null for the account's own character where it has one. */
   character: string | null;
+  /** Off silences everything at once; the volume stays as it was. */
+  sound: boolean;
   /** Loudness of the sounds, 0 to 1. */
   volume: number;
   debug: DebugPrefs;
 }
 
 interface PrefsStore extends Prefs {
+  /** What the player set; only this is saved, so everything else can follow the device and later versions. */
+  chosen: Partial<Prefs>;
+  /** Uses the defaults for this device, except where the player chose something. */
+  setDefaults(defaults: DeviceDefaults): void;
   setViewDistance(meters: number): void;
   setQuality(quality: Quality): void;
   setCharacter(character: string | null): void;
+  setSound(on: boolean): void;
   setVolume(volume: number): void;
   setDebug(flag: DebugFlag, on: boolean): void;
 }
@@ -85,9 +92,9 @@ const clampVolume = (v: number): number => Math.min(1, Math.max(0, v));
 
 const DEFAULT_PREFS: Prefs = {
   viewDistance: VIEW_DISTANCE.default,
-  // phones and tablets: a weak GPU needs the low quality for 60 fps
-  quality: isTouch() ? 'low' : 'high',
+  quality: 'high',
   character: null,
+  sound: true,
   volume: 0.6,
   debug: { stats: false, colliders: false },
 };
@@ -112,29 +119,32 @@ function storage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
   }
 }
 
-/** Player settings, saved in localStorage. Stored values from older versions are checked and fall back per field. */
+/** Player settings; the chosen ones are saved in localStorage. Stored values from older versions are checked and fall back per field. */
 export const usePrefs = create<PrefsStore>()(
   persist(
-    set => ({
-      ...DEFAULT_PREFS,
-      setViewDistance: m => set({ viewDistance: clampView(m) }),
-      setQuality: quality => set({ quality }),
-      setCharacter: character => set({ character }),
-      setVolume: volume => set({ volume: clampVolume(volume) }),
-      setDebug: (flag, on) => set(p => ({ debug: { ...p.debug, [flag]: on } })),
-    }),
+    (set, get) => {
+      const choose = (p: Partial<Prefs>) => set({ ...p, chosen: { ...get().chosen, ...p } });
+      return {
+        ...DEFAULT_PREFS,
+        chosen: {},
+        setDefaults: defaults => set({ ...defaults, ...get().chosen }),
+        setViewDistance: m => choose({ viewDistance: clampView(m) }),
+        setQuality: quality => choose({ quality }),
+        setCharacter: character => choose({ character }),
+        setSound: sound => choose({ sound }),
+        setVolume: volume => choose({ volume: clampVolume(volume) }),
+        setDebug: (flag, on) => choose({ debug: { ...get().debug, [flag]: on } }),
+      };
+    },
     {
       name: PREFS_KEY,
       version: 1,
       storage: createJSONStorage(storage),
-      partialize: ({ viewDistance, quality, character, volume, debug }): Prefs => ({
-        viewDistance,
-        quality,
-        character,
-        volume,
-        debug,
-      }),
-      merge: (stored, current) => ({ ...current, ...cleanPrefs(stored) }),
+      partialize: s => s.chosen,
+      merge: (stored, current) => {
+        const chosen = cleanPrefs(stored);
+        return { ...current, ...chosen, chosen };
+      },
     },
   ),
 );
@@ -154,6 +164,9 @@ export function cleanPrefs(stored: unknown): Partial<Prefs> {
   }
   if (typeof s.character === 'string') {
     out.character = s.character;
+  }
+  if (typeof s.sound === 'boolean') {
+    out.sound = s.sound;
   }
   if (typeof s.volume === 'number' && Number.isFinite(s.volume)) {
     out.volume = clampVolume(s.volume);

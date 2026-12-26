@@ -15,7 +15,7 @@ State of the `feat/initial-setup` branch and what comes next. Architecture and d
 - **World generation (`packages/worldgen`, `WORLDGEN_VERSION` 1.6.0).** Deterministic terrain, biomes, streets and
   lots, fields, ground and features. The golden hash matches in Node, Chromium and Firefox (`test:browser`).
 - **Game (`apps/game`).** Chunk streaming in a worker pool with one merged mesh per chunk, walking (ecctrl and
-  Rapier, mouse look by pointer lock; a free camera in debug mode), live names from the public AppView, a loading screen, spawn and share
+  Rapier, mouse look by pointer lock; a free camera in debug mode), live names from the public AppView, a start that fades the world in, spawn and share
   links by `?plot=<handle>`, search and teleport (`/`), a plot card over each gate post (edit, message, the owner's profiles in other atproto apps), a menu
   (Esc) with pages and saved settings (view distance, graphics, debug views), a player-state object ready for remote
   players.
@@ -45,19 +45,24 @@ State of the `feat/initial-setup` branch and what comes next. Architecture and d
   plots. The bake calms the terrain under it and runs country roads from the four nearest major cities to it.
 
 - **Around the start.** Ramps, trampolines, balls, a skateboard, visitors, birds and butterflies, sounds, and a greeting.
-- **Accounts.** Sign-in, the plot editor, opt-out, an in-game map with search, and credits.
+- **Accounts.** Sign-in, the plot editor, opt-out, an in-game map with search, likes and markers, and credits.
+- **Camera.** Photo mode (P), and a window to save, copy, share or post the picture on Bluesky.
+- **Feedback and sound switch.** A feedback form in the help that opens the mail program, and one switch for all sounds.
 
 ## Not verified yet
 
 - A real phone. A Radeon 610M is the stand-in for the measurements in `docs/architecture.md`.
-- Sign-in, saving a plot and chat with the narrow scope, on a real account and a public address.
+- Sign-in, saving a plot, a like and a marker, and chat with the narrow scope, on a real account and a public address.
+- Posting a picture and the permission for it, on a real account: only tested against a faked server. The share sheet of
+  a real phone, and pictures in Safari and Firefox.
 - The golden hash in WebKit: it does not start on the dev machine (NixOS library paths), CI runs it.
 - The mix of the sounds, and the names of the groups: the owner has to hear and read them.
 
 ## Left for a public release
 
 1. Hosting for the game and the 250 MB snapshot (21k chunk files), with compression, and the production
-   `oauth-client-metadata.json`.
-2. What an account without a plot gets: most visitors who sign in own nothing on the map.
-3. Decisions of the owner: whether visitors at the start are real accounts, and whether adult places are shown.
-4. After that: the backend with multiplayer, and activity data from Jetstream.
+   `oauth-client-metadata.json`, which must list the permissions in `CLIENT_SCOPE` (`plot/auth.ts`).
+2. Publish the lexicons before the first release (`docs/lexicons.md`): a project account, two DNS records, `goat`.
+3. What an account without a plot gets: most visitors who sign in own nothing on the map.
+4. Decisions of the owner: whether visitors at the start are real accounts, and whether adult places are shown.
+5. After that: the backend with multiplayer, and activity data from Jetstream.

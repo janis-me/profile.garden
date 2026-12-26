@@ -7,7 +7,6 @@ import { useThree } from '@react-three/fiber';
 import { useEffect } from 'react';
 import { inputBlocked, look, releaseLook, useUi } from '../app/ui.ts';
 import { useCamera } from './camera.ts';
-import { typing } from './state.ts';
 
 /** Keys that bring mouse look back: the player starts to move. */
 const RESUME_KEYS = new Set([
@@ -67,11 +66,10 @@ export function MouseLook() {
         e.preventDefault();
         return;
       }
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing()) {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) {
         return;
       }
-      const ui = useUi.getState();
-      if (ui.windows.length === 0 && RESUME_KEYS.has(e.code)) {
+      if (!inputBlocked() && RESUME_KEYS.has(e.code)) {
         lock();
       }
     };

@@ -7,7 +7,7 @@ import type { Snapshot } from '../snapshot/snapshot.ts';
 
 /** The playground is there while the player is this close to it (m). */
 const NEAR = 130;
-const LOOK_MS = 400;
+const LOOK_MS = 100;
 
 /** The middle of the green at the start; null on a map without one. */
 export function useGreen(snapshot: Snapshot): Point | null {

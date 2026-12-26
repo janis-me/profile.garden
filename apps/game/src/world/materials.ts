@@ -26,7 +26,8 @@ import {
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { CUBES, type Grain, grain, patches } from '../look/pixels.ts';
-import { FOAM, fallingWater, streams, underWater } from '../look/water.ts';
+import { rising } from '../look/reveal.ts';
+import { createWaterMaterial, FOAM, fallingWater, streams, underWater } from '../look/water.ts';
 import { windOffset } from '../look/wind.ts';
 
 type V3 = THREE.Node<'vec3'>;
@@ -146,6 +147,14 @@ export function createPropMaterial(): THREE.Material {
   material.normalNode = propNormal(kind, g, normalLocal);
   material.maskNode = gapMask(kind, g, rest);
   const world = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz;
-  material.positionNode = positionLocal.add(windOffset(world, select(is(surface, SURFACE.BASIN), 0, weight)));
+  const sway = select(is(surface, SURFACE.BASIN), 0, weight);
+  material.positionNode = rising(positionLocal.add(windOffset(world, sway)), world);
+  return material;
+}
+
+/** The water of ponds and basins, which comes out of the ground with them. The sea does not (Water.tsx). */
+export function createPondMaterial(): THREE.Material {
+  const material = createWaterMaterial();
+  material.positionNode = rising(positionLocal, modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz);
   return material;
 }

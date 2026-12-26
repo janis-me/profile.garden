@@ -140,7 +140,7 @@ function shoreFoam(still: V4, out: F, width: F): F {
 }
 
 /** The surface of all water: see-through from above, the sky at a flat angle, and the sun in single pixels. */
-export function createWaterMaterial(): THREE.Material {
+export function createWaterMaterial(): THREE.MeshBasicNodeMaterial {
   const material = new THREE.MeshBasicNodeMaterial();
   material.transparent = true;
   material.depthWrite = false;

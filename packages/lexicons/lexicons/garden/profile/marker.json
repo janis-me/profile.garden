@@ -1,0 +1,75 @@
+{
+  "lexicon": 1,
+  "id": "garden.profile.marker",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "tid",
+      "description": "A marker the account put on the map of profile.garden, to find a place again.",
+      "record": {
+        "type": "object",
+        "required": ["place", "createdAt"],
+        "properties": {
+          "place": {
+            "type": "union",
+            "refs": ["#plot", "#point"],
+            "description": "Where the marker is. Clients list markers with an unknown kind of place, and do not guess where they are."
+          },
+          "name": { "type": "string", "maxGraphemes": 50, "maxLength": 500 },
+          "icon": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Unknown icons show as a pin.",
+            "knownValues": ["pin", "star", "heart", "flower", "leaf", "house"]
+          },
+          "color": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Unknown colours show as yellow.",
+            "knownValues": ["yellow", "green", "red", "blue", "white"]
+          },
+          "createdAt": { "type": "string", "format": "datetime" },
+          "updatedAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    },
+    "plot": {
+      "type": "object",
+      "description": "The garden of an account, wherever it is on the map that is shown.",
+      "required": ["did"],
+      "properties": {
+        "did": { "type": "string", "format": "did" }
+      }
+    },
+    "point": {
+      "type": "object",
+      "description": "A point on the ground of one version of the map. Each new map places the gardens anew, so on another version the coordinates mean nothing: the point is where its anchors now say it is, if most of them agree, and lost if they do not.",
+      "required": ["map", "x", "z"],
+      "properties": {
+        "map": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "The snapshotVersion of the map the coordinates belong to."
+        },
+        "x": { "type": "integer", "description": "Metres to the east of the origin of that map." },
+        "z": { "type": "integer", "description": "Metres to the south of the origin of that map." },
+        "anchors": {
+          "type": "array",
+          "maxLength": 16,
+          "description": "The gardens nearest to the point.",
+          "items": { "type": "ref", "ref": "#anchor" }
+        }
+      }
+    },
+    "anchor": {
+      "type": "object",
+      "description": "A garden near the point, and the way from the middle of that garden to the point.",
+      "required": ["did", "dx", "dz"],
+      "properties": {
+        "did": { "type": "string", "format": "did" },
+        "dx": { "type": "integer", "description": "Metres to the east." },
+        "dz": { "type": "integer", "description": "Metres to the south." }
+      }
+    }
+  }
+}

@@ -1,7 +1,8 @@
 import { Client, simpleFetchHandler } from '@atcute/client';
 import { describe, expect, it } from 'vitest';
-import { emptyPlot, fetchPlot, listPlotOwners, PlotConflictError, type PlotRecord, savePlot } from '../src/plots.ts';
+import { emptyPlot, fetchPlot, listPlotOwners, type PlotRecord, savePlot } from '../src/plots.ts';
 import { createPdsLocator } from '../src/repos.ts';
+import { RecordConflictError } from '../src/writes.ts';
 
 const DID = 'did:plc:ewvi7nxzyoun6zhxrhs64oiz';
 const PDS = 'https://pds.example.com';
@@ -127,9 +128,9 @@ describe('savePlot', () => {
     expect(sent.swapRecord).toBeNull();
   });
 
-  it('turns a swap mismatch into PlotConflictError', async () => {
+  it('turns a swap mismatch into RecordConflictError', async () => {
     const client = clientWith(() => xrpcError(400, 'InvalidSwap'));
-    await expect(savePlot(client, DID, emptyPlot(), CID)).rejects.toBeInstanceOf(PlotConflictError);
+    await expect(savePlot(client, DID, emptyPlot(), CID)).rejects.toBeInstanceOf(RecordConflictError);
   });
 
   it('refuses to send an invalid record', async () => {

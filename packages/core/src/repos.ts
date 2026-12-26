@@ -105,6 +105,37 @@ export interface StoredRecord {
   value: unknown;
 }
 
+/** A repo with more records of a collection than this is read only so far. */
+const MOST_RECORDS = 2000;
+
+/** All records of a collection in the repo of `did`, read from its PDS. */
+export async function fetchRecords(
+  did: string,
+  collection: Nsid,
+  locate: PdsLocator,
+  options: FetchOptions = {},
+): Promise<(StoredRecord & { rkey: string })[]> {
+  const pds = await locate(did);
+  if (!(pds && isDid(did))) {
+    throw new Error(`no server found for ${did}`);
+  }
+  const client = clientFor(pds, options);
+  const out: (StoredRecord & { rkey: string })[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await ok(
+      client.get('com.atproto.repo.listRecords', {
+        params: { repo: did, collection, limit: 100, ...(cursor ? { cursor } : {}) },
+      }),
+    );
+    for (const { uri, cid, value } of page.records) {
+      out.push({ rkey: uri.slice(uri.lastIndexOf('/') + 1), cid, value });
+    }
+    cursor = page.records.length > 0 ? page.cursor : undefined;
+  } while (cursor && out.length < MOST_RECORDS);
+  return out;
+}
+
 /** One record of `did`, read from its PDS. Null if the account has no such record or its PDS cannot be found. */
 export async function fetchRecord(
   did: string,
