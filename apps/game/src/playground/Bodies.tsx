@@ -1,17 +1,26 @@
 // The playground in the walker's physics: solid ramps, trampolines that throw the player up, and balls to kick.
 import { useFrame } from '@react-three/fiber';
-import { BallCollider, ConvexHullCollider, type RapierRigidBody, RigidBody } from '@react-three/rapier';
+import {
+  BallCollider,
+  ConvexHullCollider,
+  CylinderCollider,
+  type RapierRigidBody,
+  RigidBody,
+} from '@react-three/rapier';
 import { useEffect, useMemo, useRef } from 'react';
 import { atan, floor, mix, mod, positionGeometry, vec3 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { type GroundSource, terrainHeight } from '../avatar/ground.ts';
+import { FEET } from '../player/body.ts';
 import type { PlayerState } from '../player/state.ts';
 import type { Snapshot } from '../snapshot/snapshot.ts';
 import { sound } from '../sound/engine.ts';
-import { BALLS, RAMPS, rampPoints, TRAMPOLINES } from './layout.ts';
+import { BALLS, MAT_HEIGHT, matUnder, RAMPS, RIM, rampPoints, TRAMPOLINES } from './layout.ts';
 import { useGreenReady } from './usePlayground.ts';
 
 const REACH = 21;
+/** Half as high as the bodies of the trampolines, which reach into the ground (m). */
+const MAT_HALF = 0.3;
 /** A fast landing on a trampoline adds this share of its speed. */
 const REBOUND = 0.25;
 /** No second launch within this time (s). */
@@ -32,6 +41,8 @@ export function PlaygroundBodies(props: PlaygroundProps) {
   const green = useGreenReady(props, REACH);
   const pause = useRef(0);
   const fall = useRef(0);
+  const height = (p: { x: number; z: number }) =>
+    green ? (terrainHeight(props.manager, { x: green.x + p.x, z: green.z + p.z }) ?? 0) : 0;
   useFrame((_, delta) => {
     const { player } = props;
     pause.current -= delta;
@@ -43,7 +54,9 @@ export function PlaygroundBodies(props: PlaygroundProps) {
     if (!green || pause.current > 0) {
       return;
     }
-    const on = TRAMPOLINES.find(t => Math.hypot(player.x - green.x - t.at.x, player.z - green.z - t.at.z) < t.radius);
+    // over the mat is not on it: the feet have to touch it, on the way down or standing
+    const at = { x: player.x - green.x, z: player.z - green.z };
+    const on = matUnder(at, t => player.y - FEET - height(t.at) - MAT_HEIGHT);
     if (on) {
       pause.current = PAUSE;
       player.launch = on.power + fall.current * REBOUND;
@@ -54,15 +67,17 @@ export function PlaygroundBodies(props: PlaygroundProps) {
   if (!green) {
     return null;
   }
-  const place = (p: { x: number; z: number }): [number, number, number] => {
-    const at = { x: green.x + p.x, z: green.z + p.z };
-    return [at.x, terrainHeight(props.manager, at) ?? 0, at.z];
-  };
+  const place = (p: { x: number; z: number }): [number, number, number] => [green.x + p.x, height(p), green.z + p.z];
   return (
     <>
       {RAMPS.map(r => (
         <RigidBody key={r.yaw} type="fixed" colliders={false} position={place(r.at)} rotation={[0, r.yaw, 0]}>
           <ConvexHullCollider args={[rampPoints(r)]} />
+        </RigidBody>
+      ))}
+      {TRAMPOLINES.map(t => (
+        <RigidBody key={t.power} type="fixed" colliders={false} position={place(t.at)}>
+          <CylinderCollider args={[MAT_HALF, t.radius + RIM]} position={[0, MAT_HEIGHT - MAT_HALF, 0]} />
         </RigidBody>
       ))}
       {BALLS.map((b, i) => (

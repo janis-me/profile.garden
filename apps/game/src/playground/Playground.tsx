@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu';
 import type { Game } from '../app/load.ts';
 import { terrainHeight } from '../avatar/ground.ts';
 import { surfaceMaterial } from '../world/materials.ts';
-import { RAMP_FOOT, RAMPS, type Ramp, TRAMPOLINES, type Trampoline } from './layout.ts';
+import { MAT_HEIGHT, RAMP_FOOT, RAMPS, type Ramp, RIM, TRAMPOLINES, type Trampoline } from './layout.ts';
 import { useGreenReady } from './usePlayground.ts';
 
 const REACH = 21;
@@ -70,9 +70,9 @@ function TrampolineLook({ trampoline: { at, radius }, y }: { trampoline: Trampol
   return (
     <group position={[at.x, y, at.z]}>
       <mesh position-y={0.05} material={rim} castShadow receiveShadow>
-        <cylinderGeometry args={[radius + 0.25, radius + 0.25, 0.3, 16]} />
+        <cylinderGeometry args={[radius + RIM, radius + RIM, 0.3, 16]} />
       </mesh>
-      <mesh position-y={0.21} material={mat} receiveShadow>
+      <mesh position-y={MAT_HEIGHT - 0.01} material={mat} receiveShadow>
         <cylinderGeometry args={[radius, radius, 0.02, 16]} />
       </mesh>
     </group>
