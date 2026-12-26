@@ -85,7 +85,7 @@ export class ChunkManager {
   private readonly options: Required<ChunkManagerOptions>;
   private queue: Job[] = [];
   private centre = { cx: Number.NaN, cz: Number.NaN };
-  private disposed = false;
+  private disposed: boolean = false;
   /** Counts setCustomPlots calls. A chunk built under an older generation than its `staleBefore` entry is shown until
    * its rebuild arrives. */
   private generation = 0;
@@ -96,7 +96,7 @@ export class ChunkManager {
    * Set on a journey, while the map covers the world: finished chunks come in as fast as they are built instead of a
    * few per frame, because nobody sees a slow frame of the world then.
    */
-  public hurried = false;
+  public hurried: boolean = false;
 
   public constructor(options: ChunkManagerOptions) {
     this.options = {
