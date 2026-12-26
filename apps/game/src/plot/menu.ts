@@ -26,8 +26,12 @@ export interface MenuPage {
   /** Shown above the rows of every page but the first. */
   readonly title?: string;
   readonly items: readonly MenuItem[];
-  /** A line under the rows while more are coming. */
-  readonly loading?: string;
+  /** The rows are on their way: placeholders stand where they will be, and only Back works. */
+  readonly loading?: boolean;
+  /** Room for at least this many rows, so the card keeps its size when a short list arrives. */
+  readonly rows?: number;
+  /** Stands in the room that a list shorter than `rows` leaves. */
+  readonly note?: string;
   /** Leaves the page (the Back row, B and Esc); the first page has none. */
   readonly back?: () => void;
 }

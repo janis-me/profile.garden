@@ -137,6 +137,11 @@
     grid-template-columns: 1fr 1fr;
   }
 
+  /* wide enough for most rows of a list, so the card is not widened by the list that arrives */
+  .plot-card .menu-rows[data-reserved="true"] {
+    min-width: 270px;
+  }
+
   .plot-card__body:has(.menu-rows[data-long="true"]) {
     max-width: min(580px, 100vw - 28px);
   }
@@ -262,11 +267,20 @@
     animation: menu-row-refused 200ms ease-out;
   }
 
-  .menu-loading {
-    margin: 0;
-    font-size: var(--text-s);
+  .menu-row--spare {
+    box-sizing: border-box;
     color: var(--color-ink-muted);
-    animation: fade-in var(--fade);
+    cursor: default;
+  }
+
+  .menu-row--spare:hover {
+    background: transparent;
+  }
+
+  .menu-row__icon-spare {
+    flex: none;
+    width: 28px;
+    height: 28px;
   }
 
   .menu-row__symbol {
@@ -297,6 +311,10 @@
 
     .menu-title {
       padding-top: var(--space-1);
+    }
+
+    .plot-card .menu-rows[data-reserved="true"] {
+      min-width: 0;
     }
 
     .menu-row {

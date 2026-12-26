@@ -8,6 +8,7 @@ import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect
 import { inputBlocked, look, useUi } from '../app/ui.ts';
 import { KEYS } from '../player/keys.ts';
 import { Icon } from '../ui/Icon.tsx';
+import { Skeleton } from '../ui/Skeleton.tsx';
 import type { MenuItem, MenuPage } from './menu.ts';
 
 /** Length of the size change between pages (ms). */
@@ -45,7 +46,7 @@ export function CardMenu({
 }) {
   const body = useRef<HTMLDivElement>(null);
   const [pressed, setPressed] = useState<{ id: string; refused: boolean } | null>(null);
-  useMorph(body, `${page.id}:${page.items.length}:${page.loading ?? ''}`);
+  useMorph(body, `${page.id}:${page.items.length}`);
 
   const back = page.back;
   const backRow: MenuItem | null = back ? { ...BACK, run: back } : null;
@@ -111,14 +112,20 @@ export function CardMenu({
           {page.title}
         </p>
       ) : null}
-      <ul key={page.id} className="menu-rows" data-long={page.items.length > LONG}>
+      <ul
+        key={page.id}
+        className="menu-rows"
+        data-long={page.items.length > LONG}
+        data-reserved={page.rows !== undefined}
+        aria-busy={page.loading === true}
+      >
         {page.items.map(item => (
           <li key={item.id}>
             <Row item={item} pressed={shows(item)} onPress={press} />
           </li>
         ))}
+        <SpareRows page={page} />
       </ul>
-      {page.loading ? <p className="menu-loading">{page.loading}</p> : null}
       {backRow ? (
         <div className="menu-back">
           <Row item={backRow} pressed={shows(backRow)} onPress={press} />
@@ -126,6 +133,29 @@ export function CardMenu({
       ) : null}
     </div>
   );
+}
+
+/** What stands in the room the page keeps for rows it does not have: placeholders while it loads, then its note. */
+function SpareRows({ page }: { page: MenuPage }) {
+  const spare = Math.max(0, (page.rows ?? 0) - page.items.length);
+  return Array.from({ length: spare }, (_, i) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: the rows are all the same and never move
+    <li key={`${page.loading ? 'loading' : 'spare'}-${i}`} className="menu-row menu-row--spare">
+      <span className="menu-row__key" />
+      {page.loading ? <Skeleton className="menu-row__icon-spare" /> : null}
+      <span className="menu-row__text">
+        <span className="menu-row__label">{spareLabel(page, i)}</span>
+        <span className="menu-row__detail">{page.loading ? <Skeleton width="80%" /> : '\u00a0'}</span>
+      </span>
+    </li>
+  ));
+}
+
+function spareLabel(page: MenuPage, i: number): ReactNode {
+  if (page.loading) {
+    return <Skeleton width="45%" />;
+  }
+  return i === 0 ? page.note : null;
 }
 
 const pressedAs = (refused: boolean): 'yes' | 'refused' => (refused ? 'refused' : 'yes');
