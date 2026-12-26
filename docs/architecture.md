@@ -181,7 +181,7 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
   the few plots near the player.
 - Chunk streaming outside React: a worker pool (comlink) builds chunk meshes (`buildChunk` in `@profile-garden/assets`),
   stamping the asset templates into one merged mesh per chunk, and transfers typed arrays; the main thread integrates
-  at most two chunks per frame. The detail rings are `RINGS` in `world/lod.ts` (full detail 2 chunks around the player
+  at most two chunks per frame, or as many as fit in 8 ms while a journey from the map ends. The detail rings are `RINGS` in `world/lod.ts` (full detail 2 chunks around the player
   in high quality, 1 in low). Merging matters because `WebGPURenderer` has a high cost per object. Heightfield
   colliders only for the 3 x 3 chunks around the player.
 - Plot cards instead of name signs: worldgen places an invisible plot anchor on the gate post on the lattice +x side
@@ -197,6 +197,17 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
   camera rising out of the garden, and far journeys fly over it (van Wijk paths). Search takes accounts and places.
   Places show their tags and description from the snapshot; `names.ts` makes up a name only for a group that has
   none (the fixture world).
+- Journeys from the map: the player is moved when the map starts to fly, so the world there loads behind it. The map
+  waits only for the ground the camera sees from the top (`arrive` in `app/travel.ts`), not for the whole view. A
+  journey to a bare point ends at the nearest spot that is dry, outside of the blocks of a town and clear of solid props
+  (`map/landing.ts`).
+- Likes and markers (`map/marks.ts`): `garden.profile.like` and `garden.profile.marker` records in the player's own
+  account, public like all records. A change shows at once and goes back to what the account holds when it cannot be
+  saved. A like is about an account, so a new map does not touch it. A marker in a garden belongs to the garden too. A
+  marker elsewhere keeps the version of the map, its coordinates and the way to it from the 8 gardens nearest to it. On
+  another map it is where at least half of those gardens agree it is; if they do not, it is listed as lost and never
+  drawn, and the player puts it somewhere new. The record is only rewritten when the player changes the marker. A
+  `snapshotVersion` must therefore never be used for two different maps.
 - Credits: `app/credits.ts` lists the art, services, data and code by others for the credits window, together with the
   asset manifest. A test fails when a dependency is missing there, and the build writes `licenses.md`.
 - Measured on an RTX 5070 Ti: about 7 ms to build a chunk in a worker, 1.3 ms of main-thread work per frame. An

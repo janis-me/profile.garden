@@ -45,12 +45,12 @@ State of the `feat/initial-setup` branch and what comes next. Architecture and d
   plots. The bake calms the terrain under it and runs country roads from the four nearest major cities to it.
 
 - **Around the start.** Ramps, trampolines, balls, a skateboard, visitors, birds and butterflies, sounds, and a greeting.
-- **Accounts.** Sign-in, the plot editor, opt-out, an in-game map with search, and credits.
+- **Accounts.** Sign-in, the plot editor, opt-out, an in-game map with search, likes and markers, and credits.
 
 ## Not verified yet
 
 - A real phone. A Radeon 610M is the stand-in for the measurements in `docs/architecture.md`.
-- Sign-in, saving a plot and chat with the narrow scope, on a real account and a public address.
+- Sign-in, saving a plot, a like and a marker, and chat with the narrow scope, on a real account and a public address.
 - The golden hash in WebKit: it does not start on the dev machine (NixOS library paths), CI runs it.
 - The mix of the sounds, and the names of the groups: the owner has to hear and read them.
 
@@ -58,6 +58,7 @@ State of the `feat/initial-setup` branch and what comes next. Architecture and d
 
 1. Hosting for the game and the 250 MB snapshot (21k chunk files), with compression, and the production
    `oauth-client-metadata.json`.
-2. What an account without a plot gets: most visitors who sign in own nothing on the map.
-3. Decisions of the owner: whether visitors at the start are real accounts, and whether adult places are shown.
-4. After that: the backend with multiplayer, and activity data from Jetstream.
+2. Publish the lexicons before the first release (`docs/lexicons.md`): a project account, two DNS records, `goat`.
+3. What an account without a plot gets: most visitors who sign in own nothing on the map.
+4. Decisions of the owner: whether visitors at the start are real accounts, and whether adult places are shown.
+5. After that: the backend with multiplayer, and activity data from Jetstream.

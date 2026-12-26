@@ -21,7 +21,7 @@ pnpm monorepo, packages in `pnpm-workspace.yaml`. Top level holds only `apps/` (
   `Characters`: who stands where), `src/playground` (ramps, trampolines and balls at the start: `layout.ts`, their look
   and their physics), `src/life` (butterflies and birds), `src/sound` (Web Audio: loops, effects, what the
   player stands on, sounds of the screen), `src/map` (the in-game map: pixel tiles painted in a worker from worldgen,
-  search and explore, the journey between places), `src/assets`
+  search and explore, the journey between places, the player's likes and markers in `marks.ts`), `src/assets`
   (one R3F component per feature kind, `registry.ts`, and `TemplateBaker.tsx`, which turns the components into
   templates at startup), `src/plot` (plot customization: OAuth sign-in in `auth.ts`, the editor state and edit mode,
   `PlotLayer`, which turns records into worldgen's custom-plot input; design in
@@ -34,12 +34,14 @@ pnpm monorepo, packages in `pnpm-workspace.yaml`. Top level holds only `apps/` (
   game loads (`src/snapshot.ts`, contract F), the macro raster format (`src/macro.ts`), the world geometry
   (`src/world.ts`: cells, blocks of 4 x 2 cells, street kinds, the lattice warp, chunk sizes), integer hashes
   (`src/hash.ts`), read-only atproto access for live data (`src/atproto.ts`, `@atcute/*`), and plot records
-  (`src/plots.ts`: PDS lookup, read, validated write with `swapRecord`; the plot frame is in `world.ts`). No
-  rendering, no pipeline logic
+  (`src/plots.ts`; the plot frame is in `world.ts`), likes and markers (`likes.ts`, `markers.ts`; `anchors.ts` finds a
+  marked point again on a new map). `repos.ts` reads records, `writes.ts` writes them, with `swapRecord` against
+  changes from elsewhere. No rendering, no pipeline logic
 - `packages/lexicons` - our atproto lexicons (`lexicons/garden/profile/**`, design in
   `docs/research/22-lexicon-design.md`) and their TypeScript from `@atcute/lex-cli` (`src/generated`, do not edit;
   `pnpm --filter @profile-garden/lexicons lex:generate`). Pulled foreign lexicons in `lexicons-vendor/`, pinned by
-  `lex.lock.json`. Published lexicons are frozen: only new optional fields
+  `lex.lock.json`. Published lexicons are frozen: only new optional fields. `docs/lexicons.md` says how they are
+  published; `tests/evolution.test.ts` compares them with `published/`, a copy of what the network has
 - `packages/worldgen` - deterministic world generation: a pure function of (seed, macro raster, data chunk file,
   customized plots; `custom.ts`, empty for the generated world).
   Layers in order: terrain (`terrain.ts`, `biomes.ts`), streets and lots (`city.ts`, `lots.ts`), fields
