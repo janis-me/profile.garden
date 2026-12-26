@@ -29,6 +29,7 @@
 
   .feed__item {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
     padding-bottom: var(--space-3);
     border-bottom: var(--px) solid var(--color-paper-line);
@@ -88,6 +89,7 @@
 
   .player {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
   }
 
@@ -113,7 +115,8 @@
     position: absolute;
     inset: 0;
     display: grid;
-    place-content: center;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
     justify-items: center;
     gap: var(--space-2);
     padding: 0;
@@ -142,18 +145,23 @@
   }
 
   .player__label {
+    max-width: 90%;
+    overflow-wrap: anywhere;
+    text-align: center;
     font: var(--text-l) / 1 var(--font-title);
     text-shadow: 0 2px 0 var(--color-wood-dark);
   }
 
   .player__about {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-3);
   }
 
   .player__text {
+    flex: 1 1 200px;
     min-width: 0;
   }
 

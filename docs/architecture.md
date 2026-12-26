@@ -181,6 +181,11 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
   (`screens/PlotScreens.tsx`), painted only when its content changes. `screens/Media.ts` keeps every answer for a while
   and holds the rules of what may be shown. The nearest focus wins; a screen has a shorter reach than a gate, so from
   the street the card is always the one of the plot. The player of another site loads in a frame after a press on play.
+- The public screen at the start (`screens/PublicScreen.tsx`, `PUBLIC_SCREEN` in `playground/layout.ts`) shows who is live
+  on Streamplace. Everybody walks past it, so it is strict: accounts must be public, without an adult label and not
+  opted out, and their warnings must be readable. A stream with a mild warning is listed in the window only; a strong or
+  unknown one not at all. The game asks at most every two minutes, and only near the start. It relies on the warnings
+  and labels being honest; there is no moderation of our own.
 - Assets are R3F components (`apps/game/src/assets`, one per feature kind, with detail levels and variants). At
   startup the game renders each once, hidden, and keeps its triangles and colours as a template. Workers stamp the
   templates into one merged mesh per chunk (about one draw call per chunk). So a component may use shapes and plain

@@ -6,6 +6,7 @@ import {
   focusPoint,
   pickFocus,
   plotFocus,
+  publicFocus,
   RELEASE_RADIUS,
   screenFocus,
 } from '../src/plot/focus.ts';
@@ -58,6 +59,15 @@ describe('pickFocus', () => {
     // and back, once the gate is clearly nearer
     expect(pickFocus([a, screen], screen, 2.8, 0)).toBe(screen);
     expect(pickFocus([a, screen], screen, 2, 0)).toBe(a);
+  });
+
+  it('measures the public screen from its edge, and a character before it is still nearer', () => {
+    const wide = publicFocus({ x: 0, y: 0, z: 0 }, { yaw: 0, width: 6 });
+    expect(pickFocus([wide], null, 8.5, 0)).toBe(wide);
+    expect(pickFocus([wide], null, 9.5, 0)).toBeNull();
+    const near = characterFocus({ did: 'did:plc:a', at: { x: 6, y: 0, z: 0 }, height: 1.5 });
+    expect(pickFocus([wide, near], wide, 6, 0)).toBe(near);
+    expect(pickFocus([wide, near], wide, 3, 0)).toBe(wide);
   });
 
   it('follows a character that moves, and leaves its plot for it', () => {

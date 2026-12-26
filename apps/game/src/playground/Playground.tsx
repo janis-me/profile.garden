@@ -3,8 +3,9 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three/webgpu';
 import type { Game } from '../app/load.ts';
 import { terrainHeight } from '../avatar/ground.ts';
+import { PublicScreen } from '../screens/PublicScreen.tsx';
 import { surfaceMaterial } from '../world/materials.ts';
-import { RAMP_FOOT, RAMPS, type Ramp, TRAMPOLINES, type Trampoline } from './layout.ts';
+import { PUBLIC_SCREEN, RAMP_FOOT, RAMPS, type Ramp, TRAMPOLINES, type Trampoline } from './layout.ts';
 import { useGreenReady } from './usePlayground.ts';
 
 const REACH = 21;
@@ -35,6 +36,12 @@ export function Playground({ game }: { game: Game }) {
       {TRAMPOLINES.map(t => (
         <TrampolineLook key={t.power} trampoline={t} y={height(t.at)} />
       ))}
+      <group
+        position={[PUBLIC_SCREEN.at.x, height(PUBLIC_SCREEN.at), PUBLIC_SCREEN.at.z]}
+        rotation-y={PUBLIC_SCREEN.yaw}
+      >
+        <PublicScreen media={game.media} />
+      </group>
     </group>
   );
 }

@@ -1,7 +1,15 @@
 import { PLAZA_RADIUS, RING_RADIUS } from '@profile-garden/worldgen';
 import { describe, expect, it } from 'vitest';
 import { dayOf, guestsOf } from '../src/avatar/guests.ts';
-import { BALLS, obstacles, RAMP_FOOT, RAMPS, rampPoints, TRAMPOLINES } from '../src/playground/layout.ts';
+import {
+  BALLS,
+  obstacles,
+  PUBLIC_SCREEN,
+  RAMP_FOOT,
+  RAMPS,
+  rampPoints,
+  TRAMPOLINES,
+} from '../src/playground/layout.ts';
 
 describe('guestsOf', () => {
   const accounts = Array.from({ length: 200 }, (_, i) => `did:plc:${i}`);
@@ -23,6 +31,7 @@ describe('the playground', () => {
   const things = [
     ...RAMPS.map(r => ({ at: r.at, radius: Math.max(...r.profile.map(([x]) => Math.hypot(x, r.width / 2))) })),
     ...TRAMPOLINES.map(t => ({ at: t.at, radius: t.radius + 0.25 })),
+    { at: PUBLIC_SCREEN.at, radius: PUBLIC_SCREEN.width / 2 },
   ];
 
   it('stands between the plaza and the old trees, off the start and off each other', () => {
@@ -38,6 +47,15 @@ describe('the playground', () => {
     for (const b of BALLS) {
       expect(Math.hypot(b.x, b.z)).toBeLessThan(RING_RADIUS);
     }
+  });
+
+  it('turns the public screen to the middle of the green, with its glass in front of the case', () => {
+    const { at, yaw, glass, parts } = PUBLIC_SCREEN;
+    const d = Math.hypot(at.x, at.z);
+    // local +x after a turn around the vertical axis
+    expect(Math.cos(yaw)).toBeCloseTo(-at.x / d);
+    expect(-Math.sin(yaw)).toBeCloseTo(-at.z / d);
+    expect(parts[0]?.to[0]).toBeLessThan(glass.x);
   });
 
   it('gives ramps feet in the ground and strollers something to walk around', () => {

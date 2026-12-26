@@ -18,13 +18,13 @@ pnpm monorepo, packages in `pnpm-workspace.yaml`. Top level holds only `apps/` (
   touch in `moveInput.ts`, the one camera all modes share, fly camera, walking character), `src/avatar` (sprite sheets
   from rpg.actor or our gardeners as solid voxel figures, arms in `arms.ts`,
   carried things in `props.ts`, the size of people in `size.ts`, plot residents, visitors at the start, the skateboard,
-  `Characters`: who stands where), `src/playground` (ramps, trampolines and balls at the start: `layout.ts`, their look
+  `Characters`: who stands where), `src/playground` (ramps, trampolines, balls and the public screen at the start: `layout.ts`, their look
   and their physics), `src/life` (butterflies and birds), `src/sound` (Web Audio: loops, effects, what the
   player stands on, sounds of the screen), `src/map` (the in-game map: pixel tiles painted in a worker from worldgen,
   search and explore, the journey between places), `src/assets`
   (one R3F component per feature kind, `registry.ts`, and `TemplateBaker.tsx`, which turns the components into
   templates at startup), `src/screens` (screens on plots: which app they show, `Media.ts` with everything they read and
-  what may be shown, the picture on the glass, and the window to browse or watch), `src/plot` (plot customization: OAuth sign-in in `auth.ts`, the editor state and edit mode,
+  what may be shown, the picture on the glass, the window to browse or watch, and the public screen at the start), `src/plot` (plot customization: OAuth sign-in in `auth.ts`, the editor state and edit mode,
   `PlotLayer`, which turns records into worldgen's custom-plot input; design in
   `docs/research/23-plot-editor-design.md`). The dev server listens on 127.0.0.1, because the OAuth loopback client
   redirects there. `src/settings.ts` has the startup options from the URL and the player settings (a zustand store

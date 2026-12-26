@@ -8,14 +8,20 @@ export interface ScreenOwner extends Actor {
   name: string;
 }
 
-export interface ShownScreen {
+export interface OwnersScreen {
   app: ScreenApp;
   owner: ScreenOwner;
 }
 
+/** A plot's screen, or the public one with the streamer it shows first. */
+type ShownScreen = OwnersScreen | { public: true; first: string | null };
+
 export const useShownScreen = create<{ shown: ShownScreen | null }>()(() => ({ shown: null }));
 
-export function openScreen(shown: ShownScreen): void {
+function open(shown: ShownScreen): void {
   useShownScreen.setState({ shown });
   useUi.getState().openWindow('screen');
 }
+
+export const openScreen = (shown: OwnersScreen): void => open(shown);
+export const openPublicScreen = (first: string | null): void => open({ public: true, first });

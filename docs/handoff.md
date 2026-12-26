@@ -46,6 +46,7 @@ State of the `feat/initial-setup` branch and what comes next. Architecture and d
 
 - **Around the start.** Ramps, trampolines, balls, a skateboard, visitors, birds and butterflies, sounds, and a greeting.
 - **Screens.** A placeable screen shows its owner's posts, repositories or live stream; visitors browse them in a window.
+  The public screen at the start shows who is live on Streamplace.
 - **Accounts.** Sign-in, the plot editor, opt-out, an in-game map with search, and credits.
 
 ## Not verified yet

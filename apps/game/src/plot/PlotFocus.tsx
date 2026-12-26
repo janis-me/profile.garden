@@ -4,6 +4,9 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three/webgpu';
 import type { Game } from '../app/load.ts';
+import { terrainHeight } from '../avatar/ground.ts';
+import { PUBLIC_SCREEN } from '../playground/layout.ts';
+import { useGreen } from '../playground/usePlayground.ts';
 import { screenApp } from '../screens/Media.ts';
 import { screensNear } from '../screens/near.ts';
 import {
@@ -13,6 +16,7 @@ import {
   focusPoint,
   pickFocus,
   plotFocus,
+  publicFocus,
   RELEASE_RADIUS,
   screenFocus,
   useFocus,
@@ -32,22 +36,28 @@ const POINTER = 18;
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 
 /** Everything around a point that can have a card. */
-function candidates({ manager, characters, plots, profiles, snapshot }: Game, at: { x: number; z: number }): Focus[] {
+function candidates(
+  { manager, characters, plots, profiles, snapshot }: Game,
+  at: { x: number; z: number },
+  green: { x: number; z: number } | null,
+): Focus[] {
   const screens = screensNear({ manager, plots, seed: snapshot.manifest.seed }, at, RELEASE_RADIUS);
-  return (
-    [
-      ...manager.anchorsNear(at.x, at.z, RELEASE_RADIUS).map(plotFocus),
-      ...characters.near(at.x, at.z, RELEASE_RADIUS).map(characterFocus),
-      // a source this version does not know leaves nothing to open
-      ...screens.filter(s => screenApp(s.source)).map(screenFocus),
-    ]
-      // owners without a profile (deleted, hidden or unknown accounts) are passed over
-      .filter(f => profiles.profile(f.did) !== null)
-  );
+  const owned = [
+    ...manager.anchorsNear(at.x, at.z, RELEASE_RADIUS).map(plotFocus),
+    ...characters.near(at.x, at.z, RELEASE_RADIUS).map(characterFocus),
+    // a source this version does not know leaves nothing to open
+    ...screens.filter(s => screenApp(s.source)).map(screenFocus),
+  ]
+    // owners without a profile (deleted, hidden or unknown accounts) are passed over
+    .filter(f => profiles.profile(f.did) !== null);
+  const board = green && { x: green.x + PUBLIC_SCREEN.at.x, z: green.z + PUBLIC_SCREEN.at.z };
+  const y = board && terrainHeight(manager, board);
+  return board && y !== null ? [...owned, publicFocus({ ...board, y }, PUBLIC_SCREEN)] : owned;
 }
 
 export function PlotFocus({ game }: { game: Game }) {
   const { player } = game;
+  const green = useGreen(game.snapshot);
   const { camera, size } = useThree();
   const last = useRef(0);
   const [v] = useState(() => new THREE.Vector3());
@@ -60,7 +70,7 @@ export function PlotFocus({ game }: { game: Game }) {
     if (now - last.current > PICK_MS) {
       last.current = now;
       const at = focusPoint(player.x, player.z, player.heading);
-      const next = pickFocus(candidates(game, at), store.focus, at.x, at.z);
+      const next = pickFocus(candidates(game, at, green), store.focus, at.x, at.z);
       if (next?.id !== store.focus?.id) {
         store.setFocus(next);
       }

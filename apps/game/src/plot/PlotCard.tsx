@@ -9,16 +9,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useUi } from '../app/ui.ts';
 import type { Characters } from '../avatar/Characters.ts';
-import { KEYS } from '../player/keys.ts';
 import type { ProfileFeed } from '../profiles/ProfileFeed.ts';
 import type { Profile } from '../profiles/ProfileStore.ts';
 import { isFeed, type ScreenApp, screenApp } from '../screens/Media.ts';
+import { PublicCard } from '../screens/PublicCard.tsx';
 import { openScreen } from '../screens/screenWindow.ts';
-import { CardMenu } from './CardMenu.tsx';
+import { CardFrame } from './CardFrame.tsx';
 import { NO_MESSAGES, openChat, useReachable } from './chat.ts';
 import type { PlotEditor } from './editor.ts';
-import { cardAnchor, type Focus, useFocus } from './focus.ts';
-import type { MenuItem, MenuPage } from './menu.ts';
+import { type AccountFocus, useFocus } from './focus.ts';
+import { actions, type MenuItem, type MenuPage } from './menu.ts';
 import { useStore } from './store.ts';
 import { useProfilesPage } from './useProfilesPage.ts';
 
@@ -55,15 +55,14 @@ export function PlotCard({ profiles, characters, editor }: Props) {
   if (!shown) {
     return null;
   }
+  if (shown.kind === 'public') {
+    return <PublicCard key={shown.id} leaving={leaving} />;
+  }
   return (
     // keyed, so the entrance plays again for everything new
     <Card key={shown.id} focus={shown} leaving={leaving} profiles={profiles} characters={characters} editor={editor} />
   );
 }
-
-const place = (el: HTMLDivElement | null) => {
-  cardAnchor.el = el;
-};
 
 /** The owner's profile, once the profile store has it (the profile feed asks for it). */
 function useProfile(profiles: ProfileFeed, did: string): Profile | null | undefined {
@@ -78,18 +77,12 @@ function useProfile(profiles: ProfileFeed, did: string): Profile | null | undefi
   return profile;
 }
 
-/** The first page: the main action on E, the second on F. */
-const actions = (first: MenuItem, second?: MenuItem): MenuPage => ({
-  id: 'actions',
-  items: [{ ...first, key: KEYS.primary, primary: true }, ...(second ? [{ ...second, key: KEYS.secondary }] : [])],
-});
-
 const watchItem = (app: ScreenApp): Pick<MenuItem, 'label' | 'detail'> =>
   isFeed(app)
     ? { label: `Browse ${app.feed.title.toLowerCase()}`, detail: `From ${app.name}` }
     : { label: 'Watch', detail: `Live streams on ${app.name}` };
 
-function Card({ focus, leaving, profiles, characters, editor }: Props & { focus: Focus; leaving: boolean }) {
+function Card({ focus, leaving, profiles, characters, editor }: Props & { focus: AccountFocus; leaving: boolean }) {
   const { did, kind } = focus;
   const app = focus.kind === 'screen' ? screenApp(focus.source) : null;
   const profile = useProfile(profiles, did);
@@ -171,11 +164,5 @@ function Card({ focus, leaving, profiles, characters, editor }: Props & { focus:
       ) : null}
     </header>
   );
-  return (
-    <div ref={place} className="plot-card-anchor" style={{ visibility: 'hidden' }}>
-      <section className="plot-card" data-kind={kind} data-leaving={leaving} aria-label={label}>
-        <CardMenu page={page} live={!leaving} head={head} />
-      </section>
-    </div>
-  );
+  return <CardFrame kind={kind} label={label} leaving={leaving} page={page} head={head} />;
 }

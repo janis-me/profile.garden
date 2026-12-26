@@ -1,6 +1,6 @@
 // The playground in the walker's physics: solid ramps, trampolines that throw the player up, and balls to kick.
 import { useFrame } from '@react-three/fiber';
-import { BallCollider, ConvexHullCollider, type RapierRigidBody, RigidBody } from '@react-three/rapier';
+import { BallCollider, ConvexHullCollider, CuboidCollider, type RapierRigidBody, RigidBody } from '@react-three/rapier';
 import { useEffect, useMemo, useRef } from 'react';
 import { atan, floor, mix, mod, positionGeometry, vec3 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
@@ -8,7 +8,7 @@ import { type GroundSource, terrainHeight } from '../avatar/ground.ts';
 import type { PlayerState } from '../player/state.ts';
 import type { Snapshot } from '../snapshot/snapshot.ts';
 import { sound } from '../sound/engine.ts';
-import { BALLS, RAMPS, rampPoints, TRAMPOLINES } from './layout.ts';
+import { BALLS, PUBLIC_SCREEN, RAMPS, rampPoints, type ScreenPart, TRAMPOLINES } from './layout.ts';
 import { useGreenReady } from './usePlayground.ts';
 
 const REACH = 21;
@@ -27,6 +27,12 @@ interface PlaygroundProps {
   snapshot: Snapshot;
   player: PlayerState;
 }
+
+/** A box as Rapier takes it: half its size, around its middle. */
+const cuboid = ({ from, to }: ScreenPart): { args: [number, number, number]; position: [number, number, number] } => ({
+  args: [(to[0] - from[0]) / 2, (to[1] - from[1]) / 2, (to[2] - from[2]) / 2],
+  position: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2],
+});
 
 export function PlaygroundBodies(props: PlaygroundProps) {
   const green = useGreenReady(props, REACH);
@@ -65,6 +71,11 @@ export function PlaygroundBodies(props: PlaygroundProps) {
           <ConvexHullCollider args={[rampPoints(r)]} />
         </RigidBody>
       ))}
+      <RigidBody type="fixed" colliders={false} position={place(PUBLIC_SCREEN.at)} rotation={[0, PUBLIC_SCREEN.yaw, 0]}>
+        {PUBLIC_SCREEN.parts.map(p => (
+          <CuboidCollider key={p.from.join()} {...cuboid(p)} />
+        ))}
+      </RigidBody>
       {BALLS.map((b, i) => (
         <Ball key={b.x} home={place(b)} centre={green} hue={i} />
       ))}

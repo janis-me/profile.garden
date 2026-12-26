@@ -17,7 +17,7 @@ function loadImage(url: string): Promise<HTMLImageElement | null> {
 }
 
 /** A live stream; its picture stays off the screen if the streamer warns about anything. */
-async function livePicture({ stream, details }: Broadcast, name: string): Promise<ScreenPicture> {
+export async function livePicture({ stream, details }: Broadcast, name: string): Promise<ScreenPicture> {
   const url = details.warnings.length === 0 ? details.picture : null;
   const image = url === null ? null : await loadImage(url);
   return image ? { kind: 'live', image, name, title: stream.title } : idle(`${name} is live`);

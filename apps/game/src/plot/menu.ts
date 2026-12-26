@@ -1,5 +1,6 @@
 // The data of the plot card's menu (CardMenu.tsx): pages of rows.
 
+import { KEYS } from '../player/keys.ts';
 import type { IconName } from '../ui/icons.ts';
 
 export interface MenuItem {
@@ -35,6 +36,12 @@ export interface MenuPage {
   /** Leaves the page (the Back row, B and Esc); the first page has none. */
   readonly back?: () => void;
 }
+
+/** The first page: the main action on E, the second on F. */
+export const actions = (first: MenuItem, second?: MenuItem): MenuPage => ({
+  id: 'actions',
+  items: [{ ...first, key: KEYS.primary, primary: true }, ...(second ? [{ ...second, key: KEYS.secondary }] : [])],
+});
 
 /** `KeyboardEvent.code` of the number keys 1 to 9 for the first nine rows of a list, then none. */
 export const numberKey = (i: number): string | undefined => (i < 9 ? `Digit${i + 1}` : undefined);

@@ -1,5 +1,5 @@
-// The playground on the green around the start: ramps for the skateboard, trampolines and balls. It stands between the
-// plaza and the old trees (worldgen features/spawn.ts), and leaves the way from the start to the fountain free. The map
+// The playground on the green around the start: ramps for the skateboard, trampolines, balls and the public screen. It
+// stands between the plaza and the old trees (worldgen features/spawn.ts), and leaves the way from the start to the fountain free. The map
 // knows nothing of it, so it can change without a new bake.
 import { SOLID } from '@profile-garden/assets';
 import type { Point } from '../avatar/ground.ts';
@@ -50,6 +50,9 @@ const ramp = (turn: number, profile: Profile, width: number): Ramp => ({
   profile,
 });
 
+/** Ramps and posts go this far into the ground, so an uneven meadow leaves no gap below them (m). */
+export const RAMP_FOOT = 0.4;
+
 export const RAMPS: readonly Ramp[] = [ramp(0.42, TABLE, 3), ramp(0.6, KICKER, 2.4), ramp(0.7, KICKER, 2.4)];
 
 export const TRAMPOLINES: readonly Trampoline[] = [
@@ -64,6 +67,41 @@ export const BALLS: readonly Point[] = [
   { x: 7, z: 19 },
 ];
 
+/** A box of the public screen, by two corners in its own frame, where the front is at +x and y = 0 the ground (m). */
+export interface ScreenPart {
+  from: readonly [number, number, number];
+  to: readonly [number, number, number];
+  colour: string;
+}
+
+const SCREEN_TURN = 0.835;
+const GLASS = { width: 6, height: 3.375 };
+/** Low enough that the camera behind a player sees most of it from near. */
+const GLASS_Y = 1;
+const CASE = GLASS.width / 2 + 0.25;
+const TOP = GLASS_Y + GLASS.height;
+
+export const PUBLIC_SCREEN = {
+  at: polar(20, SCREEN_TURN),
+  /** Looks at the middle of the green. */
+  yaw: Math.PI - SCREEN_TURN * Math.PI * 2,
+  /** The middle of the lit glass, in front of the case. */
+  glass: { ...GLASS, x: 0.24, y: GLASS_Y + GLASS.height / 2 },
+  width: CASE * 2,
+  depth: 0.7,
+  parts: [
+    { from: [-0.2, GLASS_Y - 0.25, -CASE], to: [0.2, TOP + 0.25, CASE], colour: '#a5683c' },
+    { from: [-0.35, TOP + 0.25, -CASE - 0.2], to: [0.35, TOP + 0.45, CASE + 0.2], colour: '#c25a45' },
+    ...[-1, 1].map(
+      (side): ScreenPart => ({
+        from: [-0.15, -RAMP_FOOT, side * (CASE - 0.55) - 0.15],
+        to: [0.15, GLASS_Y - 0.25, side * (CASE - 0.55) + 0.15],
+        colour: '#7d4c2b',
+      }),
+    ),
+  ] satisfies ScreenPart[] as readonly ScreenPart[],
+} as const;
+
 /** Grass ends this far around a thing, as a share of its radius: the corners of a ramp stay in the grass. */
 const CLEARED = 1.1;
 
@@ -74,8 +112,13 @@ const circles = [
 ];
 
 /** Room that strolling characters leave, in the rows that `Ground` reads (SOLID_STRIDE numbers each). */
-export const obstacles = (centre: Point): number[][] =>
-  circles.map(({ at, radius }) => [SOLID.BALL, centre.x + at.x, 0, centre.z + at.z, radius, 0, 0, 0]);
+export const obstacles = (centre: Point): number[][] => {
+  const { at, yaw, width, depth } = PUBLIC_SCREEN;
+  return [
+    ...circles.map(c => [SOLID.BALL, centre.x + c.at.x, 0, centre.z + c.at.z, c.radius, 0, 0, 0]),
+    [SOLID.BOX, centre.x + at.x, 0, centre.z + at.z, depth / 2, 0, width / 2, yaw],
+  ];
+};
 
 /** Where no grass grows, or it would stand in the trampolines and along the low ends of the ramps. */
 export const clearings = (centre: Point): { x: number; z: number; radius: number }[] =>
@@ -91,9 +134,6 @@ export const onRamp = (p: Point): boolean =>
     const ends = profile.map(([a]) => a);
     return Math.abs(across) <= width / 2 && along >= Math.min(...ends) && along <= Math.max(...ends);
   });
-
-/** The ramps go this far into the ground, so an uneven meadow leaves no gap below them (m). */
-export const RAMP_FOOT = 0.4;
 
 /** The corners of a ramp: its profile at both sides, and its ends once more below the ground. */
 export function rampPoints({ profile, width }: Ramp): Float32Array {

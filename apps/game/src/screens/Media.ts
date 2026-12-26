@@ -45,11 +45,13 @@ export interface Broadcast {
 /** A broadcast that may be shown to everybody who walks past. */
 export interface PublicBroadcast extends Broadcast {
   name: string;
+  avatar: string | null;
 }
 
 const MINUTE = 60_000;
 const FEED_MS = 10 * MINUTE;
 const LIVE_MS = MINUTE;
+const PUBLIC_MS = 2 * MINUTE;
 const DETAILS_MS = 5 * MINUTE;
 /** At most this many streams are looked into for the public screen, the most watched first. */
 const MOST_PUBLIC = 20;
@@ -96,7 +98,7 @@ export class Media {
   private readonly feeds = new Kept<FeedPage>(FEED_MS);
   private readonly lists = new Kept<LiveStream[]>(LIVE_MS);
   private readonly about = new Kept<LiveDetails>(DETAILS_MS);
-  private readonly open = new Kept<PublicBroadcast[]>(LIVE_MS);
+  private readonly open = new Kept<PublicBroadcast[]>(PUBLIC_MS);
 
   public constructor(sources: { client: AtprotoClient; locate: PdsLocator; optOuts: OptOuts } & FetchOptions) {
     const { client, locate, fetch } = sources;
@@ -148,7 +150,7 @@ export class Media {
       }
       const details = await this.details(app, stream).catch(() => null);
       return details?.warnings.every(w => w.level === 'mild')
-        ? { app, stream, details, name: profile.displayName || stream.handle }
+        ? { app, stream, details, name: profile.displayName || stream.handle, avatar: profile.avatar }
         : null;
     });
     return (await Promise.all(checked)).filter(b => b !== null);

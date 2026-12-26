@@ -15,14 +15,20 @@ interface Spot {
   lift: number;
   /** The peg stands this far beside `at` (m), and the card hangs to the right of it: what is behind stays in view. */
   beside?: Readonly<{ x: number; z: number }>;
+  /** Distances end this far before `at` (m): the half of something wide. */
+  radius?: number;
   /** It gets the focus from this close (m). */
   reach: number;
 }
 
-export type Focus = Spot & {
-  /** The account it belongs to. */
-  did: string;
-} & ({ kind: 'plot' | 'character' } | { kind: 'screen'; source: string | null });
+/** Something of an account. */
+export type AccountFocus = Spot & { did: string } & (
+    | { kind: 'plot' | 'character' }
+    | { kind: 'screen'; source: string | null }
+  );
+
+/** The public screen at the start belongs to nobody. */
+export type Focus = AccountFocus | (Spot & { kind: 'public' });
 
 /** The peg sits this far above the top of a gate post, and above a head, where the speech bubble needs room (m). */
 const OVER_POST = 0.35;
@@ -34,11 +40,12 @@ const BESIDE_SCREEN = 1.15;
 /** Something this close (m, on the ground plane) gets the focus... */
 export const FOCUS_RADIUS = 7;
 const SCREEN_REACH = 3.5;
+const PUBLIC_REACH = 6;
 /** ...and keeps it until it is this much farther away, so the card does not flicker at the edge. */
 const HOLD = 2;
 export const RELEASE_RADIUS = FOCUS_RADIUS + HOLD;
 
-export const plotFocus = (a: PlotAnchor): Focus => ({
+export const plotFocus = (a: PlotAnchor): AccountFocus => ({
   id: `plot ${a.cx},${a.cz}`,
   kind: 'plot',
   did: a.did,
@@ -47,7 +54,7 @@ export const plotFocus = (a: PlotAnchor): Focus => ({
   reach: FOCUS_RADIUS,
 });
 
-export const characterFocus = (c: Character): Focus => ({
+export const characterFocus = (c: Character): AccountFocus => ({
   id: `character ${c.did}`,
   kind: 'character',
   did: c.did,
@@ -56,16 +63,28 @@ export const characterFocus = (c: Character): Focus => ({
   reach: FOCUS_RADIUS,
 });
 
-export const screenFocus = (s: NearScreen): Focus => ({
+/** To the right for somebody who looks at the front of a thing turned by `angle`: its local -z. */
+const rightOf = (angle: number, by: number) => ({ x: -Math.sin(angle) * by, z: -Math.cos(angle) * by });
+
+export const screenFocus = (s: NearScreen): AccountFocus => ({
   id: s.id,
   kind: 'screen',
   did: s.did,
   source: s.source,
   at: s,
   lift: OVER_SCREEN,
-  // for somebody who looks at its front, the right is its local -z
-  beside: { x: -Math.sin(s.angle) * BESIDE_SCREEN, z: -Math.cos(s.angle) * BESIDE_SCREEN },
+  beside: rightOf(s.angle, BESIDE_SCREEN),
   reach: SCREEN_REACH,
+});
+
+export const publicFocus = (at: Focus['at'], { yaw, width }: { yaw: number; width: number }): Focus => ({
+  id: 'public screen',
+  kind: 'public',
+  at,
+  lift: OVER_SCREEN,
+  beside: rightOf(yaw, width / 2),
+  radius: width / 2,
+  reach: PUBLIC_REACH,
 });
 
 /**
@@ -101,7 +120,7 @@ export const focusPoint = (x: number, z: number, heading: number): { x: number; 
  * it is in release range and no other is nearer by more than SWITCH_MARGIN.
  */
 export function pickFocus(all: readonly Focus[], current: Focus | null, x: number, z: number): Focus | null {
-  const away = (f: Focus) => Math.hypot(f.at.x - x, f.at.z - z);
+  const away = (f: Focus) => Math.max(0, Math.hypot(f.at.x - x, f.at.z - z) - (f.radius ?? 0));
   let best: Focus | null = null;
   let bestAway = Number.POSITIVE_INFINITY;
   for (const f of all) {
