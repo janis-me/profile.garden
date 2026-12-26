@@ -9,6 +9,8 @@ export function ListRow({
   label,
   detail,
   aside,
+  action,
+  wrap = false,
   current,
   disabled,
   onClick,
@@ -18,16 +20,21 @@ export function ListRow({
   label: string;
   detail?: string | undefined;
   aside?: ReactNode;
+  /** A button beside the row, for something else than the row does. */
+  action?: ReactNode;
+  /** The second line may take more than one. */
+  wrap?: boolean;
   /** What this row opens is on screen. */
   current?: boolean;
   disabled?: boolean;
   onClick: () => void;
 }) {
   return (
-    <li>
+    <li className="ui-list__item">
       <button
         type="button"
         className="ui-list-row"
+        data-wrap={wrap || undefined}
         aria-current={current || undefined}
         disabled={disabled}
         onClick={onClick}
@@ -40,6 +47,7 @@ export function ListRow({
         </span>
         {aside}
       </button>
+      {action}
     </li>
   );
 }
