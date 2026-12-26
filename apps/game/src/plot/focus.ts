@@ -2,7 +2,7 @@
 // profile to show. Its card (PlotCard.tsx) floats over it, with what can be done there.
 import type { PlotAnchor } from '@profile-garden/assets';
 import { create } from 'zustand';
-import type { Character } from '../avatar/Characters.ts';
+import type { Somebody } from '../avatar/Characters.ts';
 
 export interface Focus {
   /** The same for the same thing, however often it is picked. */
@@ -28,7 +28,7 @@ export const plotFocus = (a: PlotAnchor): Focus => ({
   lift: OVER_POST,
 });
 
-export const characterFocus = (c: Character): Focus => ({
+export const characterFocus = (c: Somebody): Focus => ({
   id: `character ${c.did}`,
   kind: 'character',
   did: c.did,

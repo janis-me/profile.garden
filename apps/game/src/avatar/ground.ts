@@ -113,10 +113,10 @@ export class Ground {
     return this.solids.every(([shape = 0, x = 0, , z = 0, a = 0, , c = 0, yaw = 0]) => {
       const dx = p.x - x;
       const dz = p.z - z;
-      if (shape !== SOLID.BOX) {
+      if (shape === SOLID.CYLINDER || shape === SOLID.BALL) {
         return Math.hypot(dx, dz) > a + CLEAR;
       }
-      // into the box's own axes; local +x is (cos yaw, -sin yaw)
+      // into the axes of the box or kerb; local +x is (cos yaw, -sin yaw)
       const along = dx * Math.cos(yaw) - dz * Math.sin(yaw);
       const across = dx * Math.sin(yaw) + dz * Math.cos(yaw);
       return Math.abs(along) > a + CLEAR || Math.abs(across) > c + CLEAR;

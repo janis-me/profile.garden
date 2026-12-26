@@ -147,6 +147,7 @@ function Controller({ game }: { game: Game }) {
             manager={game.manager}
             snapshot={game.snapshot}
             player={game.player}
+            characters={game.characters}
             figure={me?.figure ?? null}
             colliders={colliders}
           />

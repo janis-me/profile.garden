@@ -48,7 +48,7 @@ export function PlotFocus({
       const at = focusPoint(player.x, player.z, player.heading);
       const all = [
         ...manager.anchorsNear(at.x, at.z, RELEASE_RADIUS).map(plotFocus),
-        ...characters.near(at.x, at.z, RELEASE_RADIUS).map(characterFocus),
+        ...characters.somebodyNear(at.x, at.z, RELEASE_RADIUS).map(characterFocus),
       ].filter(f => profiles.profile(f.did) !== null);
       const next = pickFocus(all, store.focus, at.x, at.z);
       if (next?.id !== store.focus?.id) {
