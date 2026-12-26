@@ -9,3 +9,6 @@ export const PLOT_RKEY = 'self';
 export const OPT_OUT_COLLECTION = 'garden.profile.optOut';
 export const OPT_OUT_RKEY = 'self';
 export const RPG_SPRITE_COLLECTION = 'actor.rpg.sprite';
+/** Collections of the likes of gardens (keyed by the DID of the liked account) and the markers on the map. */
+export const LIKE_COLLECTION = 'garden.profile.like';
+export const MARKER_COLLECTION = 'garden.profile.marker';
