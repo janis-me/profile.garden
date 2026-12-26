@@ -43,7 +43,7 @@ async function repositories(actor: Actor, access: AppAccess): Promise<Repository
     ),
   );
   const byName = new Map<string, Repository>();
-  for (const { rkey, value } of before) {
+  for (const { rkey, value } of before ?? []) {
     const r = legacy.safeParse(value).data;
     // a server on the owner's own machine: nobody else can open it
     if (r && !r.knot?.startsWith('localhost')) {
@@ -51,7 +51,7 @@ async function repositories(actor: Actor, access: AppAccess): Promise<Repository
       byName.set(name.toLowerCase(), { name, did: null, description: r.description ?? null, at: r.createdAt ?? null });
     }
   }
-  for (const { rkey, value } of now) {
+  for (const { rkey, value } of now ?? []) {
     const r = declaration.safeParse(value).data;
     if (r) {
       const old = byName.get(rkey.toLowerCase());

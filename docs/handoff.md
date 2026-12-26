@@ -68,3 +68,17 @@ State of the `feat/initial-setup` branch and what comes next. Architecture and d
 3. What an account without a plot gets: most visitors who sign in own nothing on the map.
 4. Decisions of the owner: whether visitors at the start are real accounts, and whether adult places are shown.
 5. After that: the backend with multiplayer, and activity data from Jetstream.
+
+## Next steps (stopped on 2026-12-26)
+
+1. **Branch `work/physics`.** Its work is committed there and not merged: solid kerbs, bodies for other characters, the
+   trampoline fix, gardeners at the size of rpg.actor characters, only ready-made characters at the start, and hollow
+   fountains to stand in (possibly unfinished). Review it, merge it into `feat/initial-setup` and run all checks. Its
+   conflicts will be with the public screen (`playground/Bodies.tsx`, `playground/layout.ts`).
+2. **Bug: the signs of the start and of the player's own plot on the map cannot be chosen,** so nobody can travel there
+   by them. In `map/MapCanvas.tsx` they are made without a `selection`, and `pointer.ts` skips signs without one. The plot
+   can use the `plot` selection; the start needs one of its own, with a card and a destination (`journey.ts`).
+3. Small things that were seen: the fountain's falling water has black patches; on phones the editor's tiles have no
+   pictures, and notices cover the map's search field.
+4. Check on real accounts and a phone: likes, markers, a screen on a plot, and posting a picture. Nothing of it was
+   written to a real account yet.
