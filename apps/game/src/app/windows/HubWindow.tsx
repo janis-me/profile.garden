@@ -28,6 +28,7 @@ export function HubWindow({ game }: { game: Game }) {
           <ListRow icon="leaf" label="Back to the garden" aside={<Kbd>Esc</Kbd>} onClick={resume} />
           <WindowRow window="map" icon="map" label="Map" detail="Search, explore and travel" />
           <HomeRow game={game} />
+          <WindowRow window="photo" icon="camera" label="Camera" detail="Take a picture and share it" />
           <WindowRow window="character" icon="person" label="Character" detail="Who you walk around as" />
         </ul>
         <hr className="hub__line" />

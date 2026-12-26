@@ -1,15 +1,15 @@
 // Signing in and out. The page of the account's own server asks for the password, so the window says what the game may
 // do with the account before it sends the player there.
 import { hasOptOut } from '@profile-garden/core';
-import { type SyntheticEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { errorText } from '../../errorText.ts';
 import { useStore } from '../../plot/store.ts';
 import { forgetProfile, useProfile } from '../../profiles/useProfiles.ts';
 import { Button } from '../../ui/Button.tsx';
-import { Icon } from '../../ui/Icon.tsx';
 import { Hint, Message, Panel, Row, Section } from '../../ui/Panel.tsx';
 import type { Game } from '../load.ts';
 import { useUi } from '../ui.ts';
+import { SignInForm } from './SignInForm.tsx';
 
 const back = () => useUi.getState().back();
 
@@ -36,9 +36,12 @@ export function AccountWindow({ game }: { game: Game }) {
       <Section title="What the game may do">
         <ul className="plain-list">
           <li>
-            Save your plot, and whether you want to be on the map, in your own account. It can not post, follow or
-            change anything else.
+            Save your plot, and whether you want to be on the map, in your own account.{' '}
+            {account?.mayPost ? 'It can not follow or change' : 'It can not post, follow or change'} anything else.
           </li>
+          {account?.mayPost ? (
+            <li>Post pictures on Bluesky, when you press Post. Sign out and in again to take this back.</li>
+          ) : null}
           <li>Ask Bluesky whether a gardener takes your messages, and find your chat with them.</li>
         </ul>
       </Section>
@@ -96,41 +99,11 @@ function OptOut({ game, did }: { game: Game; did: string }) {
 }
 
 function SignIn({ game }: { game: Game }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  const submit = useCallback(
-    (e: SyntheticEvent) => {
-      e.preventDefault();
-      const handle = input.current?.value.trim().replace(/^@/, '') ?? '';
-      if (handle) {
-        setBusy(true);
-        void game.editor.signIn(handle).finally(() => setBusy(false));
-      }
-    },
-    [game],
-  );
+  const signIn = useCallback((handle: string) => game.editor.signIn(handle), [game]);
   return (
     <Section title="Sign in">
       <p className="text">Use your Bluesky or other atproto account to edit your plot and to message gardeners.</p>
-      <form className="ui-row ui-row--fill" onSubmit={submit}>
-        <label className="ui-field" aria-busy={busy}>
-          <Icon name="person" />
-          <input
-            ref={input}
-            className="ui-field__input"
-            placeholder="you.bsky.social"
-            aria-label="Your handle"
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-            disabled={busy}
-          />
-        </label>
-        <Button submit variant="primary" disabled={busy}>
-          {busy ? 'One moment' : 'Sign in'}
-        </Button>
-      </form>
-      <Hint>You enter your password on the page of your own server, never here.</Hint>
+      <SignInForm signIn={signIn} />
     </Section>
   );
 }

@@ -44,6 +44,15 @@ const CONTROLS: readonly { title: string; keys: readonly (readonly [keys: readon
     ],
   },
   {
+    title: 'With the camera',
+    keys: [
+      [['E'], 'Take the picture'],
+      [['F'], 'Your character looks at the camera'],
+      [['G'], 'Say hello'],
+      [['Mouse'], 'Turn around; with the right button, move; with the wheel, closer'],
+    ],
+  },
+  {
     title: 'Anywhere',
     keys: [
       [['M'], 'Map'],
@@ -51,6 +60,7 @@ const CONTROLS: readonly { title: string; keys: readonly (readonly [keys: readon
       [['B'], 'Back'],
       [['Esc'], 'Back, or the menu'],
       [['C'], 'Choose your character'],
+      [['P'], 'Take a picture'],
       [['N'], 'Turn the sounds off, or on again'],
       [['F3'], 'Frame statistics'],
     ],
@@ -79,6 +89,7 @@ const TOUCH: readonly string[] = [
   'The buttons above Jump are the skateboard and a hello.',
   'At a plot or a gardener, what you can do there appears on the sign.',
   'The buttons at the top open the menu and the map.',
+  'The camera is in the menu. Drag to turn it, pinch to get closer, and move it with two fingers.',
 ];
 
 const back = () => useUi.getState().back();

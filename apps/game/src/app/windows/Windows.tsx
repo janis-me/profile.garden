@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { CharacterWindow } from '../../avatar/CharacterWindow.tsx';
 import { MiniMap } from '../../map/MiniMap.tsx';
+import { ShareWindow } from '../../photo/ShareWindow.tsx';
 import type { Game } from '../load.ts';
 import type { FrameStats } from '../stats.ts';
 import { useUi } from '../ui.ts';
@@ -15,9 +16,11 @@ import { SettingsWindow } from './SettingsWindow.tsx';
 
 const closeAll = () => useUi.getState().closeWindows();
 
-/** The map is not drawn here: it comes and goes with the camera (map/MapOverlay.tsx). */
-const WINDOWS: Record<Exclude<WindowId, 'map'>, (game: Game, stats: FrameStats) => ReactNode> = {
+/** The map and the photo mode are not drawn here: they come and go with the camera (MapOverlay.tsx, PhotoOverlay.tsx). */
+type PanelId = Exclude<WindowId, 'map' | 'photo'>;
+const WINDOWS: Record<PanelId, (game: Game, stats: FrameStats) => ReactNode> = {
   hub: game => <HubWindow game={game} />,
+  share: game => <ShareWindow game={game} />,
   character: game => <CharacterWindow game={game} />,
   account: game => <AccountWindow game={game} />,
   settings: () => <SettingsWindow />,
@@ -27,7 +30,7 @@ const WINDOWS: Record<Exclude<WindowId, 'map'>, (game: Game, stats: FrameStats) 
 
 export function Windows({ game, stats }: { game: Game; stats: FrameStats }) {
   const stack = useUi(s => s.windows);
-  const shown = visibleWindows(stack).filter(id => id !== 'map');
+  const shown = visibleWindows(stack).filter((id): id is PanelId => id !== 'map' && id !== 'photo');
   const alone = shown.length === 1 && shown[0] === 'hub';
   const box = useRef<HTMLDivElement>(null);
   useArrowKeys(box, shown.length > 0);

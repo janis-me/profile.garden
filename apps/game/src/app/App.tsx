@@ -9,8 +9,10 @@ import { usePlayerFigure } from '../avatar/usePlayerFigure.ts';
 import { Visitors } from '../avatar/Visitors.tsx';
 import { Wings } from '../life/Wings.tsx';
 import { Atmosphere } from '../look/Atmosphere.tsx';
+import { drawPicture, setView } from '../look/capture.ts';
 import { createRenderPipeline, type PostOptions } from '../look/postprocessing.ts';
 import { MapCamera } from '../map/MapCamera.tsx';
+import { PhotoCamera } from '../photo/PhotoCamera.tsx';
 import { FlyCamera } from '../player/FlyCamera.tsx';
 import { GameCamera } from '../player/GameCamera.tsx';
 import { MOVE_KEYS } from '../player/keys.ts';
@@ -108,6 +110,7 @@ function Scene({ game }: { game: Game }) {
       <Wings player={game.player} ground={game.manager} />
       <Soundscape game={game} />
       <GameCamera />
+      <PhotoCamera player={game.player} manager={game.manager} />
       <MapCamera player={game.player} />
       <KeyboardControls map={MOVE_KEYS}>
         <Controller game={game} />
@@ -166,19 +169,13 @@ function RenderLoop({ stats, post }: { stats: FrameStats; post: PostOptions }) {
   const pipeline = useMemo(() => createRenderPipeline(renderer, scene, camera, post), [renderer, scene, camera, post]);
   useEffect(() => () => pipeline.dispose(), [pipeline]);
   useEffect(() => {
-    if (!import.meta.env.DEV) {
-      return;
+    setView({ renderer, camera: camera as THREE.PerspectiveCamera, render: () => pipeline.render() });
+    if (import.meta.env.DEV) {
+      // automated screenshots: page.screenshot() does not capture a WebGPU canvas in headless Chromium
+      (window as { __capture?: () => string }).__capture = () => drawPicture(canvas => canvas.toDataURL('image/png'));
     }
-    // automated screenshots: page.screenshot() does not capture a WebGPU canvas in headless Chromium
-    const w = window as { __capture?: () => string };
-    w.__capture = () => {
-      pipeline.render();
-      return renderer.domElement.toDataURL('image/png');
-    };
-    return () => {
-      delete w.__capture;
-    };
-  }, [renderer, pipeline]);
+    return () => setView(null);
+  }, [renderer, camera, pipeline]);
   useFrame((_, delta) => {
     pipeline.render();
     const backend = renderer.backend as { isWebGPUBackend?: boolean };
