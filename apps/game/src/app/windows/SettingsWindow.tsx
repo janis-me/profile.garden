@@ -69,6 +69,7 @@ function GraphicsPage() {
         format={metres}
         onChange={setViewDistance}
       />
+      <Hint>A long view needs a strong graphics card and takes longer to appear.</Hint>
     </>
   );
 }

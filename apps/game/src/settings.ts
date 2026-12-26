@@ -48,7 +48,7 @@ export function plotUrl(href: string, plot: string | null): URL {
 
 export type Quality = 'high' | 'low';
 
-export const VIEW_DISTANCE = { min: 150, max: 1500, step: 50, default: 760 } as const;
+export const VIEW_DISTANCE = { min: 150, max: 3000, step: 50, default: 760 } as const;
 
 /** Developer views, each on its own: frame statistics (F3) and the physics shapes. */
 interface DebugPrefs {

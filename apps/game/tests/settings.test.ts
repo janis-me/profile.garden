@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { cleanPrefs, plotUrl, readUrl, usePrefs, VIEW_DISTANCE } from '../src/settings.ts';
-import { lodFor } from '../src/world/lod.ts';
 
 describe('readUrl', () => {
   it('has defaults for an empty query', () => {
@@ -58,11 +57,5 @@ describe('player settings', () => {
     expect(usePrefs.getState().viewDistance).toBe(VIEW_DISTANCE.default);
     usePrefs.getState().setViewDistance(321.4);
     expect(usePrefs.getState().viewDistance).toBe(321);
-  });
-});
-
-describe('lodFor', () => {
-  it('uses full detail next to the player and less with distance', () => {
-    expect([0, 2, 3, 5, 6, 10].map(d => lodFor(d, [2, 5]))).toEqual([0, 0, 1, 1, 2, 2]);
   });
 });

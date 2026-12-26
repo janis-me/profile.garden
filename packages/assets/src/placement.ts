@@ -56,6 +56,8 @@ export interface Placement {
   variantOf: (variant: number) => number;
   /** Brightness variation by up to +-amount/2 (0: none). */
   shade: number;
+  /** Large enough to be drawn in far tiles, where a metre is less than a pixel. */
+  far?: true;
   /** What the player bumps into near them; null or absent: they walk through it (plants, ponds). */
   solid?: (variant: number) => Solid | null;
 }
@@ -78,9 +80,9 @@ const RETAINING_WALL = 1;
 const FIELD_WALL = 2;
 
 export const PLACEMENTS: Readonly<Record<FeatureKindName, Placement>> = {
-  conifer: point('ground', 2, 0.3, cylinder(0.32, 3)),
-  broadleaf: point('ground', 4, 0.25, cylinder(0.32, 3)),
-  fruit_tree: point('ground', 2, 0.2, cylinder(0.18, 3)),
+  conifer: { ...point('ground', 2, 0.3, cylinder(0.32, 3)), far: true },
+  broadleaf: { ...point('ground', 4, 0.25, cylinder(0.32, 3)), far: true },
+  fruit_tree: { ...point('ground', 2, 0.2, cylinder(0.18, 3)), far: true },
   bush: point('ground', 3, 0.3, cylinder(0.75, 1.1)),
   rock: point('ground', 2, 0.25, { shape: 'ball', radius: 0.65, lift: 0.1 }),
   boulder: point('ground', 2, 0.25, { shape: 'ball', radius: 0.75, lift: 0.15 }),
@@ -89,8 +91,8 @@ export const PLACEMENTS: Readonly<Record<FeatureKindName, Placement>> = {
   bench: point('ground', 1, 0, box(0.6, 0.9, 2.2)),
   fountain: point('given', 1, 0, cylinder(3.2, 0.6)),
   pond: { rule: { shape: 'point', base: 'given', stretch: true }, variants: 1, variantOf: () => 0, shade: 0 },
-  barn: point('ground', 1, 0.15, box(14, 6, 9)),
-  shed: point('ground', 1, 0.2, box(3.2, 2.4, 2.4)),
+  barn: { ...point('ground', 1, 0.15, box(14, 6, 9)), far: true },
+  shed: { ...point('ground', 1, 0.2, box(3.2, 2.4, 2.4)), far: true },
   // flower colours and vegetable kinds are the variant itself (features/gardens.ts in worldgen)
   flowers: point('ground', FLOWER_COLOURS, 0.2),
   table: point('ground', 3, 0, box(2.5, 0.7, 1.2)),
@@ -226,11 +228,14 @@ export function stampInstance(
   }
 }
 
-/** Appends all instances of a chunk (world coordinates, worldgen layout) to the writer, in chunk-local coordinates. */
+/**
+ * Appends all instances of a chunk (world coordinates, worldgen layout) to the writer, in chunk-local coordinates. A kind
+ * without a placement is left out.
+ */
 export function stampFeatures(
   out: MeshWriter,
   templates: TemplateSet,
-  placements: readonly Placement[],
+  placements: readonly (Placement | null)[],
   inst: Float32Array,
   originX: number,
   originZ: number,
@@ -240,6 +245,10 @@ export function stampFeatures(
   const before = out.pos.length;
   const it: Instance = { x: 0, y: 0, z: 0, ax: 0, az: 0, scale: 0, variant: 0 };
   for (let k = 0; k < inst.length; k += STRIDE) {
+    const placement = placements[inst[k]];
+    if (!placement) {
+      continue;
+    }
     it.x = inst[k + 1] - originX;
     it.y = inst[k + 2];
     it.z = inst[k + 3] - originZ;
@@ -247,7 +256,7 @@ export function stampFeatures(
     it.az = inst[k + 5];
     it.scale = inst[k + 6];
     it.variant = inst[k + 7];
-    stampInstance(out, templates, inst[k], placements[inst[k]], it, ground, detail);
+    stampInstance(out, templates, inst[k], placement, it, ground, detail);
   }
   return (out.pos.length - before) / 9;
 }

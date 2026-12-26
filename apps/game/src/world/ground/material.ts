@@ -2,7 +2,7 @@
 // base and overlay shares into one weight per ground material, keep the two strongest, and blend those two by their
 // texture heights, so stones show through dirt instead of cross-fading. Textures are sampled in world space (no seams
 // between chunks); steep faces add a side projection. Normals come from the textures' normal maps.
-import { RENDER_CHUNK, WATER_LEVEL } from '@profile-garden/core';
+import { WATER_LEVEL } from '@profile-garden/core';
 import { GROUND } from '@profile-garden/worldgen';
 import * as Comlink from 'comlink';
 import {
@@ -107,7 +107,7 @@ export function createTerrainMaterial(textures: GroundTextures, control: THREE.D
   const tileScale = perMaterial(l => 1 / l.tile);
   const tintStrength = perMaterial(l => l.tint);
   const roughness = perMaterial(l => l.roughness);
-  const slot = uniform(new THREE.Vector3()).onObjectUpdate(
+  const slot = uniform(new THREE.Vector4()).onObjectUpdate(
     ({ object }) => (object?.userData as TerrainUserData | undefined)?.groundSlot,
   );
 
@@ -133,8 +133,7 @@ export function createTerrainMaterial(textures: GroundTextures, control: THREE.D
   /** The two strongest ground materials at the fragment and their weights: (id1, id2, w1, w2). */
   const strongest = Fn(() => {
     // the four control texels around the fragment, with bilinear weights
-    const cells = float(RENDER_CHUNK).div(slot.z);
-    const g = clamp(positionLocal.xz.div(slot.z), vec2(0), vec2(cells.sub(1e-3)));
+    const g = clamp(positionLocal.xz.div(slot.z), vec2(0), vec2(slot.w.sub(1e-3)));
     const i0 = floor(g);
     const f = g.sub(i0);
     const origin = ivec2(slot.xy.add(i0));

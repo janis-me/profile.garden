@@ -182,7 +182,10 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
 - Chunk streaming outside React: a worker pool (comlink) builds chunk meshes (`buildChunk` in `@profile-garden/assets`),
   stamping the asset templates into one merged mesh per chunk, and transfers typed arrays; the main thread integrates
   at most two chunks per frame. The detail rings are `RINGS` in `world/lod.ts` (full detail 2 chunks around the player
-  in high quality, 1 in low). Merging matters because `WebGPURenderer` has a high cost per object. Heightfield
+  in high quality, 1 in low). From 900 m on, 4 x 4 chunks (one data chunk) are a single far tile with an 8 m grid and
+  only trees and buildings, which is what makes the longest view distance (3000 m, chosen in the settings; the
+  default is 760 m) possible: 1,060 meshes instead of 5,600, filled in 5 s. A chunk or tile that is no longer wanted
+  stays until what replaces it has arrived. Merging matters because `WebGPURenderer` has a high cost per object. Heightfield
   colliders only for the 3 x 3 chunks around the player.
 - Plot cards instead of name signs: worldgen places an invisible plot anchor on the gate post on the lattice +x side
   of each gate, and the game shows a card with the owner's name and actions over the nearest one (it moves to another
