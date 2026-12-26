@@ -42,12 +42,14 @@ interface EdgeRule {
  * - ball: centred `lift` above the base
  * - wall (edge kinds): a box along the edge, as high as the instance
  * - kerb (edge kinds): a wall that a character walks up and over, because its foot slopes out on every side
+ * - basin: a round floor inside a wall, to climb into; `inside` is the radius of the wall's inner edge
  */
 export type Solid =
   | { shape: 'cylinder'; radius: number; height: number }
   | { shape: 'ball'; radius: number; lift: number }
   | { shape: 'box'; size: readonly [x: number, y: number, z: number] }
-  | { shape: 'wall' | 'kerb'; thickness: number };
+  | { shape: 'wall' | 'kerb'; thickness: number }
+  | { shape: 'basin'; radius: number; inside: number; floor: number; height: number };
 
 export interface Placement {
   rule: PointRule | EdgeRule;
@@ -90,8 +92,14 @@ export const PLACEMENTS: Readonly<Record<FeatureKindName, Placement>> = {
   plot_anchor: point('given', 1, 0),
   lamp: point('ground', 1, 0, cylinder(0.12, 4)),
   bench: point('ground', 1, 0, box(0.6, 0.9, 2.2)),
-  // the basin, and the falling water with the bowl on top of it
-  fountain: point('given', 1, 0, cylinder(3.2, 0.6), cylinder(1.1, 2.7)),
+  // the pool, and the column with the bowl on it, whose falling water is in the way too
+  fountain: point(
+    'given',
+    1,
+    0,
+    { shape: 'basin', radius: 3.2, inside: 2.8, floor: 0.2, height: 0.6 },
+    cylinder(1, 2.7),
+  ),
   pond: { rule: { shape: 'point', base: 'given', stretch: true }, variants: 1, variantOf: () => 0, shade: 0 },
   barn: { ...point('ground', 1, 0.15, box(14, 6, 9)), far: true },
   shed: { ...point('ground', 1, 0.2, box(3.2, 2.4, 2.4)), far: true },

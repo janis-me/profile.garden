@@ -1,7 +1,6 @@
 // Walking character: ecctrl on Rapier. What it stands on and bumps into is in Colliders.tsx and CharacterBodies.tsx.
 // Keys: WASD or arrows, Space jump, Shift run, or the touch controls (moveInput.ts); V first or third person.
 
-import { WATER_LEVEL } from '@profile-garden/core';
 import { CameraControlsImpl } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Physics, useRapier } from '@react-three/rapier';
@@ -22,6 +21,7 @@ import { groundAt } from '../snapshot/groundHeight.ts';
 import type { Snapshot } from '../snapshot/snapshot.ts';
 import { useTouch } from '../ui/touch.ts';
 import type { ChunkManager } from '../world/ChunkManager.ts';
+import { type WaterSource, waterLevel } from '../world/waterLevel.ts';
 import { FEET, FLOAT, HALF_HEIGHT, RADIUS } from './body.ts';
 import { CharacterBodies } from './CharacterBodies.tsx';
 import { ChunkColliders, SeaWalls } from './Colliders.tsx';
@@ -152,7 +152,7 @@ function setFov(camera: THREE.Camera, fov: number): void {
 }
 
 /** What moves the character besides its own walk: a trampoline, a slope under the board, and the water that stops it. */
-function push(e: EcctrlHandle, player: PlayerState, delta: number): void {
+function push(e: EcctrlHandle, player: PlayerState, water: WaterSource, delta: number): void {
   const { body } = e;
   const v = body.linvel();
   if (player.launch !== null) {
@@ -165,7 +165,7 @@ function push(e: EcctrlHandle, player: PlayerState, delta: number): void {
   if (!(player.pose.riding && player.pose.grounded)) {
     return;
   }
-  if (e.currPos.y - FEET < WATER_LEVEL - TOO_DEEP) {
+  if (e.currPos.y - FEET < waterLevel(water, e.currPos) - TOO_DEEP) {
     useUi.getState().setRiding(false);
     notify('The skateboard does not swim.');
     return;
@@ -310,7 +310,7 @@ export function Walker({
       lastYaw.current = yaw;
       const rate = Math.atan2(Math.sin(turned), Math.cos(turned)) / Math.max(delta, 1e-3);
       pose.current.turn += (rate - pose.current.turn) * (1 - Math.exp(-delta * 10));
-      push(e, player, delta);
+      push(e, player, manager, delta);
     }
     if (pose.current.greetings !== greetings) {
       setGreetings(pose.current.greetings);

@@ -200,6 +200,12 @@ export class ChunkManager {
     return l?.lod === 0 ? l.solids : null;
   }
 
+  /** Triangles of the ponds and basins of a loaded chunk, or null. */
+  public water(cx: number, cz: number): Float32Array | null {
+    const position = this.loaded.get(chunkKey(cx, cz))?.water?.geometry.getAttribute('position');
+    return (position?.array as Float32Array | undefined) ?? null;
+  }
+
   /** The plot anchors of the chunks within `radius` of (x, z) (whole chunks, so some lie a little farther). */
   public anchorsNear(x: number, z: number, radius: number): PlotAnchor[] {
     const out: PlotAnchor[] = [];

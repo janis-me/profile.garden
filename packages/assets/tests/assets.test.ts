@@ -1,8 +1,17 @@
-import { CELL, type Chunk, DATA_CHUNK, encodeElev, FORMAT_VERSION, type Macro, RENDER_CHUNK } from '@profile-garden/core';
+import {
+  CELL,
+  type Chunk,
+  DATA_CHUNK,
+  encodeElev,
+  FORMAT_VERSION,
+  type Macro,
+  RENDER_CHUNK,
+} from '@profile-garden/core';
 import { cellKey, createWorld, FEATURE_KINDS, K, paintedVariant, SURF } from '@profile-garden/worldgen';
 import { describe, expect, it } from 'vitest';
-import { buildChunk, SOLID, SOLID_STRIDE, transferables } from '../src/chunk.ts';
+import { buildChunk, transferables } from '../src/chunk.ts';
 import { type Instance, PLACEMENTS, stampInstance } from '../src/placement.ts';
+import { addSolids, SOLID, SOLID_STRIDE } from '../src/solids.ts';
 import { MeshWriter, newAffine, SURFACE, surfaceByte, type TemplatePart, type TemplateSet } from '../src/template.ts';
 import { FAR_TILE, LODS, POND_DEPTH, terrainMesh } from '../src/terrain.ts';
 
@@ -267,6 +276,32 @@ describe('buildChunk', () => {
     for (const [, , , , half, height] of kerbs) {
       expect(half).toBeCloseTo(CELL / 2, 0);
       expect(height).toBeGreaterThan(0);
+    }
+  });
+
+  it('makes a basin hollow: a floor below its rim, and a wall around it', () => {
+    const out: number[] = [];
+    const [pool] = PLACEMENTS.fountain.solid?.(0) ?? [];
+    if (pool?.shape !== 'basin') {
+      throw new Error('no pool');
+    }
+    const scale = 0.5;
+    addSolids(out, PLACEMENTS.fountain, Float32Array.from([K.FOUNTAIN, 10, 5, 20, 1, 0, scale, 0]), 0, () => 0);
+    const rows = Array.from({ length: out.length / SOLID_STRIDE }, (_, i) =>
+      out.slice(i * SOLID_STRIDE, (i + 1) * SOLID_STRIDE),
+    );
+    const tops = rows.map(([, , y = 0, , , half = 0]) => y + half);
+    expect(tops[0]).toBeCloseTo(5 + pool.floor * scale);
+    const walls = rows.filter(r => r[0] === SOLID.BOX);
+    expect(walls).toHaveLength(8);
+    for (const [, x = 0, y = 0, z = 0, , height = 0, depth = 0, yaw = 0] of walls) {
+      expect(y + height).toBeCloseTo(5 + pool.height * scale);
+      // each stands across the line from the middle, its thin side towards it
+      expect([Math.sin(yaw), Math.cos(yaw)]).toEqual([
+        expect.closeTo((x - 10) / Math.hypot(x - 10, z - 20)),
+        expect.closeTo((z - 20) / Math.hypot(x - 10, z - 20)),
+      ]);
+      expect(Math.hypot(x - 10, z - 20) + depth).toBeLessThan(pool.radius * scale);
     }
   });
 

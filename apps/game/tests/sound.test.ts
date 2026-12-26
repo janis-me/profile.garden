@@ -27,13 +27,26 @@ describe('footing', () => {
   });
 
   it('is water below its surface and wood on a ramp', () => {
-    const ground = { nearChunk: () => ({ control: control(0) }) };
+    const ground = { nearChunk: () => ({ control: control(0) }), water: () => null };
     const [ramp] = RAMPS;
     const green = { x: 100, z: 100 };
     const on = { x: green.x + (ramp?.at.x ?? 0), y: WATER_LEVEL + 1, z: green.z + (ramp?.at.z ?? 0) };
     expect(footingAt(ground, green, on)).toBe('wood');
     expect(footingAt(ground, null, on)).toBe('grass');
     expect(footingAt(ground, green, { ...on, y: WATER_LEVEL - 0.5 })).toBe('water');
+  });
+
+  it('is water in a pond that lies above the sea, also from the next chunk', () => {
+    const level = WATER_LEVEL + 20;
+    const pond = Float32Array.from([-4, level, -4, 4, level, -4, 0, level, 6]);
+    const ground = {
+      nearChunk: () => ({ control: control(0) }),
+      water: (cx: number, cz: number) => (cx === 1 && cz === 0 ? pond : null),
+    };
+    const feet = { x: RENDER_CHUNK - 0.5, y: level - 0.3, z: 0.5 };
+    expect(footingAt(ground, null, feet)).toBe('water');
+    expect(footingAt(ground, null, { ...feet, y: level })).toBe('grass');
+    expect(footingAt(ground, null, { ...feet, x: RENDER_CHUNK - 5 })).toBe('grass');
   });
 
   it('knows how far a ramp reaches along and across its run', () => {

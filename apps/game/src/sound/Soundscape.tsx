@@ -5,6 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import type { Game } from '../app/load.ts';
 import type { Pose } from '../avatar/gait.ts';
+import { FEET } from '../player/body.ts';
 import { useGreen } from '../playground/usePlayground.ts';
 import { usePrefs } from '../settings.ts';
 import { sound } from './engine.ts';
@@ -93,7 +94,7 @@ export function Soundscape({ game }: { game: Game }) {
   useFrame(({ clock }, delta) => {
     const { pose, flying } = player;
     const speed = flying ? 0 : pose.speed;
-    const footing = footingAt(manager, green, player);
+    const footing = footingAt(manager, green, { x: player.x, y: player.y - FEET, z: player.z });
     if (!flying) {
       steps.update(pose, footing, delta);
     }

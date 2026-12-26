@@ -44,22 +44,24 @@ interface Obstacle extends P2 {
   radius: number;
 }
 
-/** Row k of a list of features as an obstacle, or null for what one walks through. */
-function obstacle(rows: Float32Array, k: number): Obstacle | null {
+/** Row k of a list of features as obstacles: none for what one walks through or over. */
+function obstacles(rows: Float32Array, k: number): Obstacle[] {
   const [kind = 0, x = 0, , z = 0, ax = 0, az = 0, scale = 1, variant = 0] = rows.subarray(k, k + STRIDE);
   const name = FEATURE_KINDS[kind]?.name;
-  const solid = name ? PLACEMENTS[name].solid?.(variant) : null;
-  switch (solid?.shape) {
-    case 'wall':
-      return { x, z, ax, az, radius: solid.thickness / 2 };
-    case 'box':
-      return { x, z, ax: 0, az: 0, radius: (Math.hypot(solid.size[0], solid.size[2]) / 2) * scale };
-    case 'cylinder':
-    case 'ball':
-      return { x, z, ax: 0, az: 0, radius: solid.radius * scale };
-    default:
-      return null;
-  }
+  return ((name && PLACEMENTS[name].solid?.(variant)) || []).flatMap(solid => {
+    switch (solid.shape) {
+      case 'wall':
+        return [{ x, z, ax, az, radius: solid.thickness / 2 }];
+      case 'box':
+        return [{ x, z, ax: 0, az: 0, radius: (Math.hypot(solid.size[0], solid.size[2]) / 2) * scale }];
+      case 'cylinder':
+      case 'ball':
+      case 'basin':
+        return [{ x, z, ax: 0, az: 0, radius: solid.radius * scale }];
+      default:
+        return [];
+    }
+  });
 }
 
 function hits({ x, z, ax, az, radius }: Obstacle, p: P2): boolean {
@@ -104,9 +106,7 @@ export async function landingAt(snapshot: Snapshot, x: number, z: number): Promi
     if (!known) {
       const [x0, z0] = [cx * RENDER_CHUNK, cz * RENDER_CHUNK];
       const rows = chunkFeatures(await contextAt(x0, z0), x0, z0, RENDER_CHUNK, () => -1);
-      known = Array.from({ length: rows.length / STRIDE }, (_, i) => obstacle(rows, i * STRIDE)).filter(
-        o => o !== null,
-      );
+      known = Array.from({ length: rows.length / STRIDE }, (_, i) => obstacles(rows, i * STRIDE)).flat();
       props.set(key, known);
     }
     return known;
