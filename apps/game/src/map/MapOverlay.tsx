@@ -16,7 +16,7 @@ import { Button } from '../ui/Button.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { MapControl } from './control.ts';
-import { climb, groundScale, mapOpacity, type Selection, topHeight, useFlight } from './flight.ts';
+import { climb, groundRadius, groundScale, mapOpacity, type Selection, topHeight, useFlight } from './flight.ts';
 import { destinationOf, gardenAt } from './gardens.ts';
 import { MapCanvas } from './MapCanvas.tsx';
 import { MapSide } from './MapSide.tsx';
@@ -30,8 +30,9 @@ const FOV = 60;
 const AROUND = 1;
 const GARDEN = 0.6;
 const PLACE = [20, 6, 1.6] as const;
-/** Longest flight back to the player when the map closes (s). */
+/** Longest flight back to the player when the map closes, and to the end of a journey (s). */
 const BACK_S = 0.7;
+const JOURNEY_S = 1.4;
 const BUTTON_ZOOM = 1.8;
 /** Speed of the movement keys (pixels per second). */
 const KEY_SPEED = 900;
@@ -208,6 +209,13 @@ function usePhases(game: Game, control: MapControl, cameraView: (at: { x: number
   }, [phase, wanted, destination]);
 
   useEffect(() => {
+    game.manager.hurried = phase === 'landing' || phase === 'falling';
+    return () => {
+      game.manager.hurried = false;
+    };
+  }, [game, phase]);
+
+  useEffect(() => {
     const { player } = game;
     if (phase === 'open') {
       void control.flyTo({ x: player.x, z: player.z, s: AROUND });
@@ -220,9 +228,14 @@ function usePhases(game: Game, control: MapControl, cameraView: (at: { x: number
     const land = async () => {
       const { destination: to, arrived, setPhase, select } = useFlight.getState();
       if (to) {
-        await control.flyTo(cameraView(to), { free: true });
+        // the world is needed as far as the camera sees it from the top; the rest comes in while it goes down
+        const height = topHeight(usePrefs.getState().viewDistance);
+        const radius = groundRadius(height, FOV, { w: innerWidth, h: innerHeight });
         try {
-          await arrive(game, to);
+          await Promise.all([
+            arrive(game, to, radius),
+            control.flyTo(cameraView(to), { free: true, within: JOURNEY_S }),
+          ]);
         } catch (e) {
           notify(`Could not go there: ${errorText(e)}`);
           await control.flyTo(cameraView(player), { free: true });

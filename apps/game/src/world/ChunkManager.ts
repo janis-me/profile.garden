@@ -70,6 +70,8 @@ interface Ready {
 }
 
 const JOBS_PER_WORKER = 2;
+/** Main-thread time (ms) per frame for finished chunks while the manager is in a hurry. */
+const HURRY_MS = 8;
 const key = (cx: number, cz: number): string => `${cx},${cz}`;
 
 export class ChunkManager {
@@ -90,6 +92,11 @@ export class ChunkManager {
   private readonly staleBefore = new Map<string, number>();
   /** Changes whenever a chunk at LOD 0 arrives or leaves, so ground cover knows when to refresh. */
   public nearVersion = 0;
+  /**
+   * Set on a journey, while the map covers the world: finished chunks come in as fast as they are built instead of a
+   * few per frame, because nobody sees a slow frame of the world then.
+   */
+  public hurried = false;
 
   public constructor(options: ChunkManagerOptions) {
     this.options = {
@@ -139,6 +146,20 @@ export class ChunkManager {
   /** Chunks still to build or integrate. */
   public get pending(): number {
     return this.queue.length + this.inFlight.size + this.ready.length;
+  }
+
+  /** Whether every chunk within `radius` of the focus (x, z) is there in its final detail. */
+  public isBuilt(x: number, z: number, radius: number): boolean {
+    if (this.centre.cx !== Math.floor(x / RENDER_CHUNK) || this.centre.cz !== Math.floor(z / RENDER_CHUNK)) {
+      return false;
+    }
+    for (const [k, lod] of this.wanted) {
+      const [cx = 0, cz = 0] = k.split(',').map(Number);
+      if (this.loaded.get(k)?.lod !== lod && distance2(cx, cz, x, z) <= radius * radius) {
+        return false;
+      }
+    }
+    return true;
   }
 
   public get loadedCount(): number {
@@ -248,12 +269,7 @@ export class ChunkManager {
     this.queue = [];
     for (let dz = -r; dz <= r; dz++) {
       for (let dx = -r; dx <= r; dx++) {
-        // distance from the focus to the nearest point of the chunk
-        const x0 = (cx + dx) * RENDER_CHUNK;
-        const z0 = (cz + dz) * RENDER_CHUNK;
-        const nx = Math.max(x0, Math.min(x, x0 + RENDER_CHUNK)) - x;
-        const nz = Math.max(z0, Math.min(z, z0 + RENDER_CHUNK)) - z;
-        const d2 = nx * nx + nz * nz;
+        const d2 = distance2(cx + dx, cz + dz, x, z);
         if (d2 > view * view) {
           continue;
         }
@@ -304,7 +320,8 @@ export class ChunkManager {
   }
 
   private integrate(renderer: THREE.WebGPURenderer): void {
-    for (let n = 0; n < this.options.uploadBudget && !this.disposed; ) {
+    const end = this.hurried ? performance.now() + HURRY_MS : 0;
+    for (let n = 0; !this.disposed && (n < this.options.uploadBudget || performance.now() < end); ) {
       const next = this.ready.shift();
       if (!next) {
         return;
@@ -413,6 +430,15 @@ export class ChunkManager {
       this.nearVersion++;
     }
   }
+}
+
+/** Squared distance from a point to the nearest point of a chunk. */
+function distance2(cx: number, cz: number, x: number, z: number): number {
+  const x0 = cx * RENDER_CHUNK;
+  const z0 = cz * RENDER_CHUNK;
+  const dx = Math.max(x0, Math.min(x, x0 + RENDER_CHUNK)) - x;
+  const dz = Math.max(z0, Math.min(z, z0 + RENDER_CHUNK)) - z;
+  return dx * dx + dz * dz;
 }
 
 const corner: P2 = { x: 0, z: 0 };

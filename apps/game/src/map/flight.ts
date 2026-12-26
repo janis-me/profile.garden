@@ -4,7 +4,7 @@
 //
 // rising: the camera climbs until it looks straight down, and the map fades in over that view at the same scale. open:
 // the map is used. landing: the map flies back to the player, or to the place to travel to, down to the scale of the
-// camera; a traveller is moved there behind it. falling: the map fades out and the camera comes down. The map is wanted
+// camera; a traveller is moved there at once, so the world there loads behind the map while it flies. falling: the map fades out and the camera comes down. The map is wanted
 // as long as its window is on top, so opening it again on the way down turns the camera around.
 
 import { create } from 'zustand';
@@ -72,6 +72,10 @@ export const topHeight = (viewDistance: number): number => Math.min(320, viewDis
 /** Metres per CSS pixel of the ground as a camera at a height sees it, looking straight down. */
 export const groundScale = (height: number, fov: number, screenHeight: number): number =>
   (2 * height * Math.tan((fov * Math.PI) / 360)) / Math.max(1, screenHeight);
+
+/** Distance (m) from the middle of that view to its corners. */
+export const groundRadius = (height: number, fov: number, screen: { w: number; h: number }): number =>
+  (groundScale(height, fov, screen.h) * Math.hypot(screen.w, screen.h)) / 2;
 
 /** The street before a plot, as a destination. */
 export const toPlot = (snapshot: Snapshot, did: string, cell: { cx: number; cz: number }): Destination => ({
