@@ -114,6 +114,7 @@ export const CODE: readonly CodeCredit[] = [
       '@atcute/identity-resolver',
       '@atcute/lexicons',
       '@atcute/oauth-browser-client',
+      '@atcute/tid',
     ],
   },
   {

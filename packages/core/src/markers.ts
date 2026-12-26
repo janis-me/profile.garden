@@ -4,6 +4,7 @@
  */
 import type { Client } from '@atcute/client';
 import { type Did, safeParse } from '@atcute/lexicons';
+import { now as currentTid } from '@atcute/tid';
 import { GardenProfileMarker, MARKER_COLLECTION } from '@profile-garden/lexicons';
 import { type FetchOptions, fetchRecords, type PdsLocator } from './repos.ts';
 import { deleteRecord, putRecord } from './writes.ts';
@@ -24,6 +25,9 @@ export interface MarkerLook {
   icon: string;
   color: string;
 }
+
+/** The key of a new marker. */
+export const newMarkerKey = (): string => currentTid();
 
 /** The markers of an account, the newest first. Invalid records are left out. */
 export async function fetchMarkers(

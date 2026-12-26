@@ -2,7 +2,7 @@
  * Points on the map that survive a new version of it. Every bake places the gardens anew, so the coordinates of a point
  * belong to one snapshot. The point also keeps its anchors, the gardens around it, and is looked for where they are on
  * the new map. Neighbours mostly stay neighbours, but single ones move away, leave or opt out, so it counts as found only
- * when at least half of its anchors agree. Measured between the builds of 2026-12-19 and 2026-12-26, which differ in
+ * when at least half of its anchors agree. Measured between two builds of 2026-12, which differ in
  * their accounts and their method: 72 % of random points beside gardens are found again. In the middle they are 70 m
  * from where the next 20 neighbours place them, and 6 % are more than 500 m off, so a client should say when it shows a
  * point that has moved.
@@ -11,7 +11,7 @@ import type { Did } from '@atcute/lexicons';
 import type { GardenProfileMarker } from '@profile-garden/lexicons';
 import type { P2 } from './world.ts';
 
-export type MapPoint = GardenProfileMarker.Point;
+export type MapPoint = GardenProfileMarker.Point & { $type: 'garden.profile.marker#point' };
 
 /** Gardens a point is tied to, and how far away (m) they may be. */
 const ANCHORS = 8;
