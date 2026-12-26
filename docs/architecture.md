@@ -146,7 +146,7 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
   steps, landings and the sounds of the screen are CC0 recordings from `@profile-garden/assets`. `sound/effects.ts`
   says what each effect is made of, `sound/footing.ts` what the player stands on (from the control map of the chunk),
   and `sound/useScreenSounds.ts` derives the sounds of buttons, windows and the editor from their state.
-  One switch (N, the menu, the settings) turns everything off: then no sound file is loaded and the audio context is
+  One switch (N, or the settings) turns everything off: then no sound file is loaded and the audio context is
   not created, or suspended (`allowed` in `sound/engine.ts`).
 - Character: ecctrl with Rapier, a capsule as high as the figure, jumping, a first-person toggle. ecctrl 2.0.2 does not read drei
   `KeyboardControls`, so the movement is forwarded to `setMovement` every frame, with our own forward direction
