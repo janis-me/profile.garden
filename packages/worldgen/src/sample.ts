@@ -38,6 +38,8 @@ export interface Sample {
   farm: number;
   /** Field kind, or -1. */
   field: number;
+  /** Water level of the pond whose basin the point lies in (m), -Infinity outside of them. The ground may be dry. */
+  pond: number;
   /** Distance to the parcel border (m) and the border's kind. */
   fieldEdge: number;
   edgeKind: number;
@@ -60,6 +62,7 @@ export function newSample(): Sample {
     jitter: 0,
     farm: 0,
     field: -1,
+    pond: Number.NEGATIVE_INFINITY,
     fieldEdge: 0,
     edgeKind: 0,
     blend: newBlend(),
@@ -131,6 +134,7 @@ function reset(s: Sample): void {
   s.markCover = 0;
   s.jitter = 0;
   s.field = -1;
+  s.pond = Number.NEGATIVE_INFINITY;
   s.fieldEdge = 1e9;
   s.edgeKind = EDGE.OPEN;
   s.farm = 0;

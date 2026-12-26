@@ -14,6 +14,8 @@ export interface TerrainGrid {
   control: Uint8Array;
   /** rgb and an unused byte. */
   tint: Uint8Array;
+  /** Water level of the pond over each vertex (m), -Infinity outside of the ponds. */
+  pond: Float32Array;
 }
 
 /** Per-vertex sample fields kept for the material pass: paved, pad, surf, cover, ground (3), tint (3), mark, cover. */
@@ -29,6 +31,7 @@ export function buildGrid(ctx: Ctx, x0: number, z0: number, size: number, segs: 
   const hn = segs + 3;
   const halo = new Float64Array(hn * hn);
   const attr = new Float64Array(n * n * A);
+  const pond = new Float32Array(n * n);
   const s = newSample();
   const t = [0, 0, 0];
   for (let j = 0; j < hn; j++) {
@@ -48,6 +51,7 @@ export function buildGrid(ctx: Ctx, x0: number, z0: number, size: number, segs: 
       attr.set(tintOf(s, t), a + 7);
       attr[a + 10] = s.mark;
       attr[a + 11] = s.markCover;
+      pond[(j - 1) * n + (i - 1)] = s.pond;
     }
   }
   const heights = new Float32Array(n * n);
@@ -83,5 +87,5 @@ export function buildGrid(ctx: Ctx, x0: number, z0: number, size: number, segs: 
       tint[v * 4 + 3] = 255;
     }
   }
-  return { segs, step, heights, normals, control, tint };
+  return { segs, step, heights, normals, control, tint, pond };
 }

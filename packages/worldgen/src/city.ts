@@ -23,7 +23,15 @@ import {
   toWorld,
   WATER_LEVEL,
 } from '@profile-garden/core';
-import { COMMONS_SURFACE, commonsHeight, commonsMark, commonsOf, isMember, newCommons } from './commons.ts';
+import {
+  COMMONS_SURFACE,
+  commonsHeight,
+  commonsMark,
+  commonsOf,
+  commonsWater,
+  isMember,
+  newCommons,
+} from './commons.ts';
 import { blockKey, blockRow, type Ctx, lotAt } from './ctx.ts';
 import { cellKey } from './custom.ts';
 import { gardenMark } from './gardens.ts';
@@ -234,6 +242,7 @@ function flatGround(ctx: Ctx, bx: number, bz: number, ox: number, oz: number, lo
     const q = dx * dx + dz * dz;
     if (q < 1) {
       h -= POND_DEPTH * smooth(1 - q);
+      s.pond = hb - POND_WATER;
       s.surf = SURF.DIRT;
       s.cover = smooth(clamp01((1 - q) * 4));
     }
@@ -285,6 +294,7 @@ function terraceGround(
     s.surf = COMMONS_SURFACE[c.kind];
     s.cover = clamp01((edge - 1.5 + s.jitter * 0.4) * 1.7 + 0.5);
     commonsMark(c, ix, iz, ex, ez, s.jitter, s);
+    s.pond = commonsWater(c, ix, iz, ex, ez, s.jitter, hc);
     return commonsHeight(c, ix, iz, ex, ez, s.jitter, hc, surface);
   }
   // gardens: natural grass in towns, vegetable plots in some homestead cells, their edge wobbling

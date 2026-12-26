@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COMMONS, commonsHeight, commonsOf, newCommons } from '../src/commons.ts';
+import { COMMONS, commonsHeight, commonsOf, commonsWater, newCommons } from '../src/commons.ts';
 
 /** Plot mask with plots in the given cells (bit ix + 4 * iz). */
 const plots = (...cells: number[]) => cells.reduce((m, c) => m | (1 << c), 0);
@@ -41,5 +41,29 @@ describe('commons', () => {
     expect(seen.size).toBe(Object.keys(COMMONS).length);
     expect(depths.length).toBeGreaterThan(0);
     expect(depths.every(([middle, corner]) => middle < 9 && corner === 10.2)).toBe(true);
+  });
+
+  it('fills the basin of a pond with level water, and nothing else', () => {
+    const none = Number.NEGATIVE_INFINITY;
+    /** Water in the middle, off the middle, at the corner and in the next cell, and the depth of the middle. */
+    const ponds: number[][] = [];
+    const others = new Set<number>();
+    const c = newCommons();
+    for (let k = 0; k < 100; k++) {
+      commonsOf(5, k, 0, plots(0), 1, 0, c);
+      const ix = c.centre % 4;
+      const iz = (c.centre - ix) / 4;
+      const water = (ex: number, ez: number) => commonsWater(c, ix, iz, ex, ez, 0, 10);
+      if (c.kind === COMMONS.POND) {
+        const depth = water(8, 8) - commonsHeight(c, ix, iz, 8, 8, 0, 10, 10);
+        ponds.push([water(8, 8), water(6, 9), water(0.5, 0.5), commonsWater(c, ix + 1, iz, 8, 8, 0, 10), depth]);
+      } else {
+        others.add(water(8, 8));
+      }
+    }
+    expect(ponds.length).toBeGreaterThan(0);
+    expect(ponds.map(p => p.slice(0, 4))).toEqual(ponds.map(() => [9.65, 9.65, none, none]));
+    expect(Math.min(...ponds.map(p => p[4] ?? 0))).toBeGreaterThan(1);
+    expect([...others]).toEqual([none]);
   });
 });
