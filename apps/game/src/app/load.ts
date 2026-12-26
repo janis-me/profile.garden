@@ -11,7 +11,7 @@ import {
 import { spawnOf } from '@profile-garden/worldgen';
 import { Characters } from '../avatar/Characters.ts';
 import { type EarlySheet, FigureStore } from '../avatar/FigureStore.ts';
-import { createSeabedMaterial } from '../look/water.ts';
+import { createSeabedMaterial, createWaterMaterial } from '../look/water.ts';
 import { type Place, placesOf } from '../map/places.ts';
 import { TileStore } from '../map/TileStore.ts';
 import { createPlayerState, type PlayerState } from '../player/state.ts';
@@ -125,6 +125,7 @@ export async function startStreaming(
     terrainMaterial: createTerrainMaterial(textures, ground.texture),
     seabedMaterial: createSeabedMaterial(),
     propMaterial: createPropMaterial(),
+    waterMaterial: createWaterMaterial(),
     viewDistance: usePrefs.getState().viewDistance,
     rings: RINGS[usePrefs.getState().quality],
   });

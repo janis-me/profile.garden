@@ -5,7 +5,7 @@
 import { SURFACE } from '@profile-garden/assets';
 import { type ReactNode, useMemo } from 'react';
 import * as THREE from 'three/webgpu';
-import { SURFACE_KEY, SWAY_KEY } from './sway.ts';
+import { LEVEL_KEY, SURFACE_KEY, SWAY_KEY } from './sway.ts';
 
 export interface AssetProps {
   /** 0 near, 1 mid, 2 far. */
@@ -23,6 +23,9 @@ export const Span = ({ children }: PartProps) => <group name="span">{children}</
 /** The part of an edge kind repeated along it. */
 export const Post = ({ children }: PartProps) => <group name="post">{children}</group>;
 
+/** The surface of the water in or around a `Body`: only its shape counts, all water of the world looks the same. */
+export const Water = ({ children }: PartProps) => <group name="water">{children}</group>;
+
 /**
  * Meshes inside move in the wind (leaves, needles, grass, flowers). `amount` scales the motion (1: a leafy crown); a
  * vertex moves more the higher it sits in its part, so stems and bases stay put.
@@ -34,6 +37,13 @@ export const Sway = ({ amount = 1, children }: PartProps & { amount?: number }) 
 /** What the meshes inside are made of; the prop shader draws the grain. */
 export const Surface = ({ of, children }: PartProps & { of: keyof typeof SURFACE }) => (
   <group userData={{ [SURFACE_KEY]: SURFACE[of] }}>{children}</group>
+);
+
+/** The meshes inside are the stone of a basin, under water that stands at the height `level`. */
+export const Basin = ({ level, children }: PartProps & { level: number }) => (
+  <group userData={{ [LEVEL_KEY]: level }}>
+    <Surface of="BASIN">{children}</Surface>
+  </group>
 );
 
 export const Paint = ({ color }: { color: string }) => <meshBasicMaterial color={color} />;
@@ -52,7 +62,7 @@ export function Block({ from, to, color }: { from: Vec; to: Vec; color: string }
   );
 }
 
-/** A frustum (top radius 0: a cone) standing on y0. */
+/** A frustum (top radius 0: a cone) standing on y0; `open` leaves out its two ends. */
 export function Frustum({
   y0,
   y1,
@@ -62,6 +72,7 @@ export function Frustum({
   color,
   x = 0,
   z = 0,
+  open = false,
 }: {
   y0: number;
   y1: number;
@@ -71,10 +82,11 @@ export function Frustum({
   color: string;
   x?: number;
   z?: number;
+  open?: boolean;
 }) {
   return (
     <mesh position={[x, (y0 + y1) / 2, z]}>
-      <cylinderGeometry args={[r1, r0, y1 - y0, sides]} />
+      <cylinderGeometry args={[r1, r0, y1 - y0, sides, 1, open]} />
       <Paint color={color} />
     </mesh>
   );
@@ -119,8 +131,49 @@ export function Blob({ at, radii, color, rough = 0, round = false }: BlobProps) 
   );
 }
 
+/**
+ * A shape turned on a lathe, for vessels: `profile` lists radius and height from the outer foot up over the rim and down
+ * to the middle of the inside.
+ */
+export function Turned({
+  profile,
+  sides,
+  color,
+}: {
+  profile: readonly (readonly [radius: number, y: number])[];
+  sides: number;
+  color: string;
+}) {
+  const shape = useMemo(() => {
+    const smooth = new THREE.LatheGeometry(
+      profile.map(([r, y]) => new THREE.Vector2(r, y)),
+      sides,
+    );
+    // every face gets its own normal: the depth of a basin and its foam depend on how steep it is
+    const g = smooth.toNonIndexed();
+    g.computeVertexNormals();
+    smooth.dispose();
+    return g;
+  }, [profile, sides]);
+  return (
+    <mesh geometry={shape}>
+      <Paint color={color} />
+    </mesh>
+  );
+}
+
 /** A flat disc facing up. */
-export function Disc({ y, radius, sides, color }: { y: number; radius: number; sides: number; color: string }) {
+export function Disc({
+  y,
+  radius,
+  sides,
+  color = '#ffffff',
+}: {
+  y: number;
+  radius: number;
+  sides: number;
+  color?: string;
+}) {
   return (
     <mesh position={[0, y, 0]} rotation-x={-Math.PI / 2}>
       <circleGeometry args={[radius, sides]} />

@@ -1,11 +1,13 @@
 // Materials of the world's props. The terrain material is in ground/material.ts.
-import { SURFACE } from '@profile-garden/assets';
+import { BASIN_DEPTH, SURFACE } from '@profile-garden/assets';
 import {
   attribute,
+  cameraPosition,
   Fn,
   float,
   floor,
   If,
+  max,
   mix,
   mod,
   modelWorldMatrix,
@@ -24,7 +26,7 @@ import {
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { CUBES, type Grain, grain, patches } from '../look/pixels.ts';
-import { fallingWater, pondWater, streams } from '../look/water.ts';
+import { FOAM, fallingWater, streams, underWater } from '../look/water.ts';
 import { windOffset } from '../look/wind.ts';
 
 type V3 = THREE.Node<'vec3'>;
@@ -45,8 +47,9 @@ const grainOf = (kind: F, at: V3, normal: V3): Grain =>
 /**
  * The colour of a prop: its own, in the shades of its surface. `at` is the point at rest, so nothing swims in wind. The
  * kinds only choose numbers for one look at the noise, which is cheaper than a branch with its own noise for each.
+ * `depth` is that of the water over a BASIN (m).
  */
-function surfaceColour(rgb: V3, kind: F, g: Grain, at: V3, normal: V3): V3 {
+function surfaceColour(rgb: V3, kind: F, g: Grain, at: V3, normal: V3, depth: F): V3 {
   return Fn(() => {
     const size = vec3(0.6).toVar();
     const steps = float(5).toVar();
@@ -67,7 +70,7 @@ function surfaceColour(rgb: V3, kind: F, g: Grain, at: V3, normal: V3): V3 {
         dark.assign(vec3(0.8));
         light.assign(vec3(1.16));
       })
-      .ElseIf(is(kind, SURFACE.STONE), () => {
+      .ElseIf(is(kind, SURFACE.STONE).or(is(kind, SURFACE.BASIN)), () => {
         size.assign(vec3(0.5));
         steps.assign(4);
         dark.assign(vec3(0.74, 0.76, 0.8));
@@ -81,8 +84,9 @@ function surfaceColour(rgb: V3, kind: F, g: Grain, at: V3, normal: V3): V3 {
       .ElseIf(is(kind, SURFACE.PLAIN), () => {
         out.assign(rgb.mul(mix(1, g.random.x.mul(0.16).add(0.92), g.near)));
       })
-      .ElseIf(is(kind, SURFACE.WATER), () => {
-        out.assign(pondWater(at));
+      .ElseIf(is(kind, SURFACE.BASIN), () => {
+        const slope = normal.xz.length().div(max(normal.y, 0.1));
+        out.assign(underWater(out, at.xz, depth, slope, cameraPosition.sub(at).length(), float(FOAM.basin)));
       })
       .ElseIf(is(kind, SURFACE.FALL), () => {
         out.assign(fallingWater(at));
@@ -116,13 +120,14 @@ export function surfaceMaterial(colour: string, surface: keyof typeof SURFACE): 
   material.normalNode = normalFlat;
   const kind = float(SURFACE[surface]);
   const g = grainOf(kind, at, normalWorldGeometry);
-  material.colorNode = vec4(surfaceColour(vec3(c.r, c.g, c.b), kind, g, at, normalWorldGeometry), 1);
+  material.colorNode = vec4(surfaceColour(vec3(c.r, c.g, c.b), kind, g, at, normalWorldGeometry, float(0)), 1);
   return material;
 }
 
 /**
  * Props: flat-shaded vertex colours, one material for every stamped asset. The colour's alpha is the vertex's
- * `surfaceByte` (packages/assets template.ts): the sway weight, which moves it in the wind, and the kind of surface.
+ * `surfaceByte` (packages/assets template.ts): a weight and the kind of surface. The weight moves it in the wind, or is
+ * the depth of the water over a basin.
  * Chunk meshes are only translated, so a world-space offset is also a local one.
  */
 export function createPropMaterial(): THREE.Material {
@@ -131,14 +136,16 @@ export function createPropMaterial(): THREE.Material {
   const byte = color.a.mul(255).round();
   // decoded per vertex: the byte itself would be interpolated across a triangle whose corners sway differently; the
   // kind is the same on every corner of a part, so it interpolates to itself
-  const kind = varying(mod(byte, 16));
-  const sway = floor(byte.div(16)).div(15);
+  const surface = mod(byte, 16);
+  const kind = varying(surface);
+  const weight = floor(byte.div(16)).div(15);
+  const depth = varying(weight.mul(BASIN_DEPTH));
   const rest = varying(modelWorldMatrix.mul(vec4(positionGeometry, 1)).xyz);
   const g = grainOf(kind, rest, normalLocal);
-  material.colorNode = vec4(surfaceColour(color.rgb, kind, g, rest, normalLocal), 1);
+  material.colorNode = vec4(surfaceColour(color.rgb, kind, g, rest, normalLocal, depth), 1);
   material.normalNode = propNormal(kind, g, normalLocal);
   material.maskNode = gapMask(kind, g, rest);
   const world = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz;
-  material.positionNode = positionLocal.add(windOffset(world, sway));
+  material.positionNode = positionLocal.add(windOffset(world, select(is(surface, SURFACE.BASIN), 0, weight)));
   return material;
 }

@@ -40,6 +40,8 @@ export interface ChunkMesh {
   lod: Lod;
   terrain: TerrainMesh;
   props: PropMesh;
+  /** Chunk-local triangles of the water surfaces of ponds and basins. */
+  water: Float32Array;
   anchors: PlotAnchor[];
   /** LOD 0 only: terrain heights in Rapier heightfield order (column major, index z + x * n). */
   heightfield: Float32Array | null;
@@ -107,6 +109,7 @@ export function buildChunk(
     lod,
     terrain,
     props: { position: new Float32Array(b.pos), normal: new Float32Array(b.nor), color: new Uint8Array(b.col) },
+    water: new Float32Array(b.water),
     anchors,
     heightfield: lod === 0 ? heightfield(terrain, segs) : null,
     solids: new Float32Array(solids),
@@ -181,6 +184,7 @@ export function transferables(m: ChunkMesh): ArrayBuffer[] {
     m.props.position,
     m.props.normal,
     m.props.color,
+    m.water,
     m.solids,
     ...(m.heightfield ? [m.heightfield] : []),
   ];

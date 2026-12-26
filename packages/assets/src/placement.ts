@@ -182,9 +182,6 @@ export function stampInstance(
   const paint = rgb < 0 ? WHITE : paintFactors(rgb);
   const { rule } = placement;
   if (rule.shape === 'point') {
-    if (!t.body) {
-      return;
-    }
     const y = rule.base === 'ground' ? ground(i.x, i.z) : i.y;
     if (rule.stretch) {
       set(m, [Math.abs(i.ax), 0, 0], [0, 1, 0], [0, 0, Math.abs(i.az)], [i.x, y, i.z]);
@@ -195,7 +192,12 @@ export function stampInstance(
       const s = i.scale;
       set(m, [fx * s, 0, fz * s], [0, s, 0], [-fz * s, 0, fx * s], [i.x, y, i.z]);
     }
-    out.stamp(t.body, m, tint, paint);
+    if (t.body) {
+      out.stamp(t.body, m, tint, paint);
+    }
+    if (t.water) {
+      out.flood(t.water, m);
+    }
     return;
   }
   const bx = i.x + i.ax;
@@ -237,7 +239,7 @@ export function stampFeatures(
   detail: number,
   ground: Ground,
 ): number {
-  const before = out.pos.length;
+  const before = out.pos.length + out.water.length;
   const it: Instance = { x: 0, y: 0, z: 0, ax: 0, az: 0, scale: 0, variant: 0 };
   for (let k = 0; k < inst.length; k += STRIDE) {
     it.x = inst[k + 1] - originX;
@@ -249,5 +251,5 @@ export function stampFeatures(
     it.variant = inst[k + 7];
     stampInstance(out, templates, inst[k], placements[inst[k]], it, ground, detail);
   }
-  return (out.pos.length - before) / 9;
+  return (out.pos.length + out.water.length - before) / 9;
 }

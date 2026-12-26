@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { buildChunk, SOLID, SOLID_STRIDE, transferables } from '../src/chunk.ts';
 import { type Instance, PLACEMENTS, stampInstance } from '../src/placement.ts';
 import { MeshWriter, newAffine, SURFACE, surfaceByte, type TemplatePart, type TemplateSet } from '../src/template.ts';
+import { POND_DEPTH, terrainMesh } from '../src/terrain.ts';
 
 /** Axis-aligned box from (x0, y0, z0) to (x1, y1, z1) with outward normals, as a template part. */
 function box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): TemplatePart {
@@ -93,12 +94,12 @@ describe('MeshWriter', () => {
     expect(outwardShare(w, 13, 4.75, 4)).toBe(1);
   });
 
-  it('writes the sway weight into the colour alpha, and 0 for rigid parts', () => {
+  it('writes the surface byte into the colour alpha, and 0 for plain parts', () => {
     const w = new MeshWriter();
     const m = newAffine();
     m.set([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
     const rigid = box(0, 0, 0, 1, 1, 1);
-    const leafy = { ...rigid, sway: new Uint8Array(rigid.position.length / 3).fill(200) };
+    const leafy = { ...rigid, surface: new Uint8Array(rigid.position.length / 3).fill(200) };
     w.stamp(rigid, m, 1);
     w.stamp(leafy, m, 1);
     const alpha = w.col.filter((_, i) => i % 4 === 3);
@@ -107,7 +108,7 @@ describe('MeshWriter', () => {
     expect(alpha.slice(half).every(a => a === 200)).toBe(true);
   });
 
-  it('packs the sway weight into the upper 7 bits and the leafy flag into bit 0', () => {
+  it('packs the weight into the upper 4 bits of the surface byte and the kind into the lower 4', () => {
     expect(surfaceByte(0, SURFACE.PLAIN)).toBe(0);
     expect(surfaceByte(0, SURFACE.STONE)).toBe(SURFACE.STONE);
     expect(surfaceByte(1, SURFACE.PLAIN)).toBe(240);
@@ -147,6 +148,18 @@ describe('placement', () => {
     expect(Math.min(...ys)).toBeCloseTo(2);
     expect(Math.max(...ys)).toBeCloseTo(4);
     expect(outwardShare(w, 10, 3, 20)).toBe(1);
+  });
+
+  it('stretches the water of a pond to its radii, apart from the solid props', () => {
+    const w = new MeshWriter();
+    const withWater: TemplateSet = templates.map((t, k) =>
+      k === K.POND ? t.map(variants => variants.map(() => ({ water: box(-1, 0, -1, 1, 0, 1) }))) : t,
+    );
+    stampInstance(w, withWater, K.POND, PLACEMENTS.pond, inst({ ax: 6, az: 4 }), ground, 0);
+    const along = (axis: number) => w.water.filter((_, i) => i % 3 === axis);
+    expect(w.pos).toHaveLength(0);
+    expect([Math.max(...along(0)), Math.max(...along(2))]).toEqual([6, 4]);
+    expect(along(1).every(y => y === 5)).toBe(true);
   });
 
   it('stretches an edge from its start to its end and puts posts at even steps', () => {
@@ -262,5 +275,26 @@ describe('buildChunk', () => {
     const m = buildChunk(flatWorld(), templates, data, 0, 0, 2);
     expect(m.heightfield).toBeNull();
     expect(m.solids).toHaveLength(0);
+  });
+});
+
+describe('terrainMesh', () => {
+  it('keeps the depth of pond water over each vertex, clamped to what a byte can say', () => {
+    const levels = [Number.NEGATIVE_INFINITY, 10, 9, 20];
+    const mesh = terrainMesh({
+      segs: 1,
+      step: 1,
+      heights: Float32Array.of(9, 9, 9, 9),
+      normals: new Float32Array(12),
+      control: new Uint8Array(16),
+      tint: new Uint8Array(16),
+      pond: Float32Array.from(levels),
+    });
+    const { min, max } = POND_DEPTH;
+    const depths = [0, 1, 2, 3].map(v => ((mesh.tint[v * 4 + 3] ?? 0) / 255) * (max - min) + min);
+    expect(depths[0]).toBe(min);
+    expect(depths[1]).toBeCloseTo(1, 2);
+    expect(depths[2]).toBeCloseTo(0, 2);
+    expect(depths[3]).toBeCloseTo(max);
   });
 });

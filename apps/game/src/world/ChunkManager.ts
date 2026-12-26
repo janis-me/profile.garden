@@ -1,6 +1,7 @@
 // Streams render chunks around a focus point, outside React: a pool of workers builds them (nearest first), and the
-// main thread integrates a few finished chunks per frame. Every chunk is one terrain mesh plus one merged prop mesh,
-// and its ground control map in a slot of the shared control atlas.
+// main thread integrates a few finished chunks per frame. Every chunk is one terrain mesh plus one merged prop mesh
+// (and a small one of water where it has ponds or basins), and its ground control map in a slot of the shared control
+// atlas.
 import { LODS, type Lod, type PlotAnchor, type TemplateSet, terrainIndex } from '@profile-garden/assets';
 import { AXIS_X, AXIS_Z, CELL, cellStart, type P2, RENDER_CHUNK, toWorld, WATER_LEVEL } from '@profile-garden/core';
 import type { CustomPlots } from '@profile-garden/worldgen';
@@ -23,6 +24,8 @@ export interface ChunkManagerOptions {
   /** For chunks that lie deep below the water as a whole; much cheaper. */
   seabedMaterial: THREE.Material;
   propMaterial: THREE.Material;
+  /** The surface of ponds and basins, the same as that of the sea. */
+  waterMaterial: THREE.Material;
   /** Meters from the focus to the farthest chunk. */
   viewDistance: number;
   /** How far the detailed chunks reach. */
@@ -39,6 +42,7 @@ interface Loaded {
   terrain: THREE.Mesh;
   slot: ControlSlot;
   props: THREE.Mesh | null;
+  water: THREE.Mesh | null;
   anchors: PlotAnchor[];
   heightfield: Float32Array | null;
   solids: Float32Array;
@@ -134,6 +138,7 @@ export class ChunkManager {
     this.options.terrainMaterial.dispose();
     this.options.seabedMaterial.dispose();
     this.options.propMaterial.dispose();
+    this.options.waterMaterial.dispose();
   }
 
   /** Chunks still to build or integrate. */
@@ -374,12 +379,20 @@ export class ChunkManager {
       props.castShadow = mesh.lod < 2;
       props.receiveShadow = true;
     }
+    let water: THREE.Mesh | null = null;
+    if (mesh.water.length) {
+      const wg = new THREE.BufferGeometry();
+      wg.setAttribute('position', new THREE.BufferAttribute(mesh.water, 3));
+      wg.computeBoundingSphere();
+      water = this.place(new THREE.Mesh(wg, this.options.waterMaterial), mesh.cx, mesh.cz);
+    }
     this.loaded.set(k, {
       lod: mesh.lod,
       generation,
       terrain,
       slot,
       props,
+      water,
       anchors: mesh.anchors,
       heightfield: mesh.heightfield,
       solids: mesh.solids,
@@ -404,9 +417,11 @@ export class ChunkManager {
     l.terrain.geometry.setIndex(null);
     l.terrain.geometry.dispose();
     this.options.ground.release(l.lod, l.slot);
-    if (l.props) {
-      this.group.remove(l.props);
-      l.props.geometry.dispose();
+    for (const m of [l.props, l.water]) {
+      if (m) {
+        this.group.remove(m);
+        m.geometry.dispose();
+      }
     }
     this.loaded.delete(k);
     if (l.lod === 0) {

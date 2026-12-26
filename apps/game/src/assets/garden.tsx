@@ -1,7 +1,22 @@
 // Garden props of the plots (worldgen features/gardens.ts): flowers, flower and vegetable rows, a table, a birdbath.
 // They are small and many, so they stay cheap: octahedra for blooms, a plain strip for rows at mid detail, and nothing
 // far away.
-import { type AssetProps, Blob, Block, Body, Disc, Frustum, Paint, Post, Span, Surface, Sway } from './parts.tsx';
+import {
+  type AssetProps,
+  Basin,
+  Blob,
+  Block,
+  Body,
+  Disc,
+  Frustum,
+  Paint,
+  Post,
+  Span,
+  Surface,
+  Sway,
+  Turned,
+  Water,
+} from './parts.tsx';
 
 /** Flower colours, by variant. */
 const BLOOMS = ['#d8413c', '#f0c53a', '#f2eee4', '#8a5cc8'];
@@ -14,7 +29,6 @@ const WOOD = '#9a7448';
 const IRON = '#3c3e42';
 const PARASOLS = ['', '#c8463c', '#4e8a5a'];
 const STONE = '#9a978e';
-const WATER = '#5a8aa6';
 
 type Vec = [number, number, number];
 
@@ -162,21 +176,45 @@ export function Table({ detail, variant }: AssetProps) {
   );
 }
 
+/** The bowl of the birdbath: outside and rim, the inside under water, and how high the water stands. */
+const BATH = {
+  level: 0.77,
+  rim: [
+    [0.1, 0.6],
+    [0.25, 0.62],
+    [0.45, 0.8],
+    [0.4, 0.8],
+    [0.38, 0.77],
+  ],
+  inside: [
+    [0.38, 0.77],
+    [0.22, 0.65],
+    [0, 0.65],
+  ],
+} as const;
+
 export function Birdbath({ detail }: AssetProps) {
   if (detail === 2) {
     return null;
   }
   return (
-    <Body>
-      <Surface of="STONE">
-        <Frustum y0={0} y1={0.12} r0={0.3} r1={0.28} sides={6} color={STONE} />
-        <Frustum y0={0.12} y1={0.62} r0={0.12} r1={0.1} sides={6} color={STONE} />
-        <Frustum y0={0.62} y1={0.8} r0={0.25} r1={0.45} sides={8} color={STONE} />
-      </Surface>
-      <Surface of="WATER">
-        <Disc y={0.79} radius={0.38} sides={8} color={WATER} />
-      </Surface>
-    </Body>
+    <>
+      <Body>
+        <Surface of="STONE">
+          <Frustum y0={0} y1={0.12} r0={0.3} r1={0.28} sides={6} color={STONE} />
+          <Frustum y0={0.12} y1={0.62} r0={0.12} r1={0.1} sides={6} color={STONE} />
+          <Turned profile={BATH.rim} sides={8} color={STONE} />
+        </Surface>
+        <Basin level={BATH.level}>
+          <Turned profile={BATH.inside} sides={8} color={STONE} />
+        </Basin>
+      </Body>
+      {detail === 0 ? (
+        <Water>
+          <Disc y={BATH.level} radius={0.38} sides={8} />
+        </Water>
+      ) : null}
+    </>
   );
 }
 

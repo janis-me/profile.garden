@@ -1,7 +1,7 @@
 // Water, in the few blues of the map and drawn in pixels like everything else. All of it is the same surface (`surface`
-// below): a see-through film in two blues with a net of light on it. The sea, rivers and lakes lay it over the ground,
-// which is tinted by its depth (`underWater`); ponds and fountains lay it over a floor of one colour, since they have no
-// ground below. No depth texture is read, so it looks the same on both backends.
+// below): a see-through film in two blues with a net of light on it, for the sea, rivers and lakes as well as for ponds
+// and fountains. What lies below is tinted by its depth (`underWater`), which the ground and the stone of a basin know
+// themselves. No depth texture is read, so it looks the same on both backends.
 import {
   abs,
   cameraPosition,
@@ -42,12 +42,13 @@ const WATER = {
   middle: rgb('#4fb0cc'),
   deep: rgb('#2b7fae'),
   foam: rgb('#effaf2'),
-  /** The bottom of a pond or a basin, seen through its water. */
-  floor: rgb('#3a979c'),
 };
 
 /** From this depth on (m) only the colour of deep water is seen of the ground (see `createSeabedMaterial`). */
 export const DEEP = 6;
+
+/** How wide the foam is at the edge: the waves of small water are small. */
+export const FOAM = { sea: 1, pond: 0.5, basin: 0.15 } as const;
 
 /** Pixels per metre on the water. */
 const PIXELS = 8;
@@ -86,13 +87,6 @@ function surface(pixel: V2, distance: F): V4 {
   return vec4(mix(blue, WATER.foam, steps.mul(0.5)), steps.mul(0.3).add(0.24));
 }
 
-/** Colour of the water in a pond or a basin. */
-export function pondWater(at: V3): V3 {
-  const top = surface(pixelOf(at.xz), cameraPosition.sub(at).length()).toVar();
-  // unlike the sea it is lit like a solid thing, which makes it brighter
-  return mix(WATER.floor, top.rgb, top.a.add(0.3)).mul(0.8);
-}
-
 /** Threads of falling water: above 0 where there is some. */
 export function streams(at: V3): F {
   const cell = floor(at.mul(14));
@@ -112,11 +106,11 @@ export function fallingWater(at: V3): V3 {
 }
 
 /**
- * The colour of ground under open water: its own at the edge, the blues of the map further down, the light that the
+ * The colour of ground under water: its own at the edge, the blues of the map further down, the light that the
  * waves throw on it, and foam where the water ends. `depth` is that of the ground below the surface (m), negative on
- * land; `slope` its rise per metre.
+ * land; `slope` its rise per metre; `foamWidth` one of FOAM.
  */
-export function underWater(ground: V3, xz: V2, depth: F, slope: F, distance: F): V3 {
+export function underWater(ground: V3, xz: V2, depth: F, slope: F, distance: F, foamWidth: F): V3 {
   const pixel = pixelOf(xz).toVar();
   const still = read(pixel, distance).toVar();
   // the light on the bottom is larger and softer than the net on the surface
@@ -127,14 +121,15 @@ export function underWater(ground: V3, xz: V2, depth: F, slope: F, distance: F):
   const below = mix(lit, blue, smoothstep(0, 1.9, depth));
   const wet = ground.mul(mix(0.62, 1, smoothstep(0.05, 0.4, depth.negate())));
   // on a flat beach a few centimetres of depth are many metres of water
-  const foam = shoreFoam(still, depth.div(slope.max(0.012)));
+  const foam = shoreFoam(still, depth.div(slope.max(0.012)), foamWidth);
   return mix(select(depth.greaterThan(0), below, wet), WATER.foam, foam);
 }
 
 /** 1 at the water's edge, and in lines that roll in and die away; `out` is how far the water's edge is (m). */
-function shoreFoam(still: V4, out: F): F {
-  const at = out.add(still.b.sub(0.5).mul(0.9));
-  const wet = out.greaterThan(-0.2).select(float(1), float(0));
+function shoreFoam(still: V4, out: F, width: F): F {
+  const at = out.div(width).add(still.b.sub(0.5).mul(0.9));
+  // it runs up the shore unevenly, which hides the straight edges of the ground's triangles
+  const wet = out.greaterThan(still.g.mul(-0.4).sub(0.05)).select(float(1), float(0));
   const edge = smoothstep(0.35, 0.5, at).oneMinus();
   const phase = fract(time.mul(0.14).add(still.b.mul(0.5)));
   const roll = phase.oneMinus().mul(6).add(0.4);
@@ -144,7 +139,7 @@ function shoreFoam(still: V4, out: F): F {
   return edge.max(rolling).mul(wet).mul(0.85);
 }
 
-/** The surface of open water: see-through from above, the sky at a flat angle, and the sun in single pixels. */
+/** The surface of all water: see-through from above, the sky at a flat angle, and the sun in single pixels. */
 export function createWaterMaterial(): THREE.Material {
   const material = new THREE.MeshBasicNodeMaterial();
   material.transparent = true;

@@ -1,7 +1,8 @@
 // Turns the asset components into templates once at startup: renders every kind, detail and variant into a hidden group,
-// then flattens each part (body, span, post) into non-indexed, vertex-coloured triangles in the part's frame. The chunk
-// workers stamp these into one merged mesh per chunk, so the scene keeps about one draw call per chunk.
+// then flattens each part (body, span, post, water) into non-indexed, vertex-coloured triangles in the part's frame. The
+// chunk workers stamp these into one merged mesh per chunk, so the scene keeps about one draw call per chunk.
 import {
+  BASIN_DEPTH,
   PART_NAMES,
   PLACEMENTS,
   SURFACE,
@@ -15,7 +16,7 @@ import { FEATURE_KINDS } from '@profile-garden/worldgen';
 import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three/webgpu';
 import { ASSET_COMPONENTS } from './registry.ts';
-import { SURFACE_KEY, SWAY_KEY } from './sway.ts';
+import { LEVEL_KEY, SURFACE_KEY, SWAY_KEY } from './sway.ts';
 
 const DETAILS = [0, 1, 2] as const;
 
@@ -67,6 +68,8 @@ function part(root: THREE.Object3D): TemplatePart | undefined {
   /** Sway amount per vertex, before the height falloff. */
   const amount: number[] = [];
   const surfaces: SurfaceKind[] = [];
+  /** Water level per vertex, NaN where there is none. */
+  const levels: number[] = [];
   const toPart = root.matrixWorld.clone().invert();
   root.traverse(o => {
     if (o instanceof THREE.Mesh) {
@@ -77,9 +80,11 @@ function part(root: THREE.Object3D): TemplatePart | undefined {
       const s = inherited(o, root, SWAY_KEY);
       const a = typeof s === 'number' ? s : 0;
       const surface = (inherited(o, root, SURFACE_KEY) ?? SURFACE.PLAIN) as SurfaceKind;
+      const level = inherited(o, root, LEVEL_KEY);
       for (let v = 0; v < f.position.length / 3; v++) {
         amount.push(a);
         surfaces.push(surface);
+        levels.push(typeof level === 'number' ? level : Number.NaN);
       }
     }
   });
@@ -90,15 +95,18 @@ function part(root: THREE.Object3D): TemplatePart | undefined {
   for (let v = 1; v < position.length; v += 3) {
     top = Math.max(top, position[v] ?? 0);
   }
-  // higher vertices move more, so a crown bends over its trunk
-  const sway = Uint8Array.from(amount, (a, v) =>
-    surfaceByte(a * Math.max(0, (position[v * 3 + 1] ?? 0) / (top || 1)), surfaces[v] ?? SURFACE.PLAIN),
-  );
+  const surface = Uint8Array.from(amount, (a, v) => {
+    const y = position[v * 3 + 1] ?? 0;
+    const kind = surfaces[v] ?? SURFACE.PLAIN;
+    // higher vertices move more, so a crown bends over its trunk
+    const weight = kind === SURFACE.BASIN ? ((levels[v] ?? 0) - y) / BASIN_DEPTH : a * Math.max(0, y / (top || 1));
+    return surfaceByte(weight, kind);
+  });
   return {
     position: Float32Array.from(position),
     normal: Float32Array.from(normal),
     color: Uint8Array.from(color),
-    ...(sway.some(s => s > 0) ? { sway } : {}),
+    ...(surface.some(s => s > 0) ? { surface } : {}),
   };
 }
 

@@ -2,6 +2,7 @@
 // base and overlay shares into one weight per ground material, keep the two strongest, and blend those two by their
 // texture heights, so stones show through dirt instead of cross-fading. Textures are sampled in world space (no seams
 // between chunks); steep faces add a side projection. Normals come from the textures' normal maps.
+import { POND_DEPTH } from '@profile-garden/assets';
 import { RENDER_CHUNK, WATER_LEVEL } from '@profile-garden/core';
 import { GROUND } from '@profile-garden/worldgen';
 import * as Comlink from 'comlink';
@@ -37,7 +38,7 @@ import {
   vec4,
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
-import { DEEP, underWater } from '../../look/water.ts';
+import { DEEP, FOAM, underWater } from '../../look/water.ts';
 import type { ControlSlot } from './control.ts';
 import { GROUND_LOOK, type GroundLook, groundFiles } from './look.ts';
 import type { GroundTextureApi } from './textures.worker.ts';
@@ -210,13 +211,21 @@ export function createTerrainMaterial(textures: GroundTextures, control: THREE.D
 
   const material = new THREE.MeshStandardNodeMaterial();
   material.metalness = 0;
-  const depth = float(WATER_LEVEL).sub(positionWorld.y);
+  // under the sea, rivers and lakes, or under a pond (the fourth tint byte)
+  const pond = attribute('tint', 'vec4')
+    .a.mul(POND_DEPTH.max - POND_DEPTH.min)
+    .add(POND_DEPTH.min);
+  const sea = float(WATER_LEVEL).sub(positionWorld.y);
+  const depth = max(sea, pond);
+  const foamWidth = select(pond.greaterThan(sea), float(FOAM.pond), float(FOAM.sea));
   const slope = length(geometryNormal.xz).div(max(geometryNormal.y, 0.1));
   material.colorNode = Fn(() => {
     const colour = albedo.toVar();
     // most ground is far from any water and skips all of this
-    If(depth.greaterThan(-0.5), () => {
-      colour.assign(underWater(colour, positionWorld.xz, depth, slope, cameraPosition.sub(positionWorld).length()));
+    If(depth.greaterThan(POND_DEPTH.min), () => {
+      colour.assign(
+        underWater(colour, positionWorld.xz, depth, slope, cameraPosition.sub(positionWorld).length(), foamWidth),
+      );
     });
     return vec4(colour, 1);
   })();

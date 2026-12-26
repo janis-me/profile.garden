@@ -119,11 +119,14 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
   the asset components, `SURFACE` in `@profile-garden/assets`), and the prop shader draws a grain of cubes from the
   position in the world, in a few shades like the map (`look/pixels.ts`). It fades to a plain colour with distance.
   Leaves are lit as round bodies, and near crowns have a second shell with gaps (`TUFT`) for a ragged outline.
-- Water: all of it is the same see-through film with a net of light, read from one small repeating picture that is
-  computed at the start (`look/waterTexture.ts`). The sea, rivers and lakes are one flat plane with sky and glitter;
-  the blues by depth, the foam at the shore and the caustics are drawn on the ground below it, which knows its depth,
-  so no depth texture is read. Ponds and the fountain are surfaces of props over a floor of one colour. Chunks that
-  lie deep under water everywhere get a plain seabed material. All of it is in `look/water.ts`.
+- Water: all of it is the same see-through film with a net of light, sky and glitter, read from one small repeating
+  picture that is computed at the start (`look/waterTexture.ts`). The sea, rivers and lakes are one flat plane; ponds and
+  the basins of fountains and birdbaths are small surfaces (`<Water>` in the asset components), one more mesh in a chunk
+  that has some, and none far away. The blues by depth, the foam at the edge and the caustics are drawn on what lies
+  below, which knows its depth, so no depth texture is read: the ground from its height, or in a pond from the fourth tint
+  byte (worldgen digs the basin and says how high the water stands, `TerrainGrid.pond`), and the stone of a basin
+  (`<Basin>`, `SURFACE.BASIN`) from its vertices. Chunks that lie deep under water everywhere get a plain seabed
+  material. All of it is in `look/water.ts`.
 - No noise functions in shaders that fill the screen (ground, water, sky, props): they were most of the frame time on
   a weak GPU. The noise is computed once into small repeating textures (`look/tileable.ts`).
 - Sound: Web Audio, started by the first click or key. Loops (wind, water, wheels) and most effects are made in code;
