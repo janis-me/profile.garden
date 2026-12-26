@@ -12,6 +12,7 @@ import {
   saveOptOut,
   savePlot,
 } from '@profile-garden/core';
+import { notify } from '../app/ui.ts';
 import { errorText } from '../errorText.ts';
 import type { PlayerState } from '../player/state.ts';
 import type { OptOuts } from '../profiles/OptOuts.ts';
@@ -107,8 +108,18 @@ export class PlotEditor {
         await this.adoptAccount(account);
       }
     } catch (e) {
-      this.store.set({ message: `sign-in failed: ${errorText(e)}` });
+      if (e instanceof SessionEndedError) {
+        this.endSession(e);
+      } else {
+        this.store.set({ message: `sign-in failed: ${errorText(e)}` });
+      }
     }
+  }
+
+  /** The player is signed out without having asked for it, so they are told why. */
+  public endSession(e: SessionEndedError): void {
+    this.store.set({ account: null, message: e.message });
+    notify(e.message);
   }
 
   public async signIn(handle: string): Promise<void> {

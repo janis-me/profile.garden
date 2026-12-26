@@ -36,8 +36,8 @@ export function AccountWindow({ game }: { game: Game }) {
       <Section title="What the game may do">
         <ul className="plain-list">
           <li>
-            Save your plot, and whether you want to be on the map, in your own account. It can not post, follow or
-            change anything else.
+            Save your plot, your likes, your markers, and whether you want to be on the map, in your own account. It can
+            not post, follow or change anything else.
           </li>
           <li>Ask Bluesky whether a gardener takes your messages, and find your chat with them.</li>
         </ul>

@@ -21,6 +21,7 @@ const CONTROLS: readonly { title: string; keys: readonly (readonly [keys: readon
     keys: [
       [['E'], "The owner's profiles; at your own plot, edit it"],
       [['F'], 'Your profiles at your own plot; a message when the owner is not around'],
+      [['L'], 'Like the plot, or take the like back'],
       [['1', '9'], 'Open a profile from the list'],
     ],
   },
@@ -36,6 +37,14 @@ const CONTROLS: readonly { title: string; keys: readonly (readonly [keys: readon
     keys: [
       [['E'], 'Travel there'],
       [['F'], "The owner's profiles"],
+    ],
+  },
+  {
+    title: 'On the map',
+    keys: [
+      [['Right click'], 'What you can do at that spot'],
+      [['Enter'], 'The same at what is chosen, or in the middle'],
+      [['L'], 'Like the chosen garden'],
     ],
   },
   {
@@ -73,6 +82,7 @@ const TOUCH: readonly string[] = [
   'The buttons above Jump are the skateboard and a hello.',
   'At a plot or a gardener, what you can do there appears on the sign.',
   'The buttons at the top open the menu and the map.',
+  'On the map, hold a finger on a spot to travel there or put a marker on it.',
 ];
 
 const back = () => useUi.getState().back();

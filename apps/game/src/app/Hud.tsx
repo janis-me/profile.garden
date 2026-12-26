@@ -50,7 +50,7 @@ export function Hud({ game, stats, options }: { game: Game; stats: FrameStats; o
               <TouchControls player={game.player} />
             </>
           ) : null}
-          <PlotCard profiles={game.profiles} characters={game.characters} editor={game.editor} />
+          <PlotCard profiles={game.profiles} characters={game.characters} editor={game.editor} marks={game.marks} />
           {lookHint && !touch ? (
             <p className="sign look-hint">
               Click to look around <Kbd>R</Kbd> Skateboard <Kbd>G</Kbd> Hello <Kbd>M</Kbd> Map <Kbd>Esc</Kbd> Menu

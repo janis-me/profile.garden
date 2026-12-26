@@ -23,7 +23,7 @@ import {
 } from '@atcute/oauth-browser-client';
 
 /**
- * Granular permissions (atproto.com/specs/permission): write access to the game's own two collections, and two chat
+ * Granular permissions (atproto.com/specs/permission): write access to the game's own collections, and two chat
  * calls (may the player write to an account, and find or create that conversation) through the PDS proxy to Bluesky's
  * chat service. Reads need no
  * scope, they go to public endpoints. The `#` in the service id is escaped, as the spec requires inside a scope.
@@ -32,6 +32,8 @@ const SCOPE = [
   'atproto',
   'repo:garden.profile.plot',
   'repo:garden.profile.optOut',
+  'repo:garden.profile.like',
+  'repo:garden.profile.marker',
   'rpc:chat.bsky.convo.getConvoAvailability?aud=did:web:api.bsky.chat%23bsky_chat',
   'rpc:chat.bsky.convo.getConvoForMembers?aud=did:web:api.bsky.chat%23bsky_chat',
 ].join(' ');
@@ -116,7 +118,8 @@ export function restoreReturnQuery(): void {
 
 /**
  * The signed-in account: finishes a sign-in if the page is the OAuth redirect, else resumes a stored session.
- * Null if nobody is signed in or the session cannot be resumed.
+ * Null if nobody is signed in or the session cannot be resumed. Throws SessionEndedError when the game now needs other
+ * permissions than the player gave it.
  */
 export function restoreAccount(): Promise<Account | null> {
   // once per page: the redirect parameters can be used only once (StrictMode runs effects twice)
@@ -156,7 +159,7 @@ async function restore(): Promise<Account | null> {
   if (localStorage.getItem(SCOPE_KEY) !== SCOPE) {
     // granted for other permissions than the game asks for now: revoke it, and let the player sign in again
     await signOut(account(new OAuthUserAgent(stored)));
-    return null;
+    throw new SessionEndedError('The game can do more now and needs your permission for it. Please sign in again.');
   }
   try {
     // refreshes the access token if it expires within a minute, so a session the server ended shows as signed out
