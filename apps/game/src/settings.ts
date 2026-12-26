@@ -65,6 +65,8 @@ export interface Prefs {
   quality: Quality;
   /** A built-in gardener (avatar/gardeners.ts), or null for the account's own character where it has one. */
   character: string | null;
+  /** Off silences everything at once; the volume stays as it was. */
+  sound: boolean;
   /** Loudness of the sounds, 0 to 1. */
   volume: number;
   debug: DebugPrefs;
@@ -74,6 +76,7 @@ interface PrefsStore extends Prefs {
   setViewDistance(meters: number): void;
   setQuality(quality: Quality): void;
   setCharacter(character: string | null): void;
+  setSound(on: boolean): void;
   setVolume(volume: number): void;
   setDebug(flag: DebugFlag, on: boolean): void;
 }
@@ -88,6 +91,7 @@ const DEFAULT_PREFS: Prefs = {
   // phones and tablets: a weak GPU needs the low quality for 60 fps
   quality: isTouch() ? 'low' : 'high',
   character: null,
+  sound: true,
   volume: 0.6,
   debug: { stats: false, colliders: false },
 };
@@ -120,6 +124,7 @@ export const usePrefs = create<PrefsStore>()(
       setViewDistance: m => set({ viewDistance: clampView(m) }),
       setQuality: quality => set({ quality }),
       setCharacter: character => set({ character }),
+      setSound: sound => set({ sound }),
       setVolume: volume => set({ volume: clampVolume(volume) }),
       setDebug: (flag, on) => set(p => ({ debug: { ...p.debug, [flag]: on } })),
     }),
@@ -127,10 +132,11 @@ export const usePrefs = create<PrefsStore>()(
       name: PREFS_KEY,
       version: 1,
       storage: createJSONStorage(storage),
-      partialize: ({ viewDistance, quality, character, volume, debug }): Prefs => ({
+      partialize: ({ viewDistance, quality, character, sound, volume, debug }): Prefs => ({
         viewDistance,
         quality,
         character,
+        sound,
         volume,
         debug,
       }),
@@ -154,6 +160,9 @@ export function cleanPrefs(stored: unknown): Partial<Prefs> {
   }
   if (typeof s.character === 'string') {
     out.character = s.character;
+  }
+  if (typeof s.sound === 'boolean') {
+    out.sound = s.sound;
   }
   if (typeof s.volume === 'number' && Number.isFinite(s.volume)) {
     out.volume = clampVolume(s.volume);
