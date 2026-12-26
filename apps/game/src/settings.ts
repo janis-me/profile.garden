@@ -3,6 +3,7 @@
 // apply while the game runs.
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { isTouch } from './ui/touch.ts';
 
 /**
  * Startup options from the URL.
@@ -60,10 +61,12 @@ export type DebugFlag = keyof DebugPrefs;
 export interface Prefs {
   /** Meters to the farthest chunk; the fog closes in just before it. */
   viewDistance: number;
-  /** `low`: no shadows, no ambient occlusion, no grass, cheaper anti-aliasing (for weak GPUs). */
+  /** `low`: no shadows, no ambient occlusion, no glow, no grass, cheaper anti-aliasing (for weak GPUs). */
   quality: Quality;
   /** A built-in gardener (avatar/gardeners.ts), or null for the account's own character where it has one. */
   character: string | null;
+  /** Loudness of the sounds, 0 to 1. */
+  volume: number;
   debug: DebugPrefs;
 }
 
@@ -71,16 +74,21 @@ interface PrefsStore extends Prefs {
   setViewDistance(meters: number): void;
   setQuality(quality: Quality): void;
   setCharacter(character: string | null): void;
+  setVolume(volume: number): void;
   setDebug(flag: DebugFlag, on: boolean): void;
 }
 
 const clampView = (m: number): number =>
   Number.isFinite(m) ? Math.min(VIEW_DISTANCE.max, Math.max(VIEW_DISTANCE.min, Math.round(m))) : VIEW_DISTANCE.default;
 
+const clampVolume = (v: number): number => Math.min(1, Math.max(0, v));
+
 const DEFAULT_PREFS: Prefs = {
   viewDistance: VIEW_DISTANCE.default,
-  quality: 'high',
+  // phones and tablets: a weak GPU needs the low quality for 60 fps
+  quality: isTouch() ? 'low' : 'high',
   character: null,
+  volume: 0.6,
   debug: { stats: false, colliders: false },
 };
 
@@ -112,13 +120,20 @@ export const usePrefs = create<PrefsStore>()(
       setViewDistance: m => set({ viewDistance: clampView(m) }),
       setQuality: quality => set({ quality }),
       setCharacter: character => set({ character }),
+      setVolume: volume => set({ volume: clampVolume(volume) }),
       setDebug: (flag, on) => set(p => ({ debug: { ...p.debug, [flag]: on } })),
     }),
     {
       name: PREFS_KEY,
       version: 1,
       storage: createJSONStorage(storage),
-      partialize: ({ viewDistance, quality, character, debug }): Prefs => ({ viewDistance, quality, character, debug }),
+      partialize: ({ viewDistance, quality, character, volume, debug }): Prefs => ({
+        viewDistance,
+        quality,
+        character,
+        volume,
+        debug,
+      }),
       merge: (stored, current) => ({ ...current, ...cleanPrefs(stored) }),
     },
   ),
@@ -139,6 +154,9 @@ export function cleanPrefs(stored: unknown): Partial<Prefs> {
   }
   if (typeof s.character === 'string') {
     out.character = s.character;
+  }
+  if (typeof s.volume === 'number' && Number.isFinite(s.volume)) {
+    out.volume = clampVolume(s.volume);
   }
   if (typeof s.debug === 'object' && s.debug !== null) {
     const d = s.debug as Record<string, unknown>;

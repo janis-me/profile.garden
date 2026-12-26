@@ -1,59 +1,143 @@
 // Materials of the world's props. The terrain material is in ground/material.ts.
+import { SURFACE } from '@profile-garden/assets';
 import {
   attribute,
   Fn,
   float,
   floor,
+  If,
   mix,
   mod,
   modelWorldMatrix,
-  mx_cell_noise_float,
-  mx_noise_float,
-  mx_worley_noise_float,
+  normalFlat,
+  normalize,
+  normalLocal,
+  normalWorldGeometry,
+  positionGeometry,
   positionLocal,
   positionWorld,
-  smoothstep,
+  select,
+  transformNormalToView,
   varying,
   vec3,
   vec4,
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import { CUBES, type Grain, grain, patches } from '../look/pixels.ts';
+import { fallingWater, pondWater, streams } from '../look/water.ts';
 import { windOffset } from '../look/wind.ts';
 
 type V3 = THREE.Node<'vec3'>;
+type F = THREE.Node<'float'>;
 
-/** Leaf clusters per metre on a hedge's surface. */
-const LEAF_CLUSTERS = 7;
+/** Shadow and light of foliage: cool in the gaps, warm where the sun is. */
+const LEAF_SHADES = [vec3(0.42, 0.6, 0.62), vec3(1.7, 1.45, 0.95)] as const;
+/** Leaves are larger than the grain of everything else: cubes per metre. */
+const LEAF_CUBES = 8;
+
+const is = (kind: F, surface: number) => kind.sub(surface).abs().lessThan(0.5);
+const leafy = (kind: F) => is(kind, SURFACE.LEAVES).or(is(kind, SURFACE.TUFT));
+
+/** The cubes of a surface; the colour, the normal and the gaps all ask for them, so they are worked out once. */
+const grainOf = (kind: F, at: V3, normal: V3): Grain =>
+  grain(at, normal, select(leafy(kind), float(LEAF_CUBES), float(CUBES)).toVar());
 
 /**
- * Leaves on a flat-shaded surface, from world-space noise (no texture, so stretched spans stay even): clusters that
- * are bright in the middle and dark in the gaps, a little hue change per cluster, and fine speckle.
+ * The colour of a prop: its own, in the shades of its surface. `at` is the point at rest, so nothing swims in wind. The
+ * kinds only choose numbers for one look at the noise, which is cheaper than a branch with its own noise for each.
  */
-const leaves = Fn(([rgb, p]: [V3, V3]) => {
-  const q = p.mul(LEAF_CLUSTERS);
-  const gap = smoothstep(0.1, 0.75, mx_worley_noise_float(q));
-  const shade = mix(float(1.18), float(0.55), gap);
-  const hue = mx_cell_noise_float(floor(q));
-  const tinted = mix(rgb, rgb.mul(vec3(1.15, 1.08, 0.7)), hue.mul(0.5));
-  const speckle = mx_noise_float(p.mul(40)).mul(0.12).add(1);
-  return tinted.mul(shade).mul(speckle);
-});
+function surfaceColour(rgb: V3, kind: F, g: Grain, at: V3, normal: V3): V3 {
+  return Fn(() => {
+    const size = vec3(0.6).toVar();
+    const steps = float(5).toVar();
+    const ragged = float(0.6).toVar();
+    const dark = vec3(LEAF_SHADES[0]).toVar();
+    const light = vec3(LEAF_SHADES[1]).toVar();
+    If(is(kind, SURFACE.BARK), () => {
+      size.assign(vec3(0.16, 0.9, 0.16));
+      steps.assign(4);
+      ragged.assign(0.5);
+      dark.assign(vec3(0.68));
+      light.assign(vec3(1.25));
+    })
+      .ElseIf(is(kind, SURFACE.WOOD), () => {
+        size.assign(vec3(0.8, 0.14, 0.8));
+        steps.assign(3);
+        ragged.assign(0.4);
+        dark.assign(vec3(0.8));
+        light.assign(vec3(1.16));
+      })
+      .ElseIf(is(kind, SURFACE.STONE), () => {
+        size.assign(vec3(0.5));
+        steps.assign(4);
+        dark.assign(vec3(0.74, 0.76, 0.8));
+        light.assign(vec3(1.16, 1.13, 1.06));
+      });
+    const out = rgb.mul(mix(dark, light, patches(g, size, steps, ragged))).toVar();
+    If(leafy(kind), () => {
+      // the lower half of a crown is in its own shade
+      out.mulAssign(mix(0.6, 1.15, normal.y.mul(0.5).add(0.5)));
+    })
+      .ElseIf(is(kind, SURFACE.PLAIN), () => {
+        out.assign(rgb.mul(mix(1, g.random.x.mul(0.16).add(0.92), g.near)));
+      })
+      .ElseIf(is(kind, SURFACE.WATER), () => {
+        out.assign(pondWater(at));
+      })
+      .ElseIf(is(kind, SURFACE.FALL), () => {
+        out.assign(fallingWater(at));
+      });
+    return out;
+  })();
+}
+
+/** Where a surface has gaps: loose leaves (fewer with distance, until none is left) and the streams of a fountain. */
+const gapMask = (kind: F, g: Grain, at: V3) =>
+  Fn(() => {
+    const there = is(kind, SURFACE.TUFT)
+      .not()
+      .or(g.random.x.lessThan(g.near.mul(0.42)))
+      .toVar();
+    If(is(kind, SURFACE.FALL), () => {
+      there.assign(streams(at).greaterThan(0));
+    });
+    return there;
+  })();
+
+/** Round bodies of leaves are lit by their own normals, bent a little per leaf; everything else face by face. */
+const propNormal = (kind: F, g: Grain, normal: V3): V3 =>
+  select(leafy(kind), transformNormalToView(normalize(normal.add(g.random.sub(0.5).mul(g.near.mul(0.7))))), normalFlat);
+
+/** The same look for a single thing that stands still in the world: one colour, one surface. */
+export function surfaceMaterial(colour: string, surface: keyof typeof SURFACE): THREE.Material {
+  const material = new THREE.MeshLambertNodeMaterial();
+  const c = new THREE.Color(colour);
+  const at = positionWorld;
+  material.normalNode = normalFlat;
+  const kind = float(SURFACE[surface]);
+  const g = grainOf(kind, at, normalWorldGeometry);
+  material.colorNode = vec4(surfaceColour(vec3(c.r, c.g, c.b), kind, g, at, normalWorldGeometry), 1);
+  return material;
+}
 
 /**
  * Props: flat-shaded vertex colours, one material for every stamped asset. The colour's alpha is the vertex's
- * `surfaceByte` (packages/assets template.ts): the sway weight in the upper 7 bits, which moves it in the wind, and
- * the leafy flag in bit 0. Chunk meshes are only translated, so a world-space offset is also a local one.
+ * `surfaceByte` (packages/assets template.ts): the sway weight, which moves it in the wind, and the kind of surface.
+ * Chunk meshes are only translated, so a world-space offset is also a local one.
  */
 export function createPropMaterial(): THREE.Material {
   const material = new THREE.MeshLambertNodeMaterial();
-  material.flatShading = true;
   const color = attribute('color', 'vec4');
   const byte = color.a.mul(255).round();
-  // decoded per vertex: the byte itself would be interpolated across a triangle whose corners sway differently,
-  // and its low bit would flip; the flag is the same on every corner of a part, so it interpolates to itself
-  const leafy = varying(mod(byte, 2));
-  const sway = floor(byte.div(2)).div(127);
-  material.colorNode = vec4(mix(color.rgb, leaves(color.rgb, positionWorld), leafy), 1);
+  // decoded per vertex: the byte itself would be interpolated across a triangle whose corners sway differently; the
+  // kind is the same on every corner of a part, so it interpolates to itself
+  const kind = varying(mod(byte, 16));
+  const sway = floor(byte.div(16)).div(15);
+  const rest = varying(modelWorldMatrix.mul(vec4(positionGeometry, 1)).xyz);
+  const g = grainOf(kind, rest, normalLocal);
+  material.colorNode = vec4(surfaceColour(color.rgb, kind, g, rest, normalLocal), 1);
+  material.normalNode = propNormal(kind, g, normalLocal);
+  material.maskNode = gapMask(kind, g, rest);
   const world = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz;
   material.positionNode = positionLocal.add(windOffset(world, sway));
   return material;

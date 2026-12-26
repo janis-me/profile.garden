@@ -8,6 +8,7 @@
 @import url("./app/hud.css");
 @import url("./app/windows/windows.css");
 @import url("./plot/plot.css");
+@import url("./map/map.css");
 
 @layer reset {
   *,
@@ -22,14 +23,25 @@
     margin: 0;
     height: 100%;
     overflow: hidden;
+    overscroll-behavior: none;
   }
 
+  /* a game, not a page: a long press or a double tap must not select or zoom */
   body {
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
     background: var(--color-backdrop);
   }
 
   button,
   input {
     font: inherit;
+  }
+
+  input {
+    user-select: auto;
+    -webkit-user-select: auto;
   }
 }

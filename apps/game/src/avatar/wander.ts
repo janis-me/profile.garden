@@ -1,9 +1,9 @@
 // What a character does at home: it stands about, strolls to another place in its plot, and greets a visitor who comes
 // close, with two small jumps, then keeps an eye on them until they leave.
-import type { Pose } from './gait.ts';
-import type { Point } from './plotGround.ts';
+import { type Pose, standing } from './gait.ts';
+import type { Point } from './ground.ts';
 
-/** The ground a character lives on (plotGround.ts). */
+/** The ground a character lives on (ground.ts). */
 export interface Home {
   at(u: number, v: number): Point;
   free(p: Point): boolean;
@@ -31,12 +31,16 @@ export class Wanderer {
   public yaw: number;
   /** Greeting or watching a visitor. */
   public greeting: boolean = false;
-  public readonly pose: Pose = { speed: 0, climb: 0, grounded: true };
+  /** How often it has greeted someone. */
+  public greetings = 0;
+  public readonly pose: Pose = standing();
   private readonly home: Home;
   private readonly random: () => number;
   private goal: Point | null = null;
   private rest: number;
   private hops = 0;
+  /** The visitor's greetings it has seen. */
+  private heard: number | null = null;
 
   private constructor(home: Home, random: () => number, start: Point) {
     this.home = home;
@@ -58,16 +62,21 @@ export class Wanderer {
     return null;
   }
 
-  public update(dt: number, visitor: Point): void {
+  /** `called`: how often the visitor has greeted so far; it is answered from nearby. */
+  public update(dt: number, visitor: Point, called = 0): void {
     const away = Math.hypot(visitor.x - this.x, visitor.z - this.z);
     if (!this.greeting && away < GREET) {
       this.greeting = true;
       this.goal = null;
-      this.hops = HOPS;
+      this.greet();
     } else if (this.greeting && away > FORGET) {
       this.greeting = false;
       this.rest = REST.min;
     }
+    if (this.greeting && this.heard !== null && called > this.heard) {
+      this.greet();
+    }
+    this.heard = called;
     this.pose.speed = 0;
     if (this.greeting) {
       this.turn(dt, visitor);
@@ -80,6 +89,11 @@ export class Wanderer {
       }
     }
     this.jump(dt);
+  }
+
+  private greet(): void {
+    this.greetings++;
+    this.hops = HOPS;
   }
 
   private choose(): void {

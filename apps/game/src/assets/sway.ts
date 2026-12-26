@@ -1,3 +1,3 @@
-/** userData keys the baker reads on a mesh or any of its ancestors inside a part (set by `<Sway>` and `<Leafy>`). */
+/** userData keys the baker reads on a mesh or any of its ancestors inside a part (set by `<Sway>` and `<Surface>`). */
 export const SWAY_KEY = 'sway';
-export const LEAFY_KEY = 'leafy';
+export const SURFACE_KEY = 'surface';

@@ -7,6 +7,7 @@ import type { IconName } from '../ui/icons.ts';
 import { Hint, Kbd, Message, Panel, Row, Section } from '../ui/Panel.tsx';
 import { Swatch } from '../ui/Swatch.tsx';
 import { Tile, Tiles } from '../ui/Tile.tsx';
+import { useTouch } from '../ui/touch.ts';
 import {
   DECORATIONS,
   type Decoration,
@@ -366,21 +367,21 @@ function Decorations({
           editor={editor}
           action={A.turnLeft}
           icon="turnLeft"
-          label="Turn left (Q)"
+          label="Turn left (Shift+R)"
           off={!(placing || selected)}
         />
         <IconButton
           editor={editor}
           action={A.turnRight}
           icon="turnRight"
-          label="Turn right (E)"
+          label="Turn right (R)"
           off={!(placing || selected)}
         />
         <IconButton
           editor={editor}
           action={A.remove}
           icon="trash"
-          label="Remove (Delete)"
+          label="Remove (F)"
           off={!selected}
           variant="danger"
         />
@@ -390,15 +391,22 @@ function Decorations({
 }
 
 function ToolHint({ placing, full }: { placing: boolean; full: boolean }): ReactNode {
+  const touch = useTouch();
   if (full) {
     return <Hint>The plot is full. Remove an item to add another.</Hint>;
   }
   if (placing) {
     return (
       <Hint>
-        Click a free cell to place. <Kbd>Q</Kbd> <Kbd>E</Kbd> turn, <Kbd>Esc</Kbd> stops.
+        {touch ? (
+          'Tap a free cell to place it.'
+        ) : (
+          <>
+            <Kbd>E</Kbd> or a click places, <Kbd>R</Kbd> turns, <Kbd>B</Kbd> stops.
+          </>
+        )}
       </Hint>
     );
   }
-  return <Hint>Pick a decoration. Click an item to select it, drag it to move it.</Hint>;
+  return <Hint>Pick a decoration. Select an item in the garden, or drag it to move it.</Hint>;
 }

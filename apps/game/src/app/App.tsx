@@ -6,20 +6,27 @@ import * as THREE from 'three/webgpu';
 import { TemplateBaker } from '../assets/TemplateBaker.tsx';
 import { Residents } from '../avatar/Residents.tsx';
 import { usePlayerFigure } from '../avatar/usePlayerFigure.ts';
+import { Visitors } from '../avatar/Visitors.tsx';
+import { Wings } from '../life/Wings.tsx';
 import { Atmosphere } from '../look/Atmosphere.tsx';
 import { createRenderPipeline, type PostOptions } from '../look/postprocessing.ts';
+import { MapCamera } from '../map/MapCamera.tsx';
 import { FlyCamera } from '../player/FlyCamera.tsx';
 import { GameCamera } from '../player/GameCamera.tsx';
 import { MOVE_KEYS } from '../player/keys.ts';
 import { MouseLook } from '../player/MouseLook.tsx';
+import { Playground } from '../playground/Playground.tsx';
 import { EditMode } from '../plot/EditMode.tsx';
 import { PlotFocus } from '../plot/PlotFocus.tsx';
 import { useStore } from '../plot/store.ts';
 import { type UrlOptions, usePrefs, VIEW_DISTANCE } from '../settings.ts';
+import { Soundscape } from '../sound/Soundscape.tsx';
+import { RINGS } from '../world/lod.ts';
 import { World } from '../world/World.tsx';
 import { Hud } from './Hud.tsx';
 import { LoadingScreen } from './LoadingScreen.tsx';
 import type { Game } from './load.ts';
+import { Resolution } from './Resolution.tsx';
 import { createFrameStats, type FrameStats } from './stats.ts';
 import { useUi } from './ui.ts';
 import { useGame } from './useGame.ts';
@@ -43,7 +50,7 @@ export function App({ options }: { options: UrlOptions }) {
 
   const view = usePrefs(s => s.viewDistance);
   const high = usePrefs(s => s.quality === 'high');
-  const post = useMemo<PostOptions>(() => ({ ao: high, smaa: high }), [high]);
+  const post = useMemo<PostOptions>(() => ({ ao: high, bloom: high, smaa: high }), [high]);
   const createRenderer = useCallback(
     async (props: object) => {
       const renderer = new THREE.WebGPURenderer({
@@ -68,6 +75,7 @@ export function App({ options }: { options: UrlOptions }) {
         <FarPlane viewDistance={view} />
         <Atmosphere viewDistance={view} shadows={high} />
         <RenderLoop stats={stats} post={post} />
+        {state.phase === 'ready' && <Resolution />}
         {templates === null && <TemplateBaker onBaked={setTemplates} />}
         {state.phase === 'ready' && <Scene game={state.game} />}
       </Canvas>
@@ -78,21 +86,33 @@ export function App({ options }: { options: UrlOptions }) {
 }
 
 function Scene({ game }: { game: Game }) {
-  const grass = usePrefs(s => s.quality === 'high');
+  const quality = usePrefs(s => s.quality);
   const view = usePrefs(s => s.viewDistance);
   useEffect(() => game.manager.setViewDistance(view), [game, view]);
+  useEffect(() => game.manager.setRings(RINGS[quality]), [game, quality]);
   // in edit mode the editor owns the plot, and the free camera uses the card's keys to fly
   const editing = useStore(game.editor.store, s => s.phase !== 'off');
   const walking = useUi(s => s.camera === 'walk');
   return (
     <>
-      <World manager={game.manager} cover={game.cover} grass={grass} profiles={game.profiles} player={game.player} />
+      <World
+        manager={game.manager}
+        cover={game.cover}
+        grass={quality === 'high'}
+        profiles={game.profiles}
+        player={game.player}
+      />
       <Residents game={game} />
+      <Visitors game={game} />
+      <Playground game={game} />
+      <Wings player={game.player} ground={game.manager} />
+      <Soundscape game={game} />
       <GameCamera />
+      <MapCamera player={game.player} />
       <KeyboardControls map={MOVE_KEYS}>
         <Controller game={game} />
       </KeyboardControls>
-      {editing || !walking ? null : <PlotFocus manager={game.manager} profiles={game.profiles} player={game.player} />}
+      {editing || !walking ? null : <PlotFocus {...game} />}
     </>
   );
 }
@@ -120,7 +140,7 @@ function Controller({ game }: { game: Game }) {
     <>
       <MouseLook />
       {camera === 'fly' ? (
-        <FlyCamera player={game.player} />
+        <FlyCamera player={game.player} bounds={game.snapshot.manifest.bounds} />
       ) : (
         <Suspense fallback={null}>
           <Walker

@@ -2,12 +2,13 @@
 // base and overlay shares into one weight per ground material, keep the two strongest, and blend those two by their
 // texture heights, so stones show through dirt instead of cross-fading. Textures are sampled in world space (no seams
 // between chunks); steep faces add a side projection. Normals come from the textures' normal maps.
-import { RENDER_CHUNK } from '@profile-garden/core';
+import { RENDER_CHUNK, WATER_LEVEL } from '@profile-garden/core';
 import { GROUND } from '@profile-garden/worldgen';
 import * as Comlink from 'comlink';
 import {
   abs,
   attribute,
+  cameraPosition,
   clamp,
   dot,
   Fn,
@@ -16,6 +17,7 @@ import {
   If,
   int,
   ivec2,
+  length,
   max,
   mix,
   mx_noise_float,
@@ -35,6 +37,7 @@ import {
   vec4,
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import { DEEP, underWater } from '../../look/water.ts';
 import type { ControlSlot } from './control.ts';
 import { GROUND_LOOK, type GroundLook, groundFiles } from './look.ts';
 import type { GroundTextureApi } from './textures.worker.ts';
@@ -207,8 +210,19 @@ export function createTerrainMaterial(textures: GroundTextures, control: THREE.D
 
   const material = new THREE.MeshStandardNodeMaterial();
   material.metalness = 0;
-  material.colorNode = vec4(albedo, 1);
-  material.normalNode = transformNormalToView(normal);
-  material.roughnessNode = mix(roughness.element(int(id1)), roughness.element(int(id2)), share);
+  const depth = float(WATER_LEVEL).sub(positionWorld.y);
+  const slope = length(geometryNormal.xz).div(max(geometryNormal.y, 0.1));
+  material.colorNode = Fn(() => {
+    const colour = albedo.toVar();
+    // most ground is far from any water and skips all of this
+    If(depth.greaterThan(-0.5), () => {
+      colour.assign(underWater(colour, positionWorld.xz, depth, slope, cameraPosition.sub(positionWorld).length()));
+    });
+    return vec4(colour, 1);
+  })();
+  // deep ground ends up like the seabed (look/water.ts), so chunks of the two materials meet without a line
+  const deep = smoothstep(1, DEEP * 0.8, depth);
+  material.normalNode = transformNormalToView(normalize(mix(normal, vec3(0, 1, 0), deep)));
+  material.roughnessNode = mix(mix(roughness.element(int(id1)), roughness.element(int(id2)), share), 1, deep);
   return material;
 }

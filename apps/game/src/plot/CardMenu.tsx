@@ -6,6 +6,7 @@
 // also a button, for touch screens and a free cursor. The card's size follows its page with a short animation.
 import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { inputBlocked, look, useUi } from '../app/ui.ts';
+import { KEYS } from '../player/keys.ts';
 import { Icon } from '../ui/Icon.tsx';
 import type { MenuItem, MenuPage } from './menu.ts';
 
@@ -15,20 +16,40 @@ const MORPH_EASING = 'cubic-bezier(0.2, 0.9, 0.3, 1)';
 /** How long a row shows that its key was pressed (ms); matches `menu-row-refused` in plot.css. */
 const PRESS_MS = 200;
 
-const BACK: Pick<MenuItem, 'id' | 'key' | 'label'> = { id: 'back', key: 'KeyB', label: 'Back' };
+/** Lists with more rows than this stand in two columns where there is room, so all of them are in view. */
+const LONG = 5;
+
+const BACK: Pick<MenuItem, 'id' | 'key' | 'label' | 'symbol'> = {
+  id: 'back',
+  key: KEYS.back,
+  label: 'Back',
+  symbol: 'back',
+};
 
 /** What a key cap shows for a `KeyboardEvent.code`. */
 function keyLabel(code: string): string {
   return code.replace(/^Key|^Digit/, '').replace('Escape', 'Esc');
 }
 
-export function CardMenu({ page, live, head }: { page: MenuPage; live: boolean; head: ReactNode }) {
+export function CardMenu({
+  page,
+  live,
+  head,
+  blocked = inputBlocked,
+}: {
+  page: MenuPage;
+  live: boolean;
+  head?: ReactNode;
+  /** Whether keys are for something else now. */
+  blocked?: () => boolean;
+}) {
   const body = useRef<HTMLDivElement>(null);
   const [pressed, setPressed] = useState<{ id: string; refused: boolean } | null>(null);
   useMorph(body, `${page.id}:${page.items.length}:${page.loading ?? ''}`);
 
   const back = page.back;
-  const rows: MenuItem[] = back ? [...page.items, { ...BACK, run: back }] : [...page.items];
+  const backRow: MenuItem | null = back ? { ...BACK, run: back } : null;
+  const rows: MenuItem[] = backRow ? [...page.items, backRow] : [...page.items];
 
   const press = useCallback((item: MenuItem) => {
     setPressed({ id: item.id, refused: item.disabled === true });
@@ -60,7 +81,7 @@ export function CardMenu({ page, live, head }: { page: MenuPage; live: boolean; 
       return;
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || inputBlocked()) {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || blocked()) {
         return;
       }
       const item = rows.find(r => r.key === e.code);
@@ -81,6 +102,7 @@ export function CardMenu({ page, live, head }: { page: MenuPage; live: boolean; 
     return () => window.removeEventListener('keydown', onKey, { capture: true });
   });
 
+  const shows = (item: MenuItem) => (pressed?.id === item.id ? pressedAs(pressed.refused) : undefined);
   return (
     <div ref={body} className="plot-card__body">
       {head}
@@ -89,18 +111,19 @@ export function CardMenu({ page, live, head }: { page: MenuPage; live: boolean; 
           {page.title}
         </p>
       ) : null}
-      <ul key={page.id} className="menu-rows">
-        {rows.map(item => (
-          <li key={item.id} className={item.id === BACK.id ? 'menu-rows__back' : undefined}>
-            <Row
-              item={item}
-              pressed={pressed?.id === item.id ? pressedAs(pressed.refused) : undefined}
-              onPress={press}
-            />
+      <ul key={page.id} className="menu-rows" data-long={page.items.length > LONG}>
+        {page.items.map(item => (
+          <li key={item.id}>
+            <Row item={item} pressed={shows(item)} onPress={press} />
           </li>
         ))}
       </ul>
       {page.loading ? <p className="menu-loading">{page.loading}</p> : null}
+      {backRow ? (
+        <div className="menu-back">
+          <Row item={backRow} pressed={shows(backRow)} onPress={press} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -129,6 +152,11 @@ function Row({
       <span className="menu-row__key" aria-hidden={item.key === undefined}>
         {item.key ? keyLabel(item.key) : null}
       </span>
+      {item.symbol ? (
+        <span className="menu-row__symbol">
+          <Icon name={item.symbol} />
+        </span>
+      ) : null}
       {item.icon ? (
         <span className="menu-row__icon" aria-hidden="true">
           {item.icon}

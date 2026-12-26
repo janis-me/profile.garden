@@ -1,12 +1,13 @@
 // Garden props of the plots (worldgen features/gardens.ts): flowers, flower and vegetable rows, a table, a birdbath.
 // They are small and many, so they stay cheap: octahedra for blooms, a plain strip for rows at mid detail, and nothing
 // far away.
-import { type AssetProps, Block, Body, Disc, Frustum, Paint, Post, Span, Sway } from './parts.tsx';
+import { type AssetProps, Blob, Block, Body, Disc, Frustum, Paint, Post, Span, Surface, Sway } from './parts.tsx';
 
 /** Flower colours, by variant. */
 const BLOOMS = ['#d8413c', '#f0c53a', '#f2eee4', '#8a5cc8'];
 const STEM = '#4f7a32';
 const LEAVES = '#5a8a3a';
+const OUTER_LEAVES = '#6f9a4c';
 const VEGETABLES = ['#7fa56a', '#9cc24a', '#4f8a34'];
 const STAKE = '#8a6a44';
 const WOOD = '#9a7448';
@@ -51,7 +52,9 @@ export function Flowers({ detail, variant }: AssetProps) {
   ];
   return (
     <Body>
-      <Gem at={[0, 0.12, 0]} radii={[0.3, 0.14, 0.3]} color={LEAVES} />
+      <Surface of="LEAVES">
+        <Gem at={[0, 0.12, 0]} radii={[0.3, 0.14, 0.3]} color={LEAVES} />
+      </Surface>
       <Sway amount={0.4}>
         {stems.map(([x, y, z]) => (
           <group key={`${x},${z}`}>
@@ -80,7 +83,9 @@ export function FlowerRow({ detail, variant }: AssetProps) {
   }
   return (
     <Post>
-      <Gem at={[0, 0.14, 0]} radii={[0.22, 0.15, 0.2]} color={LEAVES} />
+      <Surface of="LEAVES">
+        <Gem at={[0, 0.14, 0]} radii={[0.22, 0.15, 0.2]} color={LEAVES} />
+      </Surface>
       <Sway amount={0.4}>
         <Gem at={[0.08, 0.34, 0.06]} radii={[0.07, 0.05, 0.07]} color={bloom} />
         <Gem at={[-0.07, 0.3, -0.08]} radii={[0.07, 0.05, 0.07]} color={bloom} />
@@ -115,7 +120,11 @@ export function VegRow({ detail, variant }: AssetProps) {
   }
   return (
     <Post>
-      <Gem at={[0, 0.14, 0]} radii={variant === 0 ? [0.22, 0.17, 0.22] : [0.18, 0.1, 0.18]} color={color} />
+      <Surface of="LEAVES">
+        {/* a head in a collar of open leaves */}
+        <Blob at={[0, 0.13, 0]} radii={variant === 0 ? [0.17, 0.16, 0.17] : [0.13, 0.12, 0.13]} color={color} round />
+        <Frustum y0={0} y1={0.13} r0={0.06} r1={variant === 0 ? 0.3 : 0.24} sides={7} color={OUTER_LEAVES} />
+      </Surface>
     </Post>
   );
 }
@@ -134,14 +143,18 @@ export function Table({ detail, variant }: AssetProps) {
   }
   return (
     <Body>
-      <Block from={[-0.55, 0.72, -0.55]} to={[0.55, 0.78, 0.55]} color={WOOD} />
-      <Block from={[-0.05, 0, -0.05]} to={[0.05, 0.72, 0.05]} color={IRON} />
+      <Surface of="WOOD">
+        <Block from={[-0.6, 0.62, -0.6]} to={[0.6, 0.68, 0.6]} color={WOOD} />
+      </Surface>
+      <Block from={[-0.05, 0, -0.05]} to={[0.05, 0.62, 0.05]} color={IRON} />
       {detail === 0 &&
         [-1, 1].map(side => (
           <group key={side}>
-            <Block from={[side * 0.85 - 0.22, 0.42, -0.22]} to={[side * 0.85 + 0.22, 0.47, 0.22]} color={WOOD} />
-            <Block from={[side * 1.07 - 0.03, 0.47, -0.22]} to={[side * 1.07 + 0.03, 0.95, 0.22]} color={WOOD} />
-            <Block from={[side * 0.85 - 0.03, 0, -0.03]} to={[side * 0.85 + 0.03, 0.42, 0.03]} color={IRON} />
+            <Surface of="WOOD">
+              <Block from={[side * 0.95 - 0.28, 0.36, -0.32]} to={[side * 0.95 + 0.28, 0.41, 0.32]} color={WOOD} />
+              <Block from={[side * 1.23 - 0.03, 0.41, -0.32]} to={[side * 1.23 + 0.03, 0.85, 0.32]} color={WOOD} />
+            </Surface>
+            <Block from={[side * 0.95 - 0.03, 0, -0.03]} to={[side * 0.95 + 0.03, 0.36, 0.03]} color={IRON} />
           </group>
         ))}
       {shade}
@@ -155,10 +168,14 @@ export function Birdbath({ detail }: AssetProps) {
   }
   return (
     <Body>
-      <Frustum y0={0} y1={0.12} r0={0.3} r1={0.28} sides={6} color={STONE} />
-      <Frustum y0={0.12} y1={0.8} r0={0.12} r1={0.1} sides={6} color={STONE} />
-      <Frustum y0={0.8} y1={0.98} r0={0.25} r1={0.45} sides={8} color={STONE} />
-      <Disc y={0.97} radius={0.38} sides={8} color={WATER} />
+      <Surface of="STONE">
+        <Frustum y0={0} y1={0.12} r0={0.3} r1={0.28} sides={6} color={STONE} />
+        <Frustum y0={0.12} y1={0.62} r0={0.12} r1={0.1} sides={6} color={STONE} />
+        <Frustum y0={0.62} y1={0.8} r0={0.25} r1={0.45} sides={8} color={STONE} />
+      </Surface>
+      <Surface of="WATER">
+        <Disc y={0.79} radius={0.38} sides={8} color={WATER} />
+      </Surface>
     </Body>
   );
 }

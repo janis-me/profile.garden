@@ -2,14 +2,11 @@
 import type { PlotAnchor } from '@profile-garden/assets';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type * as THREE from 'three/webgpu';
 import type { Game } from '../app/load.ts';
 import { useStore } from '../plot/store.ts';
-import { Avatar } from './Avatar.tsx';
-import { Bubble } from './Bubble.tsx';
 import type { Figure } from './FigureStore.ts';
-import { PlotGround } from './plotGround.ts';
-import { Wanderer } from './wander.ts';
+import { Ground } from './ground.ts';
+import { Stroller } from './Stroller.tsx';
 
 /** Residents appear within this distance (m) and stay until LEAVE; the chunks there are in full detail. */
 const APPEAR = 60;
@@ -56,38 +53,9 @@ function Resident({ game, anchor }: { game: Game; anchor: PlotAnchor }) {
       current = false;
     };
   }, [game, anchor.did]);
-  return figure && <AtHome game={game} anchor={anchor} figure={figure} />;
-}
-
-function AtHome({ game, anchor, figure }: { game: Game; anchor: PlotAnchor; figure: Figure }) {
-  const { manager, player, snapshot } = game;
-  const group = useRef<THREE.Group>(null);
-  const [greeting, setGreeting] = useState(false);
-  const ground = useMemo(() => new PlotGround(manager, snapshot.manifest.seed, anchor), [manager, snapshot, anchor]);
-  const wanderer = useMemo(() => Wanderer.at(ground), [ground]);
-  const pose = useRef(wanderer?.pose ?? { speed: 0, climb: 0, grounded: true });
-  useFrame((_, delta) => {
-    const g = group.current;
-    if (!(g && wanderer)) {
-      return;
-    }
-    wanderer.update(Math.min(delta, 0.1), player);
-    pose.current = wanderer.pose;
-    const y = ground.height(wanderer);
-    g.visible = y !== null;
-    g.position.set(wanderer.x, (y ?? 0) + wanderer.air, wanderer.z);
-    g.rotation.y = wanderer.yaw;
-    if (wanderer.greeting !== greeting) {
-      setGreeting(wanderer.greeting);
-    }
-  });
-  if (!wanderer) {
-    return null;
-  }
-  return (
-    <group ref={group} visible={false}>
-      <Avatar figure={figure} pose={pose} />
-      <Bubble shown={greeting} height={figure.height} />
-    </group>
+  const ground = useMemo(
+    () => Ground.plot(game.manager, game.snapshot.manifest.seed, anchor),
+    [game.manager, game.snapshot, anchor],
   );
+  return figure && <Stroller game={game} ground={ground} figure={figure} did={anchor.did} />;
 }

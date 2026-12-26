@@ -26,6 +26,7 @@ describe('window stack', () => {
         ['hub', 'account'],
       ],
       [besideHub('map'), ['map']],
+      [toggleWindow(['hub', 'settings'], 'map'), ['map']],
       [['character'], ['character']],
     ];
     for (const [stack, shown] of cases) {

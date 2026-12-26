@@ -9,16 +9,16 @@ them and fetches live profile data from the public AppView. No backend in v1; on
 The bake is a chain of layers. Each reads only the outputs (contracts) of earlier layers, so any layer can be replaced
 without touching the others. Only placement knows about density and world size; the game sees only the snapshot.
 
-| Layer       | Contract                                       | Current method                                                   |
-| ----------- | ---------------------------------------------- | ---------------------------------------------------------------- |
-| Source      | A: accounts, follow edges with day             | HF dataset `artaquest/bluesky-follow-graph`                      |
-| Eligibility | A': node ids that get a plot                   | activity and edge thresholds, exclusion list                     |
-| Similarity  | B: vectors, cosine = alike                     | two-sided TF-IDF SVD of the follow graph                         |
-| Grouping    | C: nested groups region > city > neighbourhood | Leiden on a 15-NN graph, levels aggregated bottom-up             |
-| Arrangement | D: 2D points, unitless                         | openTSNE on the kNN graph                                        |
-| Placement   | E: one lattice cell per account, landforms     | global scale, planned empty space and spawn, per-block LAP       |
-| Naming      | L: names and keywords per group                | anchor-account cards, named by an LLM agent, reviewed by a human |
-| Bake        | F: snapshot (manifest, chunk files, labels)    | TypeScript, uses worldgen for baked heights                      |
+| Layer       | Contract                                       | Current method                                                  |
+| ----------- | ---------------------------------------------- | --------------------------------------------------------------- |
+| Source      | A: accounts, follow edges with day             | HF dataset `artaquest/bluesky-follow-graph`                     |
+| Eligibility | A': node ids that get a plot                   | activity and edge thresholds, then consent                      |
+| Similarity  | B: vectors, cosine = alike                     | two-sided TF-IDF SVD of the follow graph                        |
+| Grouping    | C: nested groups region > city > neighbourhood | Leiden on a 15-NN graph, top down, cut along the arrangement    |
+| Arrangement | D: 2D points, unitless                         | openTSNE on the kNN graph                                       |
+| Placement   | E: one lattice cell per account, landforms     | regions moved apart, planned empty space and spawn, block LAP   |
+| Naming      | L: name, tags and description per group        | anchor-account cards, named by an LLM agent, kept across builds |
+| Bake        | F: snapshot (manifest, chunk files, labels)    | TypeScript, uses worldgen for baked heights                     |
 
 Contracts B to E are arrays aligned with the eligible set. Each file stores the node ids of its rows, and loading
 checks them, so a layer that reorders or drops rows fails instead of mixing up accounts. A build made only from the
@@ -32,37 +32,47 @@ snapshot schema lives in `@profile-garden/core` (`src/snapshot.ts`) and contains
   "active" means "created a follow recently".
 - The Jetstream v2 archive is not used for the graph: follows touch almost every archive segment (about 2.2 TB at a
   quota of about 170 GB per day). Jetstream live (keyless) is the planned freshness source.
-- Eligibility v1: a follow created within 90 days of the crawl, at least 50 follows plus followers, at most 10,000
-  follows. This gives 2.43M accounts. Deliberately strict; widen it once activity data from Jetstream exists.
+- Eligibility: a follow created within 120 days of the crawl and at least 50 follows plus followers, or at least 1,000
+  followers and a follow within a year; at most 10,000 follows. This gives 2.72M candidates, of which 2.29M have a
+  plot after consent. Widen it once activity data from Jetstream exists.
 - Plots carry only a DID. The game loads handle, display name, avatar (as an HTML overlay; `cdn.bsky.app` sends no
   CORS headers) and labels for the nearest plots from the public AppView (`getProfiles`, 25 per call, throttled and
   cached). Each player's requests count against their own IP, so no backend is needed in v1. Search resolves a handle
   to a DID (`resolveHandle`) and finds the plot in a static DID index.
-- Consent: deleted, deactivated and `!no-unauthenticated` accounts render without name or avatar, live. Open: the
-  snapshot still lists their DID and position; a bake-time exclusion (for example from a Jetstream consumer that
-  collects these labels) would remove them entirely. The `consent` step in `packages/map` does this with one bulk
-  AppView pass and also excludes accounts that block the project account (the v1 opt-out). Never publish post text.
-  No other moderation: every eligible account is shown.
+- Consent: accounts that are deleted, deactivated, `!no-unauthenticated` or opted out get no plot. The `profiles` step
+  reads every candidate once (about 3 hours, resumable), and `consent` drops them before anything is computed, so the
+  snapshot does not have them. The game checks the same live, for changes after the build. Opting out is a
+  `garden.profile.optOut` record in the account's own repo, written in the account window; blocking a project account
+  is prepared (`project_did`), but there is no such account yet. Never publish post text. No other moderation: every
+  eligible account is shown.
 - Bake-time profile data for naming (anchor handles, sample bios) comes from the same AppView endpoint.
 
 ## Map bake at full scale
 
-Measured on 2.43M accounts, one machine (32 threads, 30 GB RAM, CPU only): about one hour end to end.
+Build `2026-12`, measured on one machine (32 threads, 30 GB RAM, CPU only): 2.72M candidates, 2.29M plots. The profile
+download takes about 3 hours, everything else about one hour. The `report` step measures how good a build is, with the
+same numbers for every build: of the 15 most similar accounts 64 % live within 200 m and 79 % within 500 m.
 
-- Grouping: resolutions 20 / 5 / 0.5 give 591 neighbourhoods (median 3.6k accounts), 245 cities and 84 regions.
-  Choose resolutions with a resolution scan and several seeds, not by eye. Neighbourhood borders are partly arbitrary
-  (seed-to-seed ARI 0.56); accepted, because plot positions do not depend on them.
+- Grouping: from the top down with a minimum and a maximum size per level, then cut along the arrangement, so a group is
+  one area of the map. 46 regions, 247 cities and 846 neighbourhoods (median 2.5k accounts, at least 820).
+  Neighbourhood borders are partly arbitrary; accepted, because plot positions do not depend on them.
 - Placement: 16 m plots, occupancy 0.9: most of the empty land is whole empty blocks spread evenly, the rest single
-  empty cells, and a spawn green near the middle on a border between cities (landforms). The world is about 44 x 43 km
-  (world spec 2). 56 % of each account's 10 nearest neighbours in the arrangement stay among its 10 nearest plots.
+  empty cells, and a spawn green near the middle on a border between cities (landforms). Regions are cut into 67
+  territories that are moved apart, and the bake turns the gaps into country, rivers and sounds of the sea. The world
+  is about 51 x 50 km. 57 % of each account's 10 nearest neighbours in the arrangement stay among its 10 nearest plots.
 - Naming: groups are described by anchor accounts (accounts the members follow, scored with c-TF-IDF, with reach),
-  not by their most famous members. Topics come from Bluesky's own interest categories. A Claude Code agent on Haiku
-  writes names from the cards; the owner reviews them; corrections live in an overrides file.
-- Each step writes `<step>.json` with its parameters and metrics. Manual changes to data are not allowed in a release
+  not by their most famous members. An LLM agent writes a name, one to four tags and one sentence per group from the
+  cards. The answers are checked and kept in `packages/map/names.json` with the anchors of the group, so in the next
+  build a group that shares half of them keeps its name; the owner reviews them there.
+  Tags name interests, languages, places and
+  professions. They never state anything sensitive about the people in a group (political side, sexuality, religion,
+  health); adult groups are only "after dark", and carry `adult: true`
+  in contract L and in the snapshot, so the game can treat them differently later (nothing uses it yet). A group that is the only one in its parent shares the parent's name.
+- Each step writes `<step>.json` with a key (its parameters, its code and its inputs) and its metrics. A run skips steps
+  whose key still fits, so a stopped or failed build continues where it was. Manual changes to data are not allowed in a release
   build.
-- Bake (TypeScript): about 9 s for 2.43M plots, 23k chunk files and 4,096 DID index shards, 275 MB of JSON before
-  compression. Cities with at least 300 plots get their own ground level and a country road (a spanning tree of the
-  city centres).
+- Bake (TypeScript): about 9 s for 2.29M plots, 21k chunk files and 4,096 DID index shards, 250 MB of JSON before
+  compression. Cities with at least 300 plots get their own ground level. There are no roads outside the towns.
 
 ## World
 
@@ -76,11 +86,15 @@ Measured on 2.43M accounts, one machine (32 threads, 30 GB RAM, CPU only): about
   lots, fields, ground, features. Each layer has a data registry of kinds (street, lot, field, surface, feature). A new
   feature kind is one registry row, one generator line and one asset in `@profile-garden/assets`; the asset registry
   is typed by kind, so a missing asset does not compile. The bake keeps only what needs global context or is
-  expensive: block heights (relaxed to a 5 % street slope), plot masks, roads, the macro raster, labels.
+  expensive: block heights (relaxed to a 5 % street slope), plot masks, the macro raster, labels.
 - Landforms: land that placement plans for the world rather than for an account (`landforms.json` in contract E,
-  `manifest.landforms` in world meters, snapshot format 3). Each kind is planned by placement, shaped at large scale
-  by the bake (macro raster, roads) and finished by worldgen (`landforms.ts` and a feature generator). The only kind
+  `manifest.landforms` in world meters). Each kind is planned by placement, shaped at large scale
+  by the bake (macro raster) and finished by worldgen (`landforms.ts` and a feature generator). The only kind
   so far is the spawn green, where new players start (`spawnStart`).
+- Edge of the world: a sea. The bake floods the macro raster from its border up to about 420 m from the nearest plot, so
+  the coast follows the towns and gaps closed off by land stay land. Hills run out into a beach, and the sea floor drops.
+  In the game nobody walks under water: colliders end 1.1 m below the surface, so a character swims (lakes too).
+  Walls out at sea stop walkers, and a camera limit stops the free camera (`player/shore.ts`).
 - Determinism: all gameplay-relevant world generation runs on the CPU in TypeScript and may use only `+ - * /`,
   `sqrt`, the floor family, `Math.fround` and `Math.imul`. `Math.sin`, `cos`, `pow`, `hypot` and `**` differ between
   JS engines. Noise is a vendored FastNoise Lite. The golden hash is identical in Node, Chromium and Firefox
@@ -92,15 +106,73 @@ Measured on 2.43M accounts, one machine (32 threads, 30 GB RAM, CPU only): about
 - three.js with `WebGPURenderer` and its automatic WebGL2 fallback, all shaders in TSL. React Three Fiber 9 (v10 is
   in beta and not yet supported by the Rapier bindings). Post-processing uses three's own `RenderPipeline` (GTAO,
   bloom, a colour grade, SMAA), which runs on both backends; `@react-three/postprocessing` is WebGL-only and not used.
-  `?quality=low` turns off shadows, AO, grass and SMAA (FXAA instead).
+  `?quality=low` turns off shadows, AO, bloom, grass and SMAA (FXAA instead); it is the default on touch devices.
+  In both qualities `app/governor.ts` lowers the resolution while the frame rate is low, and takes a step back when it
+  did not help (a phone that saves power stays at 30 fps whatever is drawn).
 - Ground: worldgen writes a control map per chunk (two strongest of seven ground materials, their share, flags), packed
   into one atlas texture. The terrain material blends the two materials by height, with normal maps, world-space UVs
   and side projection on steep faces. Textures come from `@profile-garden/assets`. Grass blades are one instanced mesh
   wrapped around the camera; they read height and grass share from a near-ground texture built from the LOD 0
   chunks. Wind is done in the vertex shader: templates carry a sway weight in the vertex colour alpha (`<Sway>` in
   the asset components).
-- Character: ecctrl with Rapier, a 1.8 m capsule, jumping, a first-person toggle. ecctrl 2.0.2 does not read drei
-  `KeyboardControls`, so keys are forwarded to `setMovement` every frame. Touch controls are in v1 scope.
+- Surfaces: props have no textures. The lower half of the vertex colour alpha says what a part is made of (`<Surface>` in
+  the asset components, `SURFACE` in `@profile-garden/assets`), and the prop shader draws a grain of cubes from the
+  position in the world, in a few shades like the map (`look/pixels.ts`). It fades to a plain colour with distance.
+  Leaves are lit as round bodies, and near crowns have a second shell with gaps (`TUFT`) for a ragged outline.
+- Water: all of it is the same see-through film with a net of light, read from one small repeating picture that is
+  computed at the start (`look/waterTexture.ts`). The sea, rivers and lakes are one flat plane with sky and glitter;
+  the blues by depth, the foam at the shore and the caustics are drawn on the ground below it, which knows its depth,
+  so no depth texture is read. Ponds and the fountain are surfaces of props over a floor of one colour. Chunks that
+  lie deep under water everywhere get a plain seabed material. All of it is in `look/water.ts`.
+- No noise functions in shaders that fill the screen (ground, water, sky, props): they were most of the frame time on
+  a weak GPU. The noise is computed once into small repeating textures (`look/tileable.ts`).
+- Sound: Web Audio, started by the first click or key. Loops (wind, water, wheels) and most effects are made in code;
+  steps, landings and the sounds of the screen are CC0 recordings from `@profile-garden/assets`. `sound/effects.ts`
+  says what each effect is made of, `sound/footing.ts` what the player stands on (from the control map of the chunk),
+  and `sound/useScreenSounds.ts` derives the sounds of buttons, windows and the editor from their state.
+- Character: ecctrl with Rapier, a capsule as high as the figure, jumping, a first-person toggle. ecctrl 2.0.2 does not read drei
+  `KeyboardControls`, so the movement is forwarded to `setMovement` every frame, with our own forward direction
+  (the camera's may be the map's). A teleport moves the body; the `<Ecctrl>` component must not be mounted again for
+  it, because that broke the Rapier world.
+- Camera: one `CameraControls` for walking, flying, the plot editor and the map (`player/camera.ts`), so every change
+  of mode is a glide. The map takes it over with `cameraTaken`.
+- Keys: E is the main action, F the second, B or Esc go back, M is the map (`player/keys.ts`). They mean the same
+  everywhere, including the editor.
+- Skateboard (R): other values for ecctrl (`ON_BOARD` in `player/Walker.tsx`: up to 13 m/s, slow to speed up and to
+  stop) and another pose. What a character does is a small `Pose` (speed, climb, grounded, riding, turn, a count of
+  greetings) in the player state. The figure, the board, the bubble and the sounds are all derived from it, so a
+  remote player needs only a position and a pose.
+- The green at the start: up to 6 accounts with a character visit it, picked by the day alone, so everybody sees the same
+  ones (`avatar/guests.ts`); only accounts with a public profile that did not opt out are shown. Two gardeners and a
+  skater, whose place depends on the clock, are there without a network too. The playground is not part of the map
+  (`playground/layout.ts`). Balls and strolling characters are simulated by each client on its own; multiplayer
+  needs an owner for each ball.
+- Touch: a stick, a jump button, the skateboard and a hello (`TouchControls.tsx`) whenever the main pointer is coarse. The card at the
+  gate post is the same as on a desktop, but smaller, and its rows are buttons without key hints. The view turns to
+  where the stick points while the player walks, so one thumb is enough; a second finger, or standing still, leaves
+  it to the player. The plot editor is a sheet at the bottom of an upright phone.
+- Plain HTTP (the dev server opened from a phone on the local network): browsers have no Web Locks and no WebGPU
+  there. The game runs on WebGL2 and without sign-in (`canSignIn` in `plot/auth.ts`).
+- Sizes: characters are 1.5 m high (`avatar/size.ts`). They are drawn like children, 0.6 times as wide as high, so
+  furniture and fences are sized for them and not for real people: a bench for two is 2.2 m long, plot borders are at
+  most 0.97 m high (`BORDER_HEIGHT` in worldgen).
+- Characters: rpg.actor has 2D sprite sheets only. A worker turns the front, side and back views of a sheet into a
+  solid voxel figure, which walks and casts a shadow. Accounts without a sheet get one of our gardeners, drawn in
+  the same sheet layout (`avatar/gardeners.ts`). At the start the game waits up to 8 s for the signed-in player's own
+  sheet, so nobody sees themselves as a gardener first.
+- Carried things: drawn into the sheet, a cup or a backpack is a flat patch on the body. Characters made with the
+  generator of rpg.actor also have an `actor.rpg.generator` record with every layer as its own sheet. The game reads the
+  layers for the hands and the back, takes them off the body and builds them as solids of their own (`avatar/props.ts`).
+  A failed read of them only means the flat look. The record is parsed by hand, because more than a third of the
+  records break the published lexicon. Buns, horns and long ears have no layer handling; `solid.ts` recognises them by
+  their shape.
+- Arms: slicing the drawing row by row makes body and arms one flat disc, and leaves hands floating. `avatar/arms.ts`
+  finds the arms by the step in the outline under the hand, and each is built as one round limb. `rows.ts` reads the
+  drawing, `solid.ts` fills the cubes, `paint.ts` prepares the colours, `voxel.ts` makes the mesh.
+- Entities: an owner with an rpg.actor sheet stands in their garden (`avatar/Residents.tsx`) and is registered in
+  `game.characters` with a live position. `plot/focus.ts` picks one focus, a plot or a character, and the card shows
+  its actions: Message belongs to the character, and to the plot only when its owner is not around. Remote players
+  can register the same way later.
 - Assets are R3F components (`apps/game/src/assets`, one per feature kind, with detail levels and variants). At
   startup the game renders each once, hidden, and keeps its triangles and colours as a template. Workers stamp the
   templates into one merged mesh per chunk (about one draw call per chunk). So a component may use shapes and plain
@@ -109,19 +181,28 @@ Measured on 2.43M accounts, one machine (32 threads, 30 GB RAM, CPU only): about
   the few plots near the player.
 - Chunk streaming outside React: a worker pool (comlink) builds chunk meshes (`buildChunk` in `@profile-garden/assets`),
   stamping the asset templates into one merged mesh per chunk, and transfers typed arrays; the main thread integrates
-  at most two chunks per frame. Merging matters because `WebGPURenderer` has a high cost per object. Heightfield
+  at most two chunks per frame. The detail rings are `RINGS` in `world/lod.ts` (full detail 2 chunks around the player
+  in high quality, 1 in low). Merging matters because `WebGPURenderer` has a high cost per object. Heightfield
   colliders only for the 3 x 3 chunks around the player.
 - Plot cards instead of name signs: worldgen places an invisible plot anchor on the gate post on the lattice +x side
   of each gate, and the game shows a card with the owner's name and actions over the nearest one (it moves to another
-  plot once that one is 1 m nearer). Names come from a `ProfileSource` (now the public AppView through core's
+  plot once that one is 1 m nearer). Distances are measured from 3 m ahead of the player, so of two gates across a
+  narrow lane the faced one wins. Names come from a `ProfileSource` (now the public AppView through core's
   `fetchProfiles`; later possibly the backend), requested for the plots around the player. Hidden, deleted and
   unknown accounts get no card, so the game does not single them out.
 - Spawn and teleport: `?plot=<handle or DID>` and the search field in the menu (`/`) resolve the handle
   (`resolveHandle`), read one shard of the DID index, and the player starts or jumps in front of that plot, facing it.
-  Minimap and fast travel (planned): Leaflet with `CRS.Simple` over baked image tiles.
+- Map (`apps/game/src/map`): a canvas with pixel tiles at 2, 8, 32 and 128 m per pixel, painted in a worker from the
+  same worldgen as the world. So it needs no baked images, and customized plots show up on it. It opens with the
+  camera rising out of the garden, and far journeys fly over it (van Wijk paths). Search takes accounts and places.
+  Places show their tags and description from the snapshot; `names.ts` makes up a name only for a group that has
+  none (the fixture world).
+- Credits: `app/credits.ts` lists the art, services, data and code by others for the credits window, together with the
+  asset manifest. A test fails when a dependency is missing there, and the build writes `licenses.md`.
 - Measured on an RTX 5070 Ti: about 7 ms to build a chunk in a worker, 1.3 ms of main-thread work per frame. An
-  integrated GPU (Firefox, WebGL2) keeps 60 fps standing but stutters when moving fast; the low quality preset
-  (`?quality=low`) is not measured on that GPU yet.
+  integrated GPU (Firefox, WebGL2) keeps 60 fps standing but stutters when moving fast. A Radeon 610M, as a stand-in
+  for a phone (Chromium, WebGPU, 1688 x 780): low quality 8 ms at the start and 12 ms at sea, high quality 23 and
+  32 ms. Not measured on a real phone yet.
 
 ## Backend (decided, not built yet)
 
@@ -148,5 +229,6 @@ without other changes. Plan, open in its details:
 - WebKit/Safari golden hash (WebKit does not start on the dev machine yet), and a full bake with names.
 - Safari determinism, weak-GPU and mobile performance.
 - Terrain variety and vegetation placement (in progress).
+- The next map build: review of the current one and the plan in `docs/research/72-map-build-review.md`.
 - Starter packs (A Blue Start dataset, 365.8k packs) as an external check of grouping quality; honour
   `app.bsky.graph.referencelistoptout`.

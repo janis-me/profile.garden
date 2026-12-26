@@ -1,6 +1,8 @@
-// The keys that open and close windows: Esc goes back, or opens the hub from the game; Tab and C open their window
-// directly and close it again; / opens the map at its search field. F3 shows or hides the frame statistics.
+// The keys that open and close windows: Esc goes back, or opens the hub from the game; B goes back; M and C open their
+// window directly and close it again; / opens the map at its search field. F3 shows or hides the frame statistics.
 import { useEffect } from 'react';
+import { useFlight } from '../map/flight.ts';
+import { KEYS } from '../player/keys.ts';
 import { typing } from '../player/state.ts';
 import { usePrefs } from '../settings.ts';
 import { look, useUi } from './ui.ts';
@@ -11,6 +13,7 @@ const LOOK_ESC_MS = 300;
 
 export const WINDOW_KEYS: Partial<Record<WindowId, { code: string; label: string }>> = {
   hub: { code: 'Escape', label: 'Esc' },
+  map: { code: KEYS.map, label: 'M' },
   character: { code: 'KeyC', label: 'C' },
 };
 
@@ -51,6 +54,16 @@ export function useWindowKeys(enabled: boolean): void {
         e.preventDefault();
         const prefs = usePrefs.getState();
         prefs.setDebug('stats', !prefs.debug.stats);
+        return;
+      }
+      if (e.code === KEYS.back && useUi.getState().windows.length > 0) {
+        useUi.getState().back();
+        return;
+      }
+      if (e.key === '/') {
+        e.preventDefault();
+        useFlight.getState().setSearch(true);
+        useUi.getState().selectWindow('map');
         return;
       }
       const id = BY_CODE.get(e.code);

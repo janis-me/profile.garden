@@ -1,3 +1,5 @@
+import { type Pose, standing } from '../avatar/gait.ts';
+
 /**
  * The local player's state, written by the active controller every frame and read by streaming, the plot card and the HUD.
  * Remote players will use the same shape (positions from the backend), so nothing else needs to change for them.
@@ -10,6 +12,10 @@ export interface PlayerState {
   heading: number;
   /** The free camera is in use: the position is the camera's, up in the air. */
   flying: boolean;
+  /** What the character does, for whoever draws or hears it. */
+  readonly pose: Pose;
+  /** A requested throw into the air (m/s upwards, a trampoline); the walker does it and clears it. */
+  launch: number | null;
   /** A requested jump to a ground position; the active controller moves there and clears it. */
   teleport: { x: number; y: number; z: number; heading: number } | null;
 }
@@ -23,6 +29,8 @@ export const createPlayerState = (x: number, y: number, z: number): PlayerState 
   z,
   heading: 0,
   flying: false,
+  pose: standing(),
+  launch: null,
   teleport: null,
 });
 

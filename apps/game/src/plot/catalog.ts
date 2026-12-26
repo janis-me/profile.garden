@@ -1,6 +1,6 @@
 // What players can choose for their plot: fence styles and colours, ground styles and decorations, each mapped to
 // what worldgen and the asset templates already know. The names are the knownValues of the garden.profile.* lexicons.
-import { K, SURF } from '@profile-garden/worldgen';
+import { BORDER_HEIGHT, K, SURF } from '@profile-garden/worldgen';
 
 export interface FenceStyle {
   readonly id: string;
@@ -14,9 +14,9 @@ export interface FenceStyle {
 
 /** The first style is the default: unknown and missing styles render as it. */
 export const FENCE_STYLES: readonly FenceStyle[] = [
-  { id: 'picket', label: 'Picket', kind: K.FENCE, height: 1.1, painted: true },
-  { id: 'hedge', label: 'Hedge', kind: K.HEDGE, height: 1.05, painted: false },
-  { id: 'wall', label: 'Wall', kind: K.WALL, height: 0.45, painted: false },
+  { id: 'picket', label: 'Picket', kind: K.FENCE, height: BORDER_HEIGHT.fence, painted: true },
+  { id: 'hedge', label: 'Hedge', kind: K.HEDGE, height: BORDER_HEIGHT.hedge, painted: false },
+  { id: 'wall', label: 'Wall', kind: K.WALL, height: BORDER_HEIGHT.wall, painted: false },
   { id: 'none', label: 'None', kind: -1, height: 0, painted: false },
 ];
 

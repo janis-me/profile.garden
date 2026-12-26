@@ -2,8 +2,10 @@
 // point assets stand on the origin and face +x; edge assets draw a `span` from x = 0 to 1 and optional `post`s, with
 // y from 0 to 1 as the instance height. Only colours and shapes count: the baker turns the meshes into templates and
 // ignores every other material property.
-import type { ReactNode } from 'react';
-import { LEAFY_KEY, SWAY_KEY } from './sway.ts';
+import { SURFACE } from '@profile-garden/assets';
+import { type ReactNode, useMemo } from 'react';
+import * as THREE from 'three/webgpu';
+import { SURFACE_KEY, SWAY_KEY } from './sway.ts';
 
 export interface AssetProps {
   /** 0 near, 1 mid, 2 far. */
@@ -29,8 +31,10 @@ export const Sway = ({ amount = 1, children }: PartProps & { amount?: number }) 
   <group userData={{ [SWAY_KEY]: amount }}>{children}</group>
 );
 
-/** Meshes inside are drawn with leaves on their surface by the prop shader (hedges). */
-export const Leafy = ({ children }: PartProps) => <group userData={{ [LEAFY_KEY]: true }}>{children}</group>;
+/** What the meshes inside are made of; the prop shader draws the grain. */
+export const Surface = ({ of, children }: PartProps & { of: keyof typeof SURFACE }) => (
+  <group userData={{ [SURFACE_KEY]: SURFACE[of] }}>{children}</group>
+);
 
 export const Paint = ({ color }: { color: string }) => <meshBasicMaterial color={color} />;
 
@@ -76,11 +80,40 @@ export function Frustum({
   );
 }
 
+interface BlobProps {
+  at: Vec;
+  radii: Vec;
+  color: string;
+  /** Four times the faces, with their corners pushed in and out by this share. */
+  rough?: number;
+  /** Lit as a round body, not face by face (leaves). */
+  round?: boolean;
+}
+
 /** A low-poly ellipsoid: crowns, bushes, rocks. */
-export function Blob({ at, radii, color }: { at: Vec; radii: Vec; color: string }) {
+export function Blob({ at, radii, color, rough = 0, round = false }: BlobProps) {
+  const [x, y, z] = at;
+  const shape = useMemo(() => {
+    const g = new THREE.IcosahedronGeometry(1, rough > 0 ? 1 : 0);
+    const p = g.getAttribute('position');
+    const v = new THREE.Vector3();
+    for (let i = 0; rough > 0 && i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      // the same corner is stored once per face: the bump depends on the place only, so no crack opens
+      const bump = Math.sin(v.x * 5.1 + x * 3 + z) + Math.sin(v.y * 4.3 + y * 2) + Math.sin(v.z * 5.7 + z * 3 + x);
+      v.multiplyScalar(1 + (bump / 3) * rough);
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+    if (round) {
+      // on a sphere the normal is the point itself
+      g.setAttribute('normal', p.clone());
+    } else {
+      g.computeVertexNormals();
+    }
+    return g;
+  }, [rough, round, x, y, z]);
   return (
-    <mesh position={at} scale={radii}>
-      <icosahedronGeometry args={[1, 0]} />
+    <mesh position={at} scale={radii} geometry={shape}>
       <Paint color={color} />
     </mesh>
   );

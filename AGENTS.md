@@ -8,12 +8,20 @@ files. Architecture and decisions: `docs/architecture.md`.
 
 pnpm monorepo, packages in `pnpm-workspace.yaml`. Top level holds only `apps/` (what we deploy) and `packages/`.
 
-- `apps/game` - the game (Vite, React Three Fiber, WebGPU with WebGL2 fallback). `src/app` (loading, canvas, HUD),
+- `apps/game` - the game (Vite, React Three Fiber, WebGPU with WebGL2 fallback). `src/app` (loading, canvas, HUD,
+  windows and the stack they open in, travel, and `credits.ts`: add every new dependency, dataset and asset source),
   `src/snapshot` (loading and checking a snapshot, DID index lookup, spawn), `src/world` (chunk streaming with a worker
   pool, prop material; `world/ground/` has the ground material on a control-map atlas, the near-ground height and
-  cover textures, and the instanced grass), `src/look` (sky, sun with cascaded shadows, fog, wind, and the
-  post-processing `RenderPipeline`, on WebGPU and on the WebGL2 fallback), `src/profiles` (live names: `ProfileStore`
-  behind a `ProfileSource`, `ProfileFeed`), `src/player` (player state, fly camera, walking character), `src/assets`
+  cover textures, and the instanced grass), `src/look` (sky, sun with cascaded shadows, fog, wind, water, the pixel
+  grain in `pixels.ts`, and the post-processing `RenderPipeline`, on WebGPU and on the WebGL2 fallback), `src/profiles` (live names: `ProfileStore`
+  behind a `ProfileSource`, `ProfileFeed`), `src/player` (player state, the keys in `keys.ts`, movement from keys and
+  touch in `moveInput.ts`, the one camera all modes share, fly camera, walking character), `src/avatar` (sprite sheets
+  from rpg.actor or our gardeners as solid voxel figures, arms in `arms.ts`,
+  carried things in `props.ts`, the size of people in `size.ts`, plot residents, visitors at the start, the skateboard,
+  `Characters`: who stands where), `src/playground` (ramps, trampolines and balls at the start: `layout.ts`, their look
+  and their physics), `src/life` (butterflies and birds), `src/sound` (Web Audio: loops, effects, what the
+  player stands on, sounds of the screen), `src/map` (the in-game map: pixel tiles painted in a worker from worldgen,
+  search and explore, the journey between places), `src/assets`
   (one R3F component per feature kind, `registry.ts`, and `TemplateBaker.tsx`, which turns the components into
   templates at startup), `src/plot` (plot customization: OAuth sign-in in `auth.ts`, the editor state and edit mode,
   `PlotLayer`, which turns records into worldgen's custom-plot input; design in
@@ -42,16 +50,19 @@ pnpm monorepo, packages in `pnpm-workspace.yaml`. Top level holds only `apps/` (
   placement of asset templates per feature kind (`placement.ts`, typed by kind), template stamping (`template.ts`),
   terrain mesh layout and `buildChunk` (everything a render chunk shows, as typed arrays). No three.js, no React.
   Third-party art, committed: packed ground textures (`ground/<name>.color.jpg` and `.data.jpg` with normal XY and
-  height, as URLs in `src/art.ts`), `src/manifest.ts` (source, author and license of every asset; only CC0 and CC-BY
-  4.0), and the generated `CREDITS.md`. `scripts/pack-ground.ts` downloads the sources into `.cache/` (gitignored)
-  and packs them with ffmpeg
+  height) and recorded sounds (`sounds/<name>-<n>.mp3`), both as URLs in `src/art.ts`, `src/manifest.ts` (source, author and license of every asset; only CC0 and CC-BY
+  4.0), and the generated `CREDITS.md`. `scripts/pack-ground.ts` and `pack-sounds.ts` download the sources into `.cache/` (gitignored)
+  and pack them with ffmpeg
 - `packages/map` - the map bake, one pnpm package that is also a uv project (Python 3.12, `pyproject.toml`). Python
-  package `garden_map` in `python/`: sources (`sources/hf_follow_graph.py`), then one module per layer:
-  `eligibility`, `consent` (exclusion list and handles via AppView and Constellation), `similarity`, `grouping`,
-  `arrangement`, `placement`, `naming` (review cards), `export` (hand-off to the bake). The step order is in `cli.py`.
-  `build.py` defines the build directory and the contracts between layers. `fakes.py` has a trivial stand-in for every
-  layer. CLI: `pnpm --filter @profile-garden/map map <build-dir> <step>`. The bake (layer F) is TypeScript in
-  `src/bake` (CLI `src/cli/bake.ts`): export folder in, snapshot folder out. Build data and snapshots go to
+  package `garden_map` in `python/`: sources (`sources/hf_follow_graph.py`), then the steps `eligibility`, `profiles`
+  (public profiles of all candidates, resumable), `consent` (who must not get a plot, opt-outs too), `similarity`,
+  `arrangement`, `grouping`, `placement` (with `territories.py`: regions moved apart, so there is country between
+  them), `cards` (what describes a group), `naming`, `report` (measures to compare builds) and `export` (hand-off to
+  the bake). `pipeline.py` has the order of the steps and what each reads: a run skips what is done, continues after a
+  stop, and reruns what a change of code or parameters affects. `build.py` defines the build directory and the
+  contracts between layers. `fakes.py` has a trivial stand-in for every method. The bake (layer F) is TypeScript in
+  `src/bake` (CLI `src/cli/bake.ts`): export folder in, snapshot folder out. `names.json` (tracked) is the store of
+  all group names; groups find theirs again in a new build by their anchor accounts. Build data and snapshots go to
   `packages/map/data/` (gitignored)
 - `research/` - throwaway prototypes and their data, local only (gitignored; `research/data/` is about 100 GB).
   Reference only; nothing imports from it. The research write-ups are tracked in `docs/research/`
@@ -70,7 +81,7 @@ The independence test: a build made only from `fakes` must pass `validate_aligne
 ## Toolchain
 
 - Node 26 (`.nvmrc`), pnpm 12 (`packageManager` in root `package.json`), uv for Python (`packages/map/.python-version`).
-  No dev shell: these three are the only tools outside pnpm and uv (except `ffmpeg` and `unzip` for `pack:ground`).
+  No dev shell: these three are the only tools outside pnpm and uv (except `ffmpeg` and `unzip` for the asset packing scripts).
   Python uses the OS trust store (`truststore`)
 - TypeScript 7, Biome for lint, format and import order (root `biome.json`: `recommended` plus strict extras; no
   warnings; a `biome-ignore` always says why). knip for unused files, exports and deps
@@ -83,14 +94,17 @@ The independence test: a build made only from `fakes` must pass `validate_aligne
 - `pnpm lint` - Biome (`biome ci --error-on-warnings`), knip, ruff
 - `pnpm typecheck` - tsc in every package
 - `pnpm check:write` - Biome fixes
-- `pnpm --filter @profile-garden/map map <build> <step> [--param value]` - one map layer; params are the fields of
-  the step's `...Params` dataclass. Each step writes `<step>.json` with its params and metrics
+- `pnpm --filter @profile-garden/map map <build> run [--until <step>]` - the map build, about 5 hours with the profile
+  download; safe to stop and start again, but never run two at once. `map <build> status` shows what is done. Parameters
+  that differ from the `...Params` classes are in `build.toml`. Each step writes `<step>.json` with its params and
+  metrics. The run stops at `naming` when groups have no name: write one JSON object per group of `to-name.json`, then
+  `map <build> name <answers.jsonl>` and run again
 - `pnpm --filter @profile-garden/map bake <build>/export <snapshot-dir>` - the snapshot from an exported build
 - `pnpm --filter @profile-garden/map fixture` - the fake-layer world, baked into `apps/game/public/snapshot-fixture`
   (open with `?snapshot=snapshot-fixture/`; its DIDs are fake, so its plots show no cards)
 - `pnpm dev` - the game on the Vite dev server (`?plot=<handle>`, `?debug`, more in `apps/game/src/settings.ts`)
-- `pnpm --filter @profile-garden/assets pack:ground` - re-download and re-pack the ground textures (needs `ffmpeg` and
-  `unzip` on `PATH`, only for this command); `pnpm --filter @profile-garden/assets credits` regenerates `CREDITS.md`
+- `pnpm --filter @profile-garden/assets pack:ground` - re-download and re-pack the ground textures, `pack:sounds` the
+  sounds (both need `ffmpeg` and `unzip` on `PATH`); `pnpm --filter @profile-garden/assets credits` regenerates `CREDITS.md`
   from the manifest. A new asset always gets a manifest entry first
 - `pnpm --filter @profile-garden/worldgen test:browser` - the golden hash in Chromium, Firefox and WebKit (needs
   Playwright browsers via `PLAYWRIGHT_BROWSERS_PATH`; on NixOS also their library paths in `LD_LIBRARY_PATH`)

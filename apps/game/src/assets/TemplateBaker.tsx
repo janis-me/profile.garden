@@ -4,6 +4,8 @@
 import {
   PART_NAMES,
   PLACEMENTS,
+  SURFACE,
+  type SurfaceKind,
   surfaceByte,
   type TemplatePart,
   type TemplateSet,
@@ -13,7 +15,7 @@ import { FEATURE_KINDS } from '@profile-garden/worldgen';
 import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three/webgpu';
 import { ASSET_COMPONENTS } from './registry.ts';
-import { LEAFY_KEY, SWAY_KEY } from './sway.ts';
+import { SURFACE_KEY, SWAY_KEY } from './sway.ts';
 
 const DETAILS = [0, 1, 2] as const;
 
@@ -64,7 +66,7 @@ function part(root: THREE.Object3D): TemplatePart | undefined {
   const color: number[] = [];
   /** Sway amount per vertex, before the height falloff. */
   const amount: number[] = [];
-  const leafy: boolean[] = [];
+  const surfaces: SurfaceKind[] = [];
   const toPart = root.matrixWorld.clone().invert();
   root.traverse(o => {
     if (o instanceof THREE.Mesh) {
@@ -74,10 +76,10 @@ function part(root: THREE.Object3D): TemplatePart | undefined {
       color.push(...f.color);
       const s = inherited(o, root, SWAY_KEY);
       const a = typeof s === 'number' ? s : 0;
-      const l = inherited(o, root, LEAFY_KEY) === true;
+      const surface = (inherited(o, root, SURFACE_KEY) ?? SURFACE.PLAIN) as SurfaceKind;
       for (let v = 0; v < f.position.length / 3; v++) {
         amount.push(a);
-        leafy.push(l);
+        surfaces.push(surface);
       }
     }
   });
@@ -90,7 +92,7 @@ function part(root: THREE.Object3D): TemplatePart | undefined {
   }
   // higher vertices move more, so a crown bends over its trunk
   const sway = Uint8Array.from(amount, (a, v) =>
-    surfaceByte(a * Math.max(0, (position[v * 3 + 1] ?? 0) / (top || 1)), leafy[v] ?? false),
+    surfaceByte(a * Math.max(0, (position[v * 3 + 1] ?? 0) / (top || 1)), surfaces[v] ?? SURFACE.PLAIN),
   );
   return {
     position: Float32Array.from(position),

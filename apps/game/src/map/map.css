@@ -1,0 +1,341 @@
+/* The map (MapOverlay.tsx): a framed window over most of the screen; its opacity follows the camera. */
+@layer app {
+  .map {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-window);
+    display: flex;
+    padding: max(20px, 4vh) max(20px, 4vw);
+    pointer-events: none;
+    background: var(--color-scrim);
+  }
+
+  .map[data-phase="open"] {
+    pointer-events: auto;
+  }
+
+  .map__panel {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .map__panel > .ui-panel__body {
+    flex-direction: row-reverse;
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .map__stage {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    background: #efdcae;
+  }
+
+  .map-canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .map-canvas[data-interactive] {
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .map__tools {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-2);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .map__side {
+    display: flex;
+    flex: none;
+    width: 330px;
+    min-height: 0;
+    border-right: var(--px) solid var(--color-wood-dark);
+  }
+
+  .map__more {
+    display: none;
+  }
+
+  .map-side {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .map-side__search {
+    flex: none;
+    margin: var(--space-3) var(--space-4) var(--space-2);
+  }
+
+  .map-side__list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-height: 0;
+    padding: var(--space-2) var(--space-3) var(--space-4);
+    overflow-y: auto;
+  }
+
+  /* one width for everything that can be chosen, so nothing moves when a name arrives */
+  .map-card {
+    position: absolute;
+    bottom: var(--space-3);
+    left: 50%;
+    gap: var(--space-2);
+    box-sizing: border-box;
+    width: min(600px, 100% - 40px);
+    margin: 0;
+    padding: var(--space-3) 44px var(--space-3) var(--space-3);
+    transform: translateX(-50%);
+    animation: map-card-in 300ms var(--spring) backwards;
+  }
+
+  .map-card__row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .map-card .ui-avatar,
+  .map-card__face {
+    flex: none;
+    width: 52px;
+    height: 52px;
+    margin: 2px;
+  }
+
+  .map-card__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .map-card__text > * {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .map-card__title {
+    font: var(--text-l) / 1.1 var(--font-title);
+  }
+
+  .map-card__detail {
+    font-size: var(--text-s);
+    color: var(--color-ink-muted);
+  }
+
+  .map-card__text > .map-card__about {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-s);
+    white-space: normal;
+  }
+
+  .map-card__actions {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  /* the profiles: two columns, as the card is wide */
+  .map-card .plot-card__body {
+    max-width: none;
+    padding: 0 var(--space-2);
+  }
+
+  .map-card .menu-rows {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    max-height: min(300px, 50dvh);
+  }
+
+  .map-card .menu-row {
+    min-width: 0;
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    font-size: var(--text-s);
+    list-style: none;
+  }
+
+  .map-card .tags {
+    margin-top: var(--space-1);
+  }
+
+  .tags li {
+    padding: 1px 6px;
+    color: var(--color-on-leaf);
+    background: var(--color-leaf);
+  }
+
+  .map-card__close {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+  }
+
+  @keyframes map-card-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, 24px);
+    }
+  }
+
+  /* beside the hub, when there is room */
+  .window[data-window="mini-map"] {
+    width: min(520px, 100%);
+  }
+
+  .mini-map__view {
+    position: relative;
+    height: 380px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    box-shadow: var(--outline);
+    cursor: pointer;
+  }
+
+  @media (max-width: 860px) {
+    .window[data-window="mini-map"] {
+      display: none;
+    }
+  }
+
+  /* phones: the map takes the whole screen; the search floats on it, and its list opens over it */
+  @media (max-width: 760px), (max-height: 480px) {
+    .map {
+      padding: 0;
+    }
+
+    .map__panel {
+      margin: 0;
+      box-shadow: none;
+    }
+
+    .map__panel > .ui-panel__bar {
+      padding-top: env(safe-area-inset-top);
+    }
+
+    .map__panel > .ui-panel__body {
+      position: relative;
+      display: block;
+    }
+
+    .map__stage {
+      height: 100%;
+    }
+
+    .map__side {
+      position: absolute;
+      top: var(--space-2);
+      right: calc(var(--space-2) + env(safe-area-inset-right));
+      left: calc(var(--space-2) + env(safe-area-inset-left));
+      width: auto;
+      max-height: calc(100% - 2 * var(--space-2));
+      align-items: flex-start;
+      pointer-events: none;
+      border: 0;
+    }
+
+    .map__side > * {
+      pointer-events: auto;
+    }
+
+    .map__more {
+      display: inline-flex;
+    }
+
+    .map-side {
+      max-height: 100%;
+    }
+
+    .map-side__search {
+      margin: var(--px);
+    }
+
+    .map-side__list {
+      display: none;
+      margin: var(--space-2) var(--px) var(--px);
+      background: var(--color-paper);
+      box-shadow: var(--outline);
+    }
+
+    .map__side:is([data-open], :has(.map-side__search:focus-within), :has(.map-side__search .ui-button))
+      .map-side__list {
+      display: flex;
+    }
+
+    .map__tools {
+      top: auto;
+      bottom: calc(120px + env(safe-area-inset-bottom));
+    }
+
+    .map-card {
+      bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+      left: var(--space-3);
+      right: var(--space-3);
+      width: auto;
+      transform: none;
+      animation-name: map-card-in-phone;
+    }
+
+    .map-card__row {
+      flex-wrap: wrap;
+      gap: var(--space-2) var(--space-3);
+    }
+
+    /* the picture and the text share the first line, the buttons the second */
+    .map-card__text {
+      flex-basis: calc(100% - 80px);
+    }
+
+    .map-card__actions {
+      flex: 1 0 100%;
+      flex-direction: row;
+    }
+
+    .map-card__actions > .ui-button {
+      flex: 1;
+    }
+
+    .map-card .plot-card__body {
+      padding: 0;
+    }
+  }
+
+  @keyframes map-card-in-phone {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .map-card {
+      animation: none;
+    }
+  }
+}

@@ -1,8 +1,15 @@
-import type { PlotAnchor } from '@profile-garden/assets';
 import { describe, expect, it } from 'vitest';
-import { FOCUS_RADIUS, pickFocus, RELEASE_RADIUS } from '../src/plot/focus.ts';
+import {
+  characterFocus,
+  FOCUS_RADIUS,
+  type Focus,
+  focusPoint,
+  pickFocus,
+  plotFocus,
+  RELEASE_RADIUS,
+} from '../src/plot/focus.ts';
 
-const anchor = (did: string, x: number, z: number): PlotAnchor => ({ did, x, y: 0, z, cx: 0, cz: 0 });
+const anchor = (did: string, x: number, z: number): Focus => plotFocus({ did, x, y: 0, z, cx: x, cz: z });
 
 describe('pickFocus', () => {
   const a = anchor('did:plc:a', 0, 0);
@@ -28,5 +35,24 @@ describe('pickFocus', () => {
 
   it('drops a current anchor that is no longer among the anchors (its chunk was rebuilt or left)', () => {
     expect(pickFocus([b], a, 1, 0)).toBeNull();
+  });
+
+  it('takes the gate the player faces when two are equally near', () => {
+    const north = anchor('did:plc:north', 0, -3.9);
+    const south = anchor('did:plc:south', 0, 3.8);
+    const facing = (heading: number) => {
+      const p = focusPoint(0, 0, heading);
+      return pickFocus([north, south], null, p.x, p.z);
+    };
+    expect(facing(0)).toBe(north);
+    expect(facing(Math.PI)).toBe(south);
+  });
+
+  it('follows a character that moves, and leaves its plot for it', () => {
+    const at = { x: 3, y: 0, z: 0 };
+    const walker = characterFocus({ did: 'did:plc:a', at, height: 1.7 });
+    expect(pickFocus([a, walker], a, 2.5, 0)).toBe(walker);
+    at.x = 8;
+    expect(pickFocus([a, walker], walker, 1, 0)).toBe(a);
   });
 });

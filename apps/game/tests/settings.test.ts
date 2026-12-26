@@ -39,6 +39,8 @@ describe('player settings', () => {
     });
     expect(cleanPrefs({ debug: true })).toEqual({});
     expect(cleanPrefs('garbage')).toEqual({});
+    expect(cleanPrefs({ volume: 3 })).toEqual({ volume: 1 });
+    expect(cleanPrefs({ volume: 'loud' })).toEqual({});
     expect(cleanPrefs({ viewDistance: 10, quality: 'low' })).toEqual({
       viewDistance: VIEW_DISTANCE.min,
       quality: 'low',
@@ -61,6 +63,6 @@ describe('player settings', () => {
 
 describe('lodFor', () => {
   it('uses full detail next to the player and less with distance', () => {
-    expect([0, 1, 2, 3, 4, 10].map(lodFor)).toEqual([0, 0, 1, 1, 2, 2]);
+    expect([0, 2, 3, 5, 6, 10].map(d => lodFor(d, [2, 5]))).toEqual([0, 0, 1, 1, 2, 2]);
   });
 });

@@ -619,12 +619,56 @@
     color: inherit;
   }
 
-  .ui-list-row__picture {
+  .ui-avatar {
+    --px: 2px;
+
+    display: grid;
     flex: none;
+    place-items: center;
     width: 34px;
     height: 34px;
+    margin: var(--px);
+    overflow: hidden;
+    color: var(--color-wood);
+    background: #cfe6b4;
+    box-shadow: var(--outline);
+  }
+
+  .ui-avatar img {
+    width: 100%;
+    height: 100%;
     object-fit: cover;
-    background: var(--color-paper-line);
+  }
+
+  /* a place held while something loads: raised paper, with a light patch that crosses it in pixel steps */
+  .ui-skeleton {
+    display: inline-block;
+    height: 0.75em;
+    background:
+      linear-gradient(var(--color-paper-hover) 0 0) 0 0 / 25% 100% no-repeat,
+      var(--color-paper-raised);
+    vertical-align: baseline;
+    animation: skeleton 1.2s steps(10) infinite;
+  }
+
+  @keyframes skeleton {
+    from {
+      background-position:
+        -40% 0,
+        0 0;
+    }
+
+    to {
+      background-position:
+        140% 0,
+        0 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ui-skeleton {
+      animation: none;
+    }
   }
 
   /* touch screens: bigger targets, and no key hints */

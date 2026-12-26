@@ -2,28 +2,32 @@
 // right, or one window on its own. A click beside them goes back to the game.
 import { type ReactNode, useEffect, useRef } from 'react';
 import { CharacterWindow } from '../../avatar/CharacterWindow.tsx';
+import { MiniMap } from '../../map/MiniMap.tsx';
 import type { Game } from '../load.ts';
 import { useUi } from '../ui.ts';
 import { visibleWindows, type WindowId } from '../windowStack.ts';
 import { AccountWindow } from './AccountWindow.tsx';
+import { CreditsWindow } from './CreditsWindow.tsx';
 import { HelpWindow } from './HelpWindow.tsx';
 import { HubWindow } from './HubWindow.tsx';
 import { SettingsWindow } from './SettingsWindow.tsx';
 
 const closeAll = () => useUi.getState().closeWindows();
 
-const WINDOWS: Record<WindowId, (game: Game) => ReactNode> = {
+/** The map is not drawn here: it comes and goes with the camera (map/MapOverlay.tsx). */
+const WINDOWS: Record<Exclude<WindowId, 'map'>, (game: Game) => ReactNode> = {
   hub: game => <HubWindow game={game} />,
-  map: () => null,
   character: game => <CharacterWindow game={game} />,
   account: game => <AccountWindow game={game} />,
   settings: () => <SettingsWindow />,
   help: () => <HelpWindow />,
+  credits: game => <CreditsWindow game={game} />,
 };
 
 export function Windows({ game }: { game: Game }) {
   const stack = useUi(s => s.windows);
-  const shown = visibleWindows(stack);
+  const shown = visibleWindows(stack).filter(id => id !== 'map');
+  const alone = shown.length === 1 && shown[0] === 'hub';
   const box = useRef<HTMLDivElement>(null);
   useArrowKeys(box, shown.length > 0);
   if (shown.length === 0) {
@@ -43,6 +47,11 @@ export function Windows({ game }: { game: Game }) {
           {WINDOWS[id](game)}
         </div>
       ))}
+      {alone ? (
+        <div className="window" data-window="mini-map">
+          <MiniMap game={game} />
+        </div>
+      ) : null}
     </div>
   );
 }

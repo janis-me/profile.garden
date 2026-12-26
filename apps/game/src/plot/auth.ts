@@ -23,13 +23,16 @@ import {
 } from '@atcute/oauth-browser-client';
 
 /**
- * Granular permissions (atproto.com/specs/permission): write access to the plot collection only, and one chat call
- * (find or create the conversation with an account) through the PDS proxy to Bluesky's chat service. Reads need no
+ * Granular permissions (atproto.com/specs/permission): write access to the game's own two collections, and two chat
+ * calls (may the player write to an account, and find or create that conversation) through the PDS proxy to Bluesky's
+ * chat service. Reads need no
  * scope, they go to public endpoints. The `#` in the service id is escaped, as the spec requires inside a scope.
  */
 const SCOPE = [
   'atproto',
   'repo:garden.profile.plot',
+  'repo:garden.profile.optOut',
+  'rpc:chat.bsky.convo.getConvoAvailability?aud=did:web:api.bsky.chat%23bsky_chat',
   'rpc:chat.bsky.convo.getConvoForMembers?aud=did:web:api.bsky.chat%23bsky_chat',
 ].join(' ');
 const APPVIEW = 'https://public.api.bsky.app';
@@ -47,7 +50,6 @@ function configure(): void {
   if (configured) {
     return;
   }
-  configured = true;
   const redirect = `${location.origin}/`;
   const clientId = import.meta.env.DEV
     ? `http://localhost?redirect_uri=${encodeURIComponent(redirect)}&scope=${encodeURIComponent(SCOPE)}`
@@ -61,12 +63,19 @@ function configure(): void {
       }),
     }),
   });
+  configured = true;
 }
 
 const account = (agent: OAuthUserAgent): Account => ({ did: agent.sub, client: new Client({ handler: agent }), agent });
 
+/** The library locks its sessions between tabs, which browsers allow only on HTTPS pages and on this machine. */
+const canSignIn = (): boolean => globalThis.isSecureContext;
+
 /** Why sign-in cannot work on this page, or null. Loopback redirects must use 127.0.0.1, not localhost. */
 export function signInBlocker(): string | null {
+  if (!canSignIn()) {
+    return 'Sign-in needs a secure page (HTTPS). You can look around without it.';
+  }
   return import.meta.env.DEV && location.hostname === 'localhost'
     ? 'Sign-in needs the page on 127.0.0.1 instead of localhost'
     : null;
@@ -87,6 +96,11 @@ export async function signIn(handle: string): Promise<void> {
 }
 
 const RETURN_KEY = 'profile-garden:return';
+/**
+ * The permissions the stored session was asked for. Compared with SCOPE instead of the granted scope, which the server
+ * may write differently (order, escaping).
+ */
+const SCOPE_KEY = 'profile-garden:scope';
 
 const isRedirect = (params: URLSearchParams): boolean =>
   params.has('state') && (params.has('code') || params.has('error'));
@@ -110,15 +124,28 @@ export function restoreAccount(): Promise<Account | null> {
   return restoring;
 }
 
+/** The account that was signed in last on this device, before its session is checked. */
+export function rememberedAccount(): Did | null {
+  if (!canSignIn()) {
+    return null;
+  }
+  configure();
+  return listStoredSessions()[0] ?? null;
+}
+
 let restoring: Promise<Account | null> | null = null;
 
 async function restore(): Promise<Account | null> {
+  if (!canSignIn()) {
+    return null;
+  }
   configure();
   const params = new URLSearchParams(location.hash.slice(1));
   if (isRedirect(params)) {
     // scrub the parameters so a reload does not replay them
     history.replaceState(null, '', location.pathname + location.search);
     const { session } = await finalizeAuthorization(params);
+    localStorage.setItem(SCOPE_KEY, SCOPE);
     return account(new OAuthUserAgent(session));
   }
   const did = listStoredSessions()[0];
@@ -126,8 +153,8 @@ async function restore(): Promise<Account | null> {
     return null;
   }
   const stored = await getSession(did, { allowStale: true });
-  if (isLegacyGrant(stored.token.scope)) {
-    // granted under the old broad scope: revoke it so it does not linger, and let the player sign in again
+  if (localStorage.getItem(SCOPE_KEY) !== SCOPE) {
+    // granted for other permissions than the game asks for now: revoke it, and let the player sign in again
     await signOut(account(new OAuthUserAgent(stored)));
     return null;
   }
@@ -166,12 +193,6 @@ export async function ensureSession(a: Account): Promise<void> {
     throw e;
   }
 }
-
-/**
- * A session from before the granular scope (`transition:generic` is write access to the whole repo). Not an exact
- * comparison with SCOPE: the server may write the granted scope differently (order, escaping).
- */
-const isLegacyGrant = (scope: string): boolean => scope.split(' ').some(s => s.startsWith('transition:'));
 
 export async function signOut(a: Account): Promise<void> {
   restoring = Promise.resolve(null);

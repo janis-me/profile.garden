@@ -84,15 +84,33 @@ export class ChunkDirectory {
   }
 }
 
+async function loadShard(
+  snapshot: Pick<Snapshot, 'url' | 'manifest'>,
+  shard: number,
+  fetchFn: Fetch,
+): Promise<DidShard> {
+  const res = await get(new URL(`dids/${didShardFile(shard)}`, snapshot.url).href, fetchFn);
+  return didShardSchema.parse(await res.json());
+}
+
+/** Any plot of the map; every account is about equally likely. `random` gives numbers from 0 to 1. */
+export async function anyPlot(
+  snapshot: Pick<Snapshot, 'url' | 'manifest'>,
+  random: () => number = Math.random,
+  fetchFn: Fetch = fetch,
+): Promise<{ did: string; cx: number; cz: number } | null> {
+  const { plots } = await loadShard(snapshot, Math.floor(random() * snapshot.manifest.didShards), fetchFn);
+  const row = plots[Math.floor(random() * plots.length)];
+  return row ? { did: row[0], cx: row[1], cz: row[2] } : null;
+}
+
 /** The cell of an account's plot, from the DID index; null if the account has no plot in this snapshot. */
 export async function findPlot(
   snapshot: Pick<Snapshot, 'url' | 'manifest'>,
   did: string,
   fetchFn: Fetch = fetch,
 ): Promise<{ cx: number; cz: number } | null> {
-  const file = didShardFile(didShard(did, snapshot.manifest.didShards));
-  const res = await get(new URL(`dids/${file}`, snapshot.url).href, fetchFn);
-  const shard: DidShard = didShardSchema.parse(await res.json());
-  const row = shard.plots.find(p => p[0] === did);
+  const { plots } = await loadShard(snapshot, didShard(did, snapshot.manifest.didShards), fetchFn);
+  const row = plots.find(p => p[0] === did);
   return row ? { cx: row[1], cz: row[2] } : null;
 }

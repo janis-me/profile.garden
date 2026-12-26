@@ -30,6 +30,8 @@ import * as THREE from 'three/webgpu';
 export interface PostOptions {
   /** Screen-space ambient occlusion at half resolution. */
   ao: boolean;
+  /** A soft glow around bright things. */
+  bloom: boolean;
   /** SMAA (sharper, a little more expensive) instead of FXAA. */
   smaa: boolean;
 }
@@ -37,6 +39,8 @@ export interface PostOptions {
 type Node = THREE.Node<'vec3'>;
 
 const grade = {
+  /** Below 1 opens up the shadows and middle tones, towards the light colours of the map. */
+  gamma: uniform(0.86),
   /** 1 keeps the colours; above 1 is more saturated. */
   saturation: uniform(1.12),
   contrast: uniform(1.06),
@@ -48,10 +52,11 @@ const grade = {
   bloomStrength: uniform(0.18),
 };
 
-/** Colour grade in display space: saturation, contrast around mid grey, lift and gain, and a soft vignette. */
+/** Colour grade in display space: gamma, saturation, contrast around mid grey, lift and gain, and a soft vignette. */
 const graded = Fn(([color]: [Node]) => {
-  const luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
-  const saturated = mix(vec3(luma), color, grade.saturation);
+  const open = color.max(0).pow(vec3(grade.gamma));
+  const luma = dot(open, vec3(0.2126, 0.7152, 0.0722));
+  const saturated = mix(vec3(luma), open, grade.saturation);
   const contrasted = saturated.sub(0.5).mul(grade.contrast).add(0.5);
   const lifted = contrasted.mul(grade.gain).add(grade.lift);
   const edge = smoothstep(0.45, 1.1, length(screenUV.sub(0.5)).mul(1.4));
@@ -82,8 +87,7 @@ export function createRenderPipeline(
     aoPass.thickness.value = 1.5;
     color = color.mul(mix(float(1), aoPass.getTextureNode().x, grade.aoStrength));
   }
-  const glow = bloom(vec4(color, 1), grade.bloomStrength, 0.45, 0.82);
-  const hdr = color.add(glow.rgb);
+  const hdr = options.bloom ? color.add(bloom(vec4(color, 1), grade.bloomStrength, 0.45, 0.82).rgb) : color;
   const display = vec4(graded(renderOutput(vec4(hdr, 1)).rgb), 1);
 
   const pipeline = new THREE.RenderPipeline(renderer);

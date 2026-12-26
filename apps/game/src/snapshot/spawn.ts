@@ -1,5 +1,5 @@
 // Where the player starts: in front of the plot of an account given by handle or DID, else the snapshot's default.
-import { type AtprotoClient, cellToWorld, type P2, plotFront, resolveHandle } from '@profile-garden/core';
+import { type AtprotoClient, cellToWorld, plotFront, resolveHandle } from '@profile-garden/core';
 import { findPlot, type Snapshot } from './snapshot.ts';
 
 export interface Spawn {
@@ -17,6 +17,7 @@ export async function resolveSpawn(
   snapshot: Snapshot,
   at: string | null,
   client: AtprotoClient,
+  hides: (did: string) => Promise<boolean>,
   fetchFn: typeof fetch = fetch,
 ): Promise<Spawn> {
   const fallback = (note: string | null): Spawn => ({ ...snapshot.manifest.spawn, did: null, heading: null, note });
@@ -27,15 +28,16 @@ export async function resolveSpawn(
   if (!did) {
     return fallback(`${at} does not resolve to an account`);
   }
-  const cell = await findPlot(snapshot, did, fetchFn);
-  if (!cell) {
+  const [cell, hidden] = await Promise.all([findPlot(snapshot, did, fetchFn), hides(did)]);
+  if (!cell || hidden) {
     return fallback(`${at} has no plot in this map`);
   }
-  const p: P2 = { x: 0, z: 0 };
-  const { seed } = snapshot.manifest;
-  plotFront(seed, cell.cx, cell.cz, p);
-  const centre: P2 = { x: 0, z: 0 };
-  cellToWorld(seed, cell.cx, cell.cz, centre);
-  const heading = Math.atan2(-(centre.x - p.x), -(centre.z - p.z));
-  return { x: p.x, z: p.z, did, heading, note: null };
+  return { ...inFrontOf(snapshot.manifest.seed, cell), did, note: null };
+}
+
+/** On the street before a plot, looking at it. */
+export function inFrontOf(seed: number, cell: { cx: number; cz: number }): { x: number; z: number; heading: number } {
+  const p = plotFront(seed, cell.cx, cell.cz, { x: 0, z: 0 });
+  const centre = cellToWorld(seed, cell.cx, cell.cz, { x: 0, z: 0 });
+  return { x: p.x, z: p.z, heading: Math.atan2(-(centre.x - p.x), -(centre.z - p.z)) };
 }

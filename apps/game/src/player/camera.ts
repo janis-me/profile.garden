@@ -25,6 +25,8 @@ export const RIGS = {
   /** Behind the character; a little below eye level the ground would hide it. */
   follow: { distance: [2, 12], polar: [0.1, 1.65], zoom: true, pan: false },
   eyes: { distance: [EYE, EYE], polar: [0.05, Math.PI - 0.05], zoom: false, pan: false },
+  /** The way up to the map: the camera is moved, not steered. */
+  map: { distance: [EYE, 1000], polar: [0, Math.PI], zoom: false, pan: false },
   plot: { distance: [5, 40], polar: [0.15, 1.25], zoom: true, pan: true },
 } as const satisfies Record<string, CameraRig>;
 

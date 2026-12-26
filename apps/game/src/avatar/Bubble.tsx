@@ -41,8 +41,8 @@ function draw(): THREE.CanvasTexture {
   return t;
 }
 
-/** Pops up over a character of this height when it greets someone. */
-export function Bubble({ shown, height }: { shown: boolean; height: number }) {
+/** Pops up over a character of this height each time `times`, the number of its greetings, goes up. */
+export function Bubble({ times, height }: { times: number; height: number }) {
   const sprite = useRef<THREE.Sprite>(null);
   const material = useMemo(() => new THREE.SpriteNodeMaterial({ map: draw(), alphaTest: 0.5 }), []);
   useEffect(
@@ -54,8 +54,8 @@ export function Bubble({ shown, height }: { shown: boolean; height: number }) {
   );
   const left = useRef(0);
   useEffect(() => {
-    left.current = shown ? SECONDS : 0;
-  }, [shown]);
+    left.current = times > 0 ? SECONDS : 0;
+  }, [times]);
   useFrame((_, dt) => {
     const s = sprite.current;
     if (!s) {

@@ -18,6 +18,7 @@
       "!docs/research",
       "!packages/worldgen/src/vendor",
       "!packages/lexicons/src/generated",
+      "!packages/map/names.json",
       "!packages/lexicons/lexicons-vendor",
       "!packages/lexicons/lex.lock.json"
     ],

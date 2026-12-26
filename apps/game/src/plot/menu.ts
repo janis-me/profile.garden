@@ -1,5 +1,7 @@
 // The data of the plot card's menu (CardMenu.tsx): pages of rows.
 
+import type { IconName } from '../ui/icons.ts';
+
 export interface MenuItem {
   readonly id: string;
   /** `KeyboardEvent.code` of the row's key; rows without one work by click only. */
@@ -9,6 +11,8 @@ export interface MenuItem {
   readonly detail?: string;
   /** A short mark before the label (an app's initial). */
   readonly icon?: string;
+  /** Takes the place of the key on touch screens. */
+  readonly symbol?: IconName;
   readonly primary?: boolean;
   /** Opens a page of the menu. */
   readonly opens?: boolean;

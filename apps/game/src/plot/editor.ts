@@ -9,9 +9,12 @@ import {
   PlotConflictError,
   type PlotRecord,
   plotFront,
+  saveOptOut,
   savePlot,
 } from '@profile-garden/core';
+import { errorText } from '../errorText.ts';
 import type { PlayerState } from '../player/state.ts';
+import type { OptOuts } from '../profiles/OptOuts.ts';
 import { groundAt } from '../snapshot/groundHeight.ts';
 import { findPlot, type Snapshot } from '../snapshot/snapshot.ts';
 import {
@@ -62,6 +65,7 @@ export interface EditorDeps {
   player: PlayerState;
   layer: PlotLayer;
   locate: PdsLocator;
+  optOuts: OptOuts;
 }
 
 export class PlotEditor {
@@ -135,13 +139,29 @@ export class PlotEditor {
     this.store.set({ account });
     const home = await findPlot(this.deps.snapshot, account.did);
     this.store.set({ home, message: home ? null : 'Your account has no plot in this map yet' });
-    if (home) {
-      // the relay listing can lag behind a fresh save, so show the own record directly
-      const stored = await fetchPlot(account.did, this.locate);
-      if (stored?.record) {
-        this.deps.layer.setPublished(home.cx, home.cz, stored.record);
-      }
+    await this.showPublished();
+  }
+
+  /** Shows the account's saved plot in the world, or the generated garden while the account is opted out. */
+  private async showPublished(): Promise<void> {
+    const { account, home } = this.s;
+    if (account && home) {
+      // the relay listing can lag behind a fresh save, so the own record is read directly
+      const stored = (await this.deps.optOuts.hides(account.did)) ? null : await fetchPlot(account.did, this.locate);
+      this.deps.layer.setPublished(home.cx, home.cz, stored?.record ?? null);
     }
+  }
+
+  /** Takes the account out of the game, or puts it back. Throws if its server did not take the change. */
+  public async setOptOut(out: boolean): Promise<void> {
+    const { account } = this.s;
+    if (!account) {
+      return;
+    }
+    await ensureSession(account);
+    await saveOptOut(account.client, account.did, out);
+    this.deps.optOuts.set(account.did, out);
+    await this.showPublished();
   }
 
   /** Starts editing the account's plot: reads the stored record and moves the view there. */
@@ -390,5 +410,3 @@ export class PlotEditor {
     };
   }
 }
-
-const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));

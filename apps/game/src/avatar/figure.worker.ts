@@ -1,6 +1,8 @@
 // Makes the solid figures of characters off the main thread: decodes the sprite sheet, builds one mesh per step of the
-// walk (voxel.ts, about 10 ms each) and a picture of the character for the UI.
+// walk (voxel.ts, about 15 ms each) and a picture of the character for the UI.
+import type { CarriedSheet } from '@profile-garden/core';
 import * as Comlink from 'comlink';
+import type { Prop } from './props.ts';
 import { type Frame, type SheetLayout, sheetViews, strideOf } from './sheet.ts';
 import { footRow, type VoxelMesh, voxelize } from './voxel.ts';
 
@@ -62,10 +64,28 @@ function picture(f: Frame, b: Box): Promise<Blob> {
   return canvas.convertToBlob();
 }
 
+/** The carried things in every column of the sheet. One that cannot be read stays a part of the body's drawing. */
+async function carriedViews(carried: readonly CarriedSheet[], sheet: Frame, layout: SheetLayout): Promise<Prop[][]> {
+  const sheets = await Promise.all(
+    carried.map(async ({ place, image }) => ({ place, frame: await decode(image).catch(() => null) })),
+  );
+  const things = sheets.flatMap(({ place, frame }) =>
+    frame?.width === sheet.width && frame.height === sheet.height ? [{ place, steps: sheetViews(frame, layout) }] : [],
+  );
+  return Array.from({ length: layout.columns }, (_, c) =>
+    things.flatMap(({ place, steps }) => (steps[c] ? [{ kind: place, views: steps[c] }] : [])),
+  );
+}
+
 const api = {
   /** The figure of a sheet, given as pixels or as an image file. Null if there is nothing drawn on it. */
-  async build(sheet: Frame | Blob, layout: SheetLayout): Promise<FigureData | null> {
-    const views = sheetViews(sheet instanceof Blob ? await decode(sheet) : sheet, layout);
+  async build(
+    source: Frame | Blob,
+    layout: SheetLayout,
+    carried: readonly CarriedSheet[] = [],
+  ): Promise<FigureData | null> {
+    const sheet = source instanceof Blob ? await decode(source) : source;
+    const views = sheetViews(sheet, layout);
     const front = views[layout.idle]?.front;
     const box = front && drawn(front);
     if (!(front && box)) {
@@ -73,7 +93,10 @@ const api = {
     }
     // the same ground row for all steps, so the figure does not bob by a drawn pixel
     const foot = Math.max(...views.map(footRow));
-    const steps = views.map((v, column) => voxelize(v, foot, { stride: strideOf(layout, column) }));
+    const props = await carriedViews(carried, sheet, layout);
+    const steps = views.map((v, column) =>
+      voxelize(v, foot, { stride: strideOf(layout, column), props: props[column] ?? [] }),
+    );
     const data = {
       steps,
       frameHeight: front.height,

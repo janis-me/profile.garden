@@ -33,7 +33,7 @@
     color: var(--color-ink);
     background: var(--color-paper);
     box-shadow: var(--frame);
-    transform: translate(-50%, calc(-100% - 18px));
+    transform: translate(calc(-50% + var(--slide, 0px)), calc(-100% - 18px));
     transform-origin: 50% 100%;
     animation: card-in 340ms var(--spring) backwards;
   }
@@ -47,7 +47,7 @@
     content: "";
     position: absolute;
     top: calc(100% + 2 * var(--px));
-    left: calc(50% - 6px);
+    left: calc(50% - 6px - var(--slide, 0px));
     width: 12px;
     height: 12px;
     background:
@@ -108,7 +108,7 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    max-height: 340px;
+    max-height: min(340px, 100dvh - 260px);
     margin: 0 calc(-1 * var(--space-2));
     padding: 0;
     overflow-y: auto;
@@ -132,8 +132,18 @@
     animation-delay: 90ms;
   }
 
-  .menu-rows__back {
-    margin-top: var(--space-1);
+  .menu-rows[data-long="true"] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .plot-card__body:has(.menu-rows[data-long="true"]) {
+    max-width: min(580px, 100vw - 28px);
+  }
+
+  /* stays in view while a list scrolls */
+  .menu-back {
+    margin: 0 calc(-1 * var(--space-2));
     padding-top: var(--space-1);
     border-top: var(--px) solid var(--color-paper-line);
   }
@@ -259,6 +269,95 @@
     animation: fade-in var(--fade);
   }
 
+  .menu-row__symbol {
+    display: none;
+  }
+
+  /* on touch screens: a smaller card with icons instead of keys, and no second lines */
+  @media (pointer: coarse) {
+    .plot-card {
+      --px: 2px;
+    }
+
+    .plot-card__body,
+    .plot-card__body:has(.menu-rows[data-long="true"]) {
+      gap: var(--space-1);
+      min-width: 150px;
+      max-width: min(210px, 60vw);
+      padding: 6px 8px;
+    }
+
+    .plot-card__name {
+      font-size: var(--text-m);
+    }
+
+    .plot-card__handle {
+      font-size: 15px;
+    }
+
+    .menu-title {
+      padding-top: var(--space-1);
+    }
+
+    .menu-row {
+      min-width: 0;
+      min-height: 44px;
+    }
+
+    .menu-row__key,
+    .menu-row__detail {
+      display: none;
+    }
+
+    /* why a row cannot be used now */
+    .menu-row[aria-disabled="true"] .menu-row__detail {
+      display: block;
+      white-space: normal;
+    }
+
+    .menu-row__symbol {
+      display: block;
+      color: var(--color-wood);
+    }
+
+    .menu-row[data-primary="true"] {
+      background: var(--color-marigold);
+    }
+
+    .menu-row[data-primary="true"] .menu-row__symbol {
+      color: inherit;
+    }
+
+    .menu-rows,
+    .menu-rows[data-long="true"] {
+      display: flex;
+      max-height: min(34dvh, 220px);
+    }
+
+    .menu-back {
+      margin: 0;
+    }
+  }
+
+  /* a phone held upright: the editor is a sheet in the lower half, under the plot */
+  @media (max-width: 600px) and (orientation: portrait) {
+    .editor {
+      top: auto;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      width: auto;
+      max-width: none;
+      height: 46dvh;
+      margin-bottom: 0;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .preview {
+      display: none;
+    }
+  }
+
   @keyframes menu-row-refused {
     25% {
       transform: translateX(-4px);
@@ -272,7 +371,7 @@
   @keyframes card-in {
     from {
       opacity: 0;
-      transform: translate(-50%, calc(-100% + 6px)) scale(0.88);
+      transform: translate(calc(-50% + var(--slide, 0px)), calc(-100% + 6px)) scale(0.88);
     }
 
     40% {
@@ -283,7 +382,7 @@
   @keyframes card-out {
     to {
       opacity: 0;
-      transform: translate(-50%, calc(-100% - 8px)) scale(0.94);
+      transform: translate(calc(-50% + var(--slide, 0px)), calc(-100% - 8px)) scale(0.94);
     }
   }
 

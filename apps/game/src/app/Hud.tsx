@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { MapOverlay } from '../map/MapOverlay.tsx';
+import { TouchControls } from '../player/TouchControls.tsx';
 import { EditPanel } from '../plot/EditPanel.tsx';
 import { PlotCard } from '../plot/PlotCard.tsx';
 import { useStore } from '../plot/store.ts';
@@ -6,6 +8,7 @@ import { type UrlOptions, usePrefs } from '../settings.ts';
 import { Button } from '../ui/Button.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Kbd } from '../ui/Panel.tsx';
+import { useTouch } from '../ui/touch.ts';
 import type { Game } from './load.ts';
 import type { FrameStats } from './stats.ts';
 import { notify, useUi } from './ui.ts';
@@ -13,12 +16,15 @@ import { useWindowKeys } from './windowKeys.ts';
 import { Windows } from './windows/Windows.tsx';
 
 const openHub = () => useUi.getState().openWindow('hub');
+const openMap = () => useUi.getState().openWindow('map');
 
 export function Hud({ game, stats, options }: { game: Game; stats: FrameStats; options: UrlOptions }) {
   const editing = useStore(game.editor.store, s => s.phase !== 'off');
   const showStats = usePrefs(s => s.debug.stats);
   const windows = useUi(s => s.windows.length > 0);
+  const taken = useUi(s => s.cameraTaken);
   const notice = useUi(s => s.notice);
+  const touch = useTouch();
   const lookHint = useUi(s => !(s.looking || s.dialog));
   useWindowKeys(!editing);
   useEffect(() => {
@@ -29,21 +35,37 @@ export function Hud({ game, stats, options }: { game: Game; stats: FrameStats; o
   return (
     <>
       {showStats ? <DebugStats game={game} stats={stats} /> : null}
-      {editing || windows ? null : (
+      {editing || windows || taken ? null : (
         <>
-          {/* touch screens have no Esc key */}
-          <Button className="menu-button" iconOnly aria-label="Menu" onClick={openHub}>
-            <Icon name="flower" />
-          </Button>
-          <PlotCard profiles={game.profiles} editor={game.editor} />
-          {lookHint ? (
+          {touch ? (
+            <>
+              <nav className="touch-bar" aria-label="Menu and map">
+                <Button iconOnly aria-label="Menu" onClick={openHub}>
+                  <Icon name="flower" />
+                </Button>
+                <Button iconOnly aria-label="Map" onClick={openMap}>
+                  <Icon name="map" />
+                </Button>
+              </nav>
+              <TouchControls player={game.player} />
+            </>
+          ) : null}
+          <PlotCard profiles={game.profiles} characters={game.characters} editor={game.editor} />
+          {lookHint && !touch ? (
             <p className="sign look-hint">
-              Click to look around <Kbd>Esc</Kbd> Menu
+              Click to look around <Kbd>R</Kbd> Skateboard <Kbd>G</Kbd> Hello <Kbd>M</Kbd> Map <Kbd>Esc</Kbd> Menu
             </p>
           ) : null}
         </>
       )}
-      {editing ? <EditHelp /> : <Windows game={game} />}
+      {editing ? (
+        <EditHelp />
+      ) : (
+        <>
+          <MapOverlay game={game} />
+          <Windows game={game} />
+        </>
+      )}
       <EditPanel editor={game.editor} geoms={game.items} forceWebGL={options.forceWebGL} />
       {notice === null ? null : <Notice key={notice.n} text={notice.text} />}
     </>
@@ -53,8 +75,7 @@ export function Hud({ game, stats, options }: { game: Game; stats: FrameStats; o
 function EditHelp() {
   return (
     <p className="sign help">
-      Drag to turn the view, wheel to zoom <Kbd>Q</Kbd> <Kbd>E</Kbd> Turn the item <Kbd>Del</Kbd> Remove{' '}
-      <Kbd>Ctrl Z</Kbd> Undo <Kbd>Esc</Kbd> Back
+      <Kbd>E</Kbd> Place or select <Kbd>F</Kbd> Remove <Kbd>R</Kbd> Turn <Kbd>Ctrl Z</Kbd> Undo <Kbd>B</Kbd> Back
     </p>
   );
 }

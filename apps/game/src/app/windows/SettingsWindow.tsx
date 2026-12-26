@@ -1,5 +1,5 @@
 // Settings apply at once and are saved (settings.ts).
-import { useCallback, useState } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
 import { type DebugFlag, type Quality, usePrefs, VIEW_DISTANCE } from '../../settings.ts';
 import { Choice, type ChoiceOption } from '../../ui/Choice.tsx';
 import { Hint, Panel, Section } from '../../ui/Panel.tsx';
@@ -8,10 +8,11 @@ import { type Tab, TabPanel, Tabs } from '../../ui/Tabs.tsx';
 import { Toggle } from '../../ui/Toggle.tsx';
 import { useUi } from '../ui.ts';
 
-type Page = 'graphics' | 'views';
+type Page = 'graphics' | 'sound' | 'views';
 
 const PAGES: readonly Tab<Page>[] = [
   { id: 'graphics', label: 'Graphics' },
+  { id: 'sound', label: 'Sound' },
   { id: 'views', label: 'Views' },
 ];
 
@@ -23,14 +24,28 @@ const QUALITY: readonly ChoiceOption<Quality>[] = [
 const metres = (m: number) => `${m} m`;
 const back = () => useUi.getState().back();
 
+const PAGE: Readonly<Record<Page, ReactNode>> = {
+  graphics: <GraphicsPage />,
+  sound: <SoundPage />,
+  views: <ViewsPage />,
+};
+
 export function SettingsWindow() {
   const [page, setPage] = useState<Page>('graphics');
   return (
     <Panel title="Settings" icon="gear" onClose={back}>
       <Tabs label="Settings pages" tabs={PAGES} value={page} onChange={setPage} />
-      <TabPanel id={page}>{page === 'graphics' ? <GraphicsPage /> : <ViewsPage />}</TabPanel>
+      <TabPanel id={page}>{PAGE[page]}</TabPanel>
     </Panel>
   );
+}
+
+const percent = (v: number) => `${Math.round(v * 100)} %`;
+
+function SoundPage() {
+  const volume = usePrefs(s => s.volume);
+  const setVolume = usePrefs(s => s.setVolume);
+  return <Slider label="Volume" min={0} max={1} step={0.05} value={volume} format={percent} onChange={setVolume} />;
 }
 
 function GraphicsPage() {
@@ -44,7 +59,7 @@ function GraphicsPage() {
         <span>Quality</span>
         <Choice label="Quality" options={QUALITY} value={quality} onChange={setQuality} />
       </div>
-      <Hint>Low turns off shadows, ambient occlusion and the grass.</Hint>
+      <Hint>Low turns off shadows, ambient occlusion, the glow and the grass.</Hint>
       <Slider
         label="View distance"
         min={VIEW_DISTANCE.min}
@@ -61,9 +76,17 @@ function GraphicsPage() {
 function ViewsPage() {
   const camera = useUi(s => s.camera);
   const setCamera = useUi(s => s.setCamera);
+  const firstPerson = useUi(s => s.firstPerson);
+  const setFirstPerson = useUi(s => s.setFirstPerson);
   const fly = useCallback((on: boolean) => setCamera(on ? 'fly' : 'walk'), [setCamera]);
   return (
     <>
+      <Toggle
+        label="First person"
+        hint="Look out of your character's eyes (V)"
+        checked={firstPerson}
+        onChange={setFirstPerson}
+      />
       <Toggle
         label="Free camera"
         hint="Fly over the world instead of walking"

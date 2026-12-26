@@ -2,9 +2,14 @@
 // which shows instead of its published record. Changes reach the chunk workers as worldgen's custom-plot input,
 // debounced, and the chunks that touch a changed plot are rebuilt.
 import type { PlotRecord } from '@profile-garden/core';
-import { type CustomPlot, cellKey } from '@profile-garden/worldgen';
-import type { ChunkManager } from '../world/ChunkManager.ts';
+import { type CustomPlot, type CustomPlots, cellKey } from '@profile-garden/worldgen';
 import { toCustomPlot } from './custom.ts';
+
+/** What shows customized plots: the chunks and the map. */
+export interface PlotView {
+  /** `cells` are the ones that changed since the last call. */
+  setCustomPlots(plots: CustomPlots, cells: readonly { cx: number; cz: number }[]): void;
+}
 
 interface Entry {
   cx: number;
@@ -20,10 +25,15 @@ export class PlotLayer {
   private preview: Entry | null = null;
   private readonly changed = new Map<number, { cx: number; cz: number }>();
   private timer: ReturnType<typeof setTimeout> | null = null;
-  private readonly manager: ChunkManager;
+  private readonly views: readonly PlotView[];
 
-  public constructor(manager: ChunkManager) {
-    this.manager = manager;
+  public constructor(views: readonly PlotView[]) {
+    this.views = views;
+  }
+
+  /** Cells of the plots their owners customized. */
+  public get cells(): { cx: number; cz: number }[] {
+    return [...this.published.values()].map(({ cx, cz }) => ({ cx, cz }));
   }
 
   /** The published record of a plot, or null when it has none (the generated garden shows). */
@@ -67,7 +77,10 @@ export class PlotLayer {
     if (this.preview) {
       plots.set(cellKey(this.preview.cx, this.preview.cz), this.preview.plot);
     }
-    this.manager.setCustomPlots(plots, [...this.changed.values()]);
+    const cells = [...this.changed.values()];
+    for (const view of this.views) {
+      view.setCustomPlots(plots, cells);
+    }
     this.changed.clear();
   }
 }

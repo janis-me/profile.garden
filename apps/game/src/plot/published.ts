@@ -1,6 +1,7 @@
 // Published plots of other players: the relay lists every repo with a garden.profile.plot record, and each record is
 // read from its owner's PDS. Fine while there are few; a backend index replaces this later (docs/research/21).
 import { fetchPlot, listPlotOwners, type PdsLocator } from '@profile-garden/core';
+import type { OptOuts } from '../profiles/OptOuts.ts';
 import { findPlot, type Snapshot } from '../snapshot/snapshot.ts';
 import type { PlotLayer } from './PlotLayer.ts';
 
@@ -12,6 +13,7 @@ export async function loadPublishedPlots(
   snapshot: Snapshot,
   layer: PlotLayer,
   locate: PdsLocator,
+  optOuts: OptOuts,
   signal?: AbortSignal,
 ): Promise<number> {
   const owners = [...(await listPlotOwners())].slice(0, MAX_OWNERS);
@@ -20,8 +22,11 @@ export async function loadPublishedPlots(
     for (let did = owners.pop(); did !== undefined && !signal?.aborted; did = owners.pop()) {
       try {
         const cell = await findPlot(snapshot, did);
-        const stored = cell && (await fetchPlot(did, locate));
-        if (cell && stored?.record && !signal?.aborted) {
+        if (!cell || (await optOuts.hides(did))) {
+          continue;
+        }
+        const stored = await fetchPlot(did, locate);
+        if (stored?.record && !signal?.aborted) {
           layer.setPublished(cell.cx, cell.cz, stored.record);
           shown++;
         }

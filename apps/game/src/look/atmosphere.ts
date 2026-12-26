@@ -11,23 +11,41 @@ import {
   fog,
   max,
   mix,
-  mx_fractal_noise_float,
   normalize,
   normalWorldGeometry,
   positionWorld,
   pow,
   select,
   smoothstep,
+  texture,
   time,
   uniform,
+  vec2,
   vec3,
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import { cloudPixels } from './tileable.ts';
 
 type V3 = THREE.Node<'vec3'>;
 
 /** Direction towards the sun: afternoon, about 30 degrees high and from the side, so trees cast long shadows. */
 export const SUN_DIRECTION = new THREE.Vector3(0.78, 0.5, 0.22).normalize();
+
+/** The picture of the clouds covers this much of the layer they lie on (its height above the camera is 1). */
+const CLOUD_TILE = 9;
+const CLOUD_PIXELS = 512;
+const cloudPicture = new THREE.DataTexture(
+  cloudPixels(CLOUD_PIXELS, 10, 5),
+  CLOUD_PIXELS,
+  CLOUD_PIXELS,
+  THREE.RedFormat,
+);
+cloudPicture.wrapS = THREE.RepeatWrapping;
+cloudPicture.wrapT = THREE.RepeatWrapping;
+cloudPicture.magFilter = THREE.LinearFilter;
+cloudPicture.minFilter = THREE.LinearMipmapLinearFilter;
+cloudPicture.generateMipmaps = true;
+cloudPicture.needsUpdate = true;
 
 const linear = (hex: string) => new THREE.Color(hex);
 
@@ -59,12 +77,19 @@ const hazeAt = Fn(([dir]: [V3]) => {
   return mix(atmosphere.horizon, atmosphere.sunHaze, pow(towards, float(6)).mul(0.55));
 });
 
+export const sunDirection = atmosphere.sunDirection;
+
+/** The sky without clouds and sun, for what mirrors it. */
+export const skyColour = Fn(([dir]: [V3]) =>
+  mix(hazeAt(dir), atmosphere.zenith, pow(smoothstep(0, 0.65, max(dir.y, 0)), float(0.6))),
+);
+
 /** The background: a gradient from haze to zenith, a sun disc with glow, and slow clouds. */
 export const skyNode = Fn(() => {
   const dir = normalize(normalWorldGeometry);
   const up = max(dir.y, 0);
   const sunDot = max(dot(dir, atmosphere.sunDirection), 0);
-  const base = mix(hazeAt(dir), atmosphere.zenith, pow(smoothstep(0, 0.65, up), float(0.6)));
+  const base = skyColour(dir);
   const glow = atmosphere.sunHaze.mul(
     pow(sunDot, float(12))
       .mul(0.45)
@@ -72,8 +97,11 @@ export const skyNode = Fn(() => {
   );
   // clouds on a flat layer: project the view ray onto a plane above the camera, fade them out at the horizon
   const plane = dir.xz.div(max(up, 0.06)).mul(0.9);
-  const drift = vec3(plane.x.add(time.mul(0.004)), plane.y, time.mul(0.002));
-  const n = mx_fractal_noise_float(drift, 5, 2.1, 0.5, 1).mul(0.5).add(0.5);
+  const drift = plane.add(vec2(time.mul(0.004), 0)).div(CLOUD_TILE);
+  // the second, slower copy keeps the pattern from repeating in view
+  const n = texture(cloudPicture, drift)
+    .r.mul(0.7)
+    .add(texture(cloudPicture, drift.mul(0.37).add(0.31)).r.mul(0.3));
   const cover = smoothstep(atmosphere.cloudCover.oneMinus(), atmosphere.cloudCover.oneMinus().add(0.3), n);
   const lit = mix(atmosphere.cloudShade, atmosphere.cloudColor, smoothstep(0.35, 0.95, n).oneMinus().mul(0.6).add(0.4));
   const cloud = mix(lit, atmosphere.sunHaze, pow(sunDot, float(6)).mul(0.4));

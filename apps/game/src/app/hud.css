@@ -51,29 +51,37 @@
     animation: notice-in var(--pop);
   }
 
-  .menu-button {
+  /* touch screens: the menu and the map, and the movement controls (TouchControls.tsx) */
+  .touch-bar {
     position: fixed;
     z-index: var(--z-hud);
-    top: var(--space-2);
-    left: var(--space-2);
+    top: calc(var(--space-2) + env(safe-area-inset-top));
+    left: calc(var(--space-2) + env(safe-area-inset-left));
+    display: flex;
+    gap: var(--space-2);
   }
 
-  /* with a mouse, Esc opens the hub */
-  @media (pointer: fine) {
-    .menu-button {
-      display: none;
-    }
+  /* only the stick and the buttons take touches; the rest turns the view */
+  .touch-controls {
+    position: fixed;
+    z-index: var(--z-hud);
+    inset: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    pointer-events: none;
   }
 
-  /* touch screens: no mouse look and no keys to show */
-  @media (pointer: coarse) {
-    .look-hint,
-    .menu-row__key {
-      display: none;
-    }
+  .touch-actions {
+    position: absolute;
+    right: 14px;
+    bottom: 92px;
+    display: flex;
+    gap: var(--space-2);
   }
 
-  @media (max-width: 600px) {
+  .touch-controls > * {
+    pointer-events: auto;
+  }
+
+  @media (pointer: coarse), (max-width: 600px) {
     .help {
       display: none;
     }

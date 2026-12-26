@@ -1,10 +1,12 @@
 import { SOLID } from '@profile-garden/assets';
 import { plotToWorld, RENDER_CHUNK, worldToPlot } from '@profile-garden/core';
 import { describe, expect, it } from 'vitest';
-import { Gait, type Pose } from '../src/avatar/gait.ts';
+import { findArms } from '../src/avatar/arms.ts';
+import { Gait, type Pose, standing } from '../src/avatar/gait.ts';
 import { GARDENERS, gardenerSheet } from '../src/avatar/gardeners.ts';
-import { type GroundSource, PlotGround, type Point } from '../src/avatar/plotGround.ts';
-import { type Frame, sheetLayout, sheetViews, strideOf } from '../src/avatar/sheet.ts';
+import { Ground, type GroundSource, type Point } from '../src/avatar/ground.ts';
+import { type Prop, takeOff } from '../src/avatar/props.ts';
+import { type Frame, sheetLayout, sheetViews, strideOf, type Views } from '../src/avatar/sheet.ts';
 import { footRow, voxelize } from '../src/avatar/voxel.ts';
 import { type Home, Wanderer } from '../src/avatar/wander.ts';
 
@@ -102,6 +104,128 @@ describe('voxelize', () => {
   });
 });
 
+describe('arms', () => {
+  const W = 20;
+  const H = 24;
+  /** A block figure: a head, a body 8 wide, arms 3 wide with a gap before the hands, and two legs. */
+  const draw = (set: (x: number, y: number) => boolean): Frame => {
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) {
+      if (set(i % W, Math.floor(i / W))) {
+        data.set([200, 150, 120, 255], i * 4);
+      }
+    }
+    return { width: W, height: H, data };
+  };
+  const inside = (v: number, a: number, b: number) => v >= a && v <= b;
+  const body = (x: number, y: number) => (y < 10 ? inside(x, 4, 15) : inside(x, 6, 13));
+  const arm = (x: number, y: number) =>
+    inside(y, 11, 18) && (inside(x, 2, y < 15 ? 5 : 4) || inside(x, y < 15 ? 14 : 15, 17));
+  const facing = draw((x, y) => body(x, y) || arm(x, y));
+  const side = draw((x, y) => inside(x, 6, 13) && y < H);
+  const views: Views = { front: facing, back: facing, left: side, right: side };
+
+  it('are found beside the body, down to the hands', () => {
+    const arms = findArms(views, 10, H - 1);
+    expect(arms.map(a => [a.from, a.to])).toEqual([
+      [11, 18],
+      [11, 18],
+    ]);
+    expect(arms.map(a => a.piece(18)?.x)).toEqual([
+      { a: 2, b: 4 },
+      { a: 15, b: 17 },
+    ]);
+  });
+
+  it('reach into the body where nothing is drawn between them, so no gap opens', () => {
+    const [low] = findArms(views, 10, H - 1);
+    expect(low?.piece(12)?.x.b).toBeGreaterThan(6);
+    expect(low?.covers(5, 12)).toBe(true);
+    expect(low?.covers(6, 12)).toBe(false);
+  });
+
+  it('are as thick in every row, however wide the body is', () => {
+    const [low] = findArms(views, 10, H - 1);
+    const thick = [11, 13, 15, 17].map(y => (low?.piece(y)?.z.b ?? 0) - (low?.piece(y)?.z.a ?? 0));
+    expect(new Set(thick).size).toBe(1);
+  });
+
+  it('are not seen in a figure without a step in its outline', () => {
+    const robe = draw((x, y) => inside(x, 8 - Math.floor(y / 4), 11 + Math.floor(y / 4)));
+    expect(findArms({ ...views, front: robe, back: robe }, 10, H - 1)).toEqual([]);
+  });
+});
+
+describe('carried things', () => {
+  const [, stand] = sheetViews(gardenerSheet(GARDENERS[0] as (typeof GARDENERS)[number]), LAYOUT);
+  if (!stand) {
+    throw new Error('no views');
+  }
+  const PINK = [255, 0, 255, 255];
+  const NAMES = ['front', 'left', 'right', 'back'] as const;
+  const each = (make: (n: (typeof NAMES)[number]) => Frame): Views => ({
+    front: make('front'),
+    left: make('left'),
+    right: make('right'),
+    back: make('back'),
+  });
+  /** A pink cup of 5 x 5 pixels, in front of the belly but too far back in the side views; hidden from behind. */
+  const { width, height } = stand.front;
+  const cup: Prop = {
+    kind: 'hand',
+    views: each(n => {
+      const data = new Uint8ClampedArray(width * height * 4);
+      const shift = { front: 0, back: 0, left: 3, right: -3 }[n];
+      for (let y = 0; n !== 'back' && y < 5; y++) {
+        for (let x = 0; x < 5; x++) {
+          data.set(PINK, ((footRow(stand) - 10 + y) * width + (width >> 1) - 2 + shift + x) * 4);
+        }
+      }
+      return { width, height, data };
+    }),
+  };
+  const holding = each(n => {
+    const data = new Uint8ClampedArray(stand[n].data);
+    cup.views[n].data.forEach((v, i, all) => {
+      if (all[i | 3]) {
+        data[i] = v;
+      }
+    });
+    return { width, height, data };
+  });
+  const isPink = (d: ArrayLike<number>, i: number) => d[i] === 255 && d[i + 1] === 0 && d[i + 2] === 255;
+  const pinkIn = (f: Frame) => f.data.filter((_, i) => i % 4 === 0 && isPink(f.data, i)).length;
+
+  it('come off the body, which is whole again under them', () => {
+    const { body, props } = takeOff(holding, [cup]);
+    expect(props).toEqual([cup]);
+    for (const n of NAMES) {
+      expect(pinkIn(body[n]), n).toBe(0);
+    }
+    const drawn = (f: Frame) => f.data.filter((a, i) => i % 4 === 3 && a > 0).length;
+    expect(drawn(body.front)).toBeGreaterThanOrEqual(drawn(stand.front) - 2);
+  });
+
+  it('are left alone if the sheet was changed after the layers were saved', () => {
+    expect(takeOff(stand, [cup])).toEqual({ body: stand, props: [] });
+  });
+
+  it('stand out in front of the body as solids', () => {
+    const m = voxelize(holding, footRow(holding), { stride: 0, props: [cup] });
+    let front = 0;
+    let sides = 0;
+    // four corners to a face
+    for (let i = 0; i < m.position.length / 3; i += 4) {
+      if (isPink(m.color, i * 4)) {
+        front += m.normal[i * 4 + 2] === 127 ? 1 : 0;
+        sides += Math.abs(m.normal[i * 4] ?? 0) === 127 ? 1 : 0;
+      }
+    }
+    expect(front).toBeGreaterThanOrEqual(25 * 0.75);
+    expect(sides).toBeGreaterThan(0);
+  });
+});
+
 describe('Gait', () => {
   const run = (pose: Pose, seconds: number, gait = new Gait(LAYOUT)) => {
     const columns = new Set<number>();
@@ -113,22 +237,46 @@ describe('Gait', () => {
   };
 
   it('stands still, and walks through all steps leaning forward', () => {
-    expect([...run({ speed: 0, climb: 0, grounded: true }, 2).columns]).toEqual([1]);
-    const walk = run({ speed: 3, climb: 0, grounded: true }, 2);
+    expect([...run(standing(), 2).columns]).toEqual([1]);
+    const walk = run({ ...standing(), speed: 3 }, 2);
     expect(walk.columns).toEqual(new Set([0, 1, 2]));
     expect(walk.gait.lean).toBeGreaterThan(0.03);
   });
 
   it('squashes on landing and settles again', () => {
-    const { gait } = run({ speed: 0, climb: -5, grounded: false }, 0.5);
+    const { gait } = run({ ...standing(), climb: -5, grounded: false }, 0.5);
     let low = 1;
     for (let i = 0; i < 30; i++) {
-      gait.update(FRAME, { speed: 0, climb: 0, grounded: true });
+      gait.update(FRAME, standing());
       low = Math.min(low, gait.stretch);
     }
     expect(low).toBeLessThan(0.93);
-    run({ speed: 0, climb: 0, grounded: true }, 2, gait);
+    run(standing(), 2, gait);
     expect(Math.abs(gait.stretch - 1)).toBeLessThan(0.01);
+  });
+
+  it('stands sideways on the board, leans into a turn and flips the board in a jump', () => {
+    const { gait, columns } = run({ ...standing(), riding: true, speed: 8, turn: 1 }, 2);
+    expect(columns.has(1)).toBe(true);
+    expect(gait.side).toBeGreaterThan(1);
+    expect(gait.roll).toBeGreaterThan(0.2);
+    expect(gait.flip).toBe(0);
+    const jump = { ...standing(), riding: true, speed: 8, climb: 4, grounded: false };
+    run(jump, 0.1, gait);
+    expect(gait.flip).toBeGreaterThan(1);
+    run(jump, 1, gait);
+    expect(gait.flip).toBe(0);
+    run(standing(), 2, gait);
+    expect(Math.abs(gait.side)).toBeLessThan(0.01);
+  });
+
+  it('hops once for every greeting', () => {
+    const { gait } = run({ ...standing(), greetings: 4 }, 0.5);
+    expect(gait.lift).toBeLessThan(0.01);
+    run({ ...standing(), greetings: 5 }, 0.15, gait);
+    expect(gait.lift).toBeGreaterThan(0.1);
+    run({ ...standing(), greetings: 5 }, 2, gait);
+    expect(gait.lift).toBeLessThan(0.01);
   });
 });
 
@@ -173,12 +321,24 @@ describe('Wanderer', () => {
     expect(w.greeting).toBe(false);
   });
 
+  it('answers a greeting from nearby only', () => {
+    const w = Wanderer.at(home, sequence(3)) as Wanderer;
+    w.update(FRAME, far, 1);
+    w.update(FRAME, far, 2);
+    expect(w.greetings).toBe(0);
+    const near = { x: w.x + 3, z: w.z };
+    w.update(FRAME, near, 2);
+    expect(w.greetings).toBe(1);
+    w.update(FRAME, near, 3);
+    expect(w.greetings).toBe(2);
+  });
+
   it('is nowhere if there is no room', () => {
     expect(Wanderer.at({ ...home, free: () => false }, sequence(1))).toBeNull();
   });
 });
 
-describe('PlotGround', () => {
+describe('Ground of a plot', () => {
   const seed = 1;
   const cell = { cx: 10, cz: 11 };
   const middle = plotToWorld(seed, cell.cx, cell.cz, 500, 500, { x: 0, z: 0 });
@@ -194,7 +354,7 @@ describe('PlotGround', () => {
           ])
         : new Float32Array(0),
   };
-  const ground = new PlotGround(source, seed, cell);
+  const ground = Ground.plot(source, seed, cell);
 
   it('keeps clear of posts and walls', () => {
     const at = (dx: number, dz: number) => ({ x: middle.x + dx, z: middle.z + dz });

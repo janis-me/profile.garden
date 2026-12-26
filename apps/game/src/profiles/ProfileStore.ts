@@ -1,8 +1,9 @@
 // Live profile data for plots. Small request budget: one request in flight, at least `interval` ms between
 // requests, only DIDs the profile feed asks for (nearest first), full batches unless a plot close to the player waits,
-// results cached for the session. Accounts the source does not return, hidden accounts (`!no-unauthenticated`) and
+// results cached for the session. Accounts the source does not return (gone or opted out), hidden accounts (`!no-unauthenticated`) and
 // invalid handles are cached as null: their plot shows no card.
 import { type AtprotoClient, fetchProfiles, isHiddenWithoutLogin, type ProfileSummary } from '@profile-garden/core';
+import type { OptOuts } from './OptOuts.ts';
 
 export interface Profile {
   handle: string;
@@ -15,8 +16,19 @@ export interface ProfileSource {
   fetch(dids: readonly string[]): Promise<Map<string, ProfileSummary>>;
 }
 
-export const appViewSource = (client: AtprotoClient): ProfileSource => ({
-  fetch: dids => fetchProfiles(client, dids),
+export const appViewSource = (client: AtprotoClient, optOuts: OptOuts): ProfileSource => ({
+  fetch: async dids => {
+    const [found, hidden] = await Promise.all([
+      fetchProfiles(client, dids),
+      Promise.all(dids.map(did => optOuts.hides(did))),
+    ]);
+    dids.forEach((did, i) => {
+      if (hidden[i]) {
+        found.delete(did);
+      }
+    });
+    return found;
+  },
 });
 
 /** getProfiles takes at most 25 actors. */
@@ -55,6 +67,11 @@ export class ProfileStore {
   /** undefined: not loaded yet; null: no name to show. */
   public get(did: string): Profile | null | undefined {
     return this.cache.get(did);
+  }
+
+  /** Asks for the profile again when it is wanted next. */
+  public forget(did: string): void {
+    this.cache.delete(did);
   }
 
   /** The DIDs the caller wants, most important first; replaces the previous wish list. */

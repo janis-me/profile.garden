@@ -14,10 +14,11 @@ export interface PlayerFigure {
 
 /** The account's character, or null while it loads, if it has none and when nobody is signed in. */
 export function useOwnFigure(figures: FigureStore, did: string | null): Figure | null {
-  const [figure, setFigure] = useState<Figure | null>(null);
+  const known = did === null ? null : (figures.ready(did) ?? null);
+  const [figure, setFigure] = useState(known);
   useEffect(() => {
     let current = true;
-    setFigure(null);
+    setFigure(did === null ? null : (figures.ready(did) ?? null));
     if (did !== null) {
       void figures.account(did).then(f => current && setFigure(f));
     }

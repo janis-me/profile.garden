@@ -8,6 +8,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { type RefObject, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three/webgpu';
 import { applyRig, lookFrom, RIGS, useCamera } from '../player/camera.ts';
+import { KEYS } from '../player/keys.ts';
 import { typing } from '../player/state.ts';
 import { type Decoration, decorationById, variantAt } from './catalog.ts';
 import { facing } from './custom.ts';
@@ -20,6 +21,8 @@ import { useStore } from './store.ts';
 const CLICK_PX = 5;
 /** Overlays float this far above the terrace so they do not flicker with the ground. */
 const LIFT = 0.04;
+/** A phone held upright, where the panel covers the lower half (plot.css). */
+const SHEET = '(max-width: 600px) and (orientation: portrait)';
 const COLOURS = { grid: '#ffffff', free: '#7ee08a', blocked: '#ff6b5b', hover: '#ffffff', selected: '#ffd34d' };
 
 interface Cell {
@@ -233,7 +236,11 @@ function useStartView(c: CameraControlsImpl | null, plot: Plot | null) {
     const dz = front.z - centre.z;
     const l = Math.hypot(dx, dz) || 1;
     applyRig(c, RIGS.plot);
-    const eye = { x: centre.x + (dx / l) * 16, y: plot.y + 16, z: centre.z + (dz / l) * 16 };
+    const sheet = matchMedia(SHEET).matches;
+    const away = sheet ? 21 : 16;
+    const eye = { x: centre.x + (dx / l) * away, y: plot.y + away, z: centre.z + (dz / l) * away };
+    // over the sheet, the plot belongs in the middle of the upper half
+    void c.setFocalOffset(0, sheet ? 7 : 0, 0, true);
     lookFrom(c, eye, { x: centre.x, y: plot.y, z: centre.z }, true);
     c.setBoundary(
       new THREE.Box3(
@@ -243,6 +250,7 @@ function useStartView(c: CameraControlsImpl | null, plot: Plot | null) {
     );
     return () => {
       c.setBoundary();
+      void c.setFocalOffset(0, 0, 0, true);
       c.enabled = true;
     };
   }, [c, plot]);
@@ -328,7 +336,7 @@ function useInput(editor: PlotEditor, controls: CameraControlsImpl | null, hover
 
     const onKey = (e: KeyboardEvent) => {
       if (!typing()) {
-        editKey(editor, e);
+        editKey(editor, e, hover.current);
       }
     };
 
@@ -357,17 +365,25 @@ function click(editor: PlotEditor, cell: Cell | null): void {
   }
 }
 
-/** Keyboard shortcuts of edit mode. */
-function editKey(editor: PlotEditor, e: KeyboardEvent): void {
+/** Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y. */
+function historyKey(editor: PlotEditor, e: KeyboardEvent): void {
+  if (e.altKey || !(e.code === 'KeyZ' || e.code === 'KeyY')) {
+    return;
+  }
+  e.preventDefault();
+  if (e.code === 'KeyY' || e.shiftKey) {
+    editor.redo();
+  } else {
+    editor.undo();
+  }
+}
+
+/** Keyboard shortcuts of edit mode: the main key works on what is under the pointer, the second one removes. */
+function editKey(editor: PlotEditor, e: KeyboardEvent, hover: Hover): void {
   const { selection, tool } = editor.store.get();
-  if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyZ' || e.code === 'KeyY')) {
-    e.preventDefault();
-    if (e.code === 'KeyY' || e.shiftKey) {
-      editor.redo();
-    } else {
-      editor.undo();
-    }
-  } else if (e.code === 'Escape') {
+  if (e.ctrlKey || e.metaKey || e.altKey) {
+    historyKey(editor, e);
+  } else if (e.code === 'Escape' || e.code === KEYS.back) {
     if (tool.type === 'place') {
       editor.pick(null);
     } else if (selection === null) {
@@ -375,9 +391,15 @@ function editKey(editor: PlotEditor, e: KeyboardEvent): void {
     } else {
       editor.select(null);
     }
-  } else if (e.code === 'KeyQ' || e.code === 'KeyE') {
-    editor.rotate(e.code === 'KeyE' ? TURN : -TURN);
-  } else if (e.code === 'Delete' || e.code === 'Backspace') {
+  } else if (e.code === KEYS.primary) {
+    if (tool.type === 'place' || hover.item === null) {
+      click(editor, hover.cell);
+    } else {
+      editor.select(hover.item);
+    }
+  } else if (e.code === 'KeyR') {
+    editor.rotate(e.shiftKey ? -TURN : TURN);
+  } else if (e.code === KEYS.secondary || e.code === 'Delete' || e.code === 'Backspace') {
     editor.removeSelected();
   }
 }

@@ -10,5 +10,7 @@ export default defineConfig({
     target: 'es2023',
     // public/ holds only local snapshots for the dev server; snapshots are deployed on their own
     copyPublicDir: false,
+    // the credits window links to it
+    license: { fileName: 'licenses.md' },
   },
 });

@@ -2,15 +2,16 @@
 // main thread integrates a few finished chunks per frame. Every chunk is one terrain mesh plus one merged prop mesh,
 // and its ground control map in a slot of the shared control atlas.
 import { LODS, type Lod, type PlotAnchor, type TemplateSet, terrainIndex } from '@profile-garden/assets';
-import { AXIS_X, AXIS_Z, CELL, cellStart, type P2, RENDER_CHUNK, toWorld } from '@profile-garden/core';
+import { AXIS_X, AXIS_Z, CELL, cellStart, type P2, RENDER_CHUNK, toWorld, WATER_LEVEL } from '@profile-garden/core';
 import type { CustomPlots } from '@profile-garden/worldgen';
 import * as Comlink from 'comlink';
 import * as THREE from 'three/webgpu';
+import { DEEP } from '../look/water.ts';
 import type { Snapshot } from '../snapshot/snapshot.ts';
 import type { BuildResult, ChunkWorkerApi } from './chunk.worker.ts';
 import type { ControlSlot, GroundControl } from './ground/control.ts';
 import type { TerrainUserData } from './ground/material.ts';
-import { lodFor } from './lod.ts';
+import { lodFor, RINGS, type Rings } from './lod.ts';
 
 export interface ChunkManagerOptions {
   snapshot: Snapshot;
@@ -19,9 +20,13 @@ export interface ChunkManagerOptions {
   /** The control atlas the terrain material reads. */
   ground: GroundControl;
   terrainMaterial: THREE.Material;
+  /** For chunks that lie deep below the water as a whole; much cheaper. */
+  seabedMaterial: THREE.Material;
   propMaterial: THREE.Material;
   /** Meters from the focus to the farthest chunk. */
   viewDistance: number;
+  /** How far the detailed chunks reach. */
+  rings?: Rings;
   /** Finished chunks integrated per frame; bounds the main-thread cost of streaming. */
   uploadBudget?: number;
   workers?: number;
@@ -88,8 +93,9 @@ export class ChunkManager {
 
   public constructor(options: ChunkManagerOptions) {
     this.options = {
+      rings: RINGS.high,
       uploadBudget: 2,
-      workers: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)),
+      workers: Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1)),
       ...options,
     };
     this.indices = LODS.map(segs => new THREE.BufferAttribute(terrainIndex(segs), 1));
@@ -126,6 +132,7 @@ export class ChunkManager {
     }
     this.options.ground.dispose();
     this.options.terrainMaterial.dispose();
+    this.options.seabedMaterial.dispose();
     this.options.propMaterial.dispose();
   }
 
@@ -176,6 +183,14 @@ export class ChunkManager {
   public setViewDistance(meters: number): void {
     if (meters !== this.options.viewDistance) {
       this.options.viewDistance = meters;
+      this.centre = { cx: Number.NaN, cz: Number.NaN };
+    }
+  }
+
+  /** Changes how far the detailed chunks reach; the next update rebuilds the ones that change. */
+  public setRings(rings: Rings): void {
+    if (rings !== this.options.rings) {
+      this.options.rings = rings;
       this.centre = { cx: Number.NaN, cz: Number.NaN };
     }
   }
@@ -243,7 +258,7 @@ export class ChunkManager {
           continue;
         }
         const k = key(cx + dx, cz + dz);
-        const lod = lodFor(Math.max(Math.abs(dx), Math.abs(dz)));
+        const lod = lodFor(Math.max(Math.abs(dx), Math.abs(dz)), this.options.rings);
         this.wanted.set(k, lod);
         if (!this.fresh(k, lod) && this.inFlight.get(k) !== lod) {
           this.queue.push({ key: k, cx: cx + dx, cz: cz + dz, lod, d2 });
@@ -340,7 +355,9 @@ export class ChunkManager {
       new THREE.Vector3(RENDER_CHUNK, t.maxY, RENDER_CHUNK),
     );
     geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere());
-    const terrain = this.place(new THREE.Mesh(geo, this.options.terrainMaterial), mesh.cx, mesh.cz);
+    const { terrainMaterial, seabedMaterial } = this.options;
+    const material = t.maxY < WATER_LEVEL - DEEP ? seabedMaterial : terrainMaterial;
+    const terrain = this.place(new THREE.Mesh(geo, material), mesh.cx, mesh.cz);
     terrain.userData = { groundSlot: slot } satisfies TerrainUserData;
     terrain.receiveShadow = true;
     // hills shade the ground only near the player; the far rings are past the last shadow cascade anyway

@@ -8,12 +8,11 @@ State of the `feat/initial-setup` branch and what comes next. Architecture and d
 - **Monorepo and toolchain.** pnpm workspace with `apps/game`, `packages/core`, `packages/worldgen`,
   `packages/assets` and `packages/map` (pnpm package plus uv project). TypeScript 7, Biome, knip, ruff,
   Vitest, pytest. `pnpm typecheck`, `pnpm lint` and `pnpm test` pass.
-- **Map bake (`packages/map`).** All layers ported from the research prototypes: source (HF follow graph),
-  eligibility, consent, similarity, grouping, arrangement, placement, naming cards, export, and the TypeScript bake.
-  Every layer has a fake in `fakes.py`; the fake-only build passes validation, bakes and loads in the game
-  (`pnpm --filter @profile-garden/map fixture`). The full bake (2.43M accounts) runs in about one hour; the snapshot
-  step takes about 9 s.
-- **World generation (`packages/worldgen`, `WORLDGEN_VERSION` 1.4.0).** Deterministic terrain, biomes, streets and
+- **Map bake (`packages/map`).** One command runs all steps, skips finished ones and continues after a stop
+  (`garden-map <build> run`). The current map is build `2026-12`: 2.29M plots, all 1,139 groups named. Its measures are
+  in `docs/research/71-methods-log.md`. Every method has a fake in `fakes.py`; the fake-only build bakes and loads in
+  the game (`pnpm --filter @profile-garden/map fixture`).
+- **World generation (`packages/worldgen`, `WORLDGEN_VERSION` 1.6.0).** Deterministic terrain, biomes, streets and
   lots, fields, ground and features. The golden hash matches in Node, Chromium and Firefox (`test:browser`).
 - **Game (`apps/game`).** Chunk streaming in a worker pool with one merged mesh per chunk, walking (ecctrl and
   Rapier, mouse look by pointer lock; a free camera in debug mode), live names from the public AppView, a loading screen, spawn and share
@@ -45,34 +44,20 @@ State of the `feat/initial-setup` branch and what comes next. Architecture and d
   the spawn: a green with a plaza and fountain near the middle of the world, on a border between cities and free of
   plots. The bake calms the terrain under it and runs country roads from the four nearest major cities to it.
 
-## Left to do on this branch
+- **Around the start.** Ramps, trampolines, balls, a skateboard, visitors, birds and butterflies, sounds, and a greeting.
+- **Accounts.** Sign-in, the plot editor, opt-out, an in-game map with search, and credits.
 
-1. **Commit** the current state as one commit, then continue in pull requests.
-2. **Gaps from the port:**
-   - WebKit/Safari golden hash: WebKit does not start on the dev machine (NixOS library paths).
-   - The prototype's benchmark harness is not ported, so there is no repeatable performance number yet.
+## Not verified yet
 
-Not verified yet: performance on a weak GPU (measured only on an RTX 5070 Ti and in headless Chromium), whether the
-normal maps are lit from the right side, and the shadows of swaying crowns (they do not move with the crowns). Grass
-grows a little into kerbs and fences, because the cover texture has a resolution of 1 m.
+- A real phone. A Radeon 610M is the stand-in for the measurements in `docs/architecture.md`.
+- Sign-in, saving a plot and chat with the narrow scope, on a real account and a public address.
+- The golden hash in WebKit: it does not start on the dev machine (NixOS library paths), CI runs it.
+- The mix of the sounds, and the names of the groups: the owner has to hear and read them.
 
-## Next
+## Left for a public release
 
-- More landform kinds: hills inside large cities, then rivers along city borders.
-- Models: import Quaternius and KayKit models into `packages/assets` with manifest entries (sources and licenses in
-  `docs/research/90-art-sources.md`). For that `TemplateBaker` must keep UVs and a texture layer index; imported glTF
-  models can stay R3F components. Props are flat-shaded vertex colours with one material until then.
-- Water (still one flat transparent plane), then procedural trees and fences.
-- The second render path for animated or interactive objects near the player (plot customizations, doors), as
-  described in `docs/architecture.md`.
-
-## v1 roadmap (after the base setup)
-
-1. Run the `consent` exclusion and re-bake before anything goes public.
-2. Group names and city labels, in the world and in the HUD.
-3. Minimap with Leaflet over baked image tiles, with click-to-travel.
-4. Performance and reach: gzip for snapshot files, cold start on a slow connection, touch controls, a test on a weak
-   GPU.
-5. Release basics: snapshot hosting and the `latest.json` pointer, credit for the follow-graph dataset (CC BY 4.0), an
-   opt-out page.
-6. After v1: the backend for per-chunk plot content and multiplayer.
+1. Hosting for the game and the 250 MB snapshot (21k chunk files), with compression, and the production
+   `oauth-client-metadata.json`.
+2. What an account without a plot gets: most visitors who sign in own nothing on the map.
+3. Decisions of the owner: whether visitors at the start are real accounts, and whether adult places are shown.
+4. After that: the backend with multiplayer, and activity data from Jetstream.

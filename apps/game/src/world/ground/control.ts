@@ -3,10 +3,11 @@
 import { LODS, type Lod } from '@profile-garden/assets';
 import { RENDER_CHUNK } from '@profile-garden/core';
 import * as THREE from 'three/webgpu';
+import { RINGS } from '../lod.ts';
 import { nearestTexture } from './near.ts';
 
 const WIDTH = 2048;
-const HEIGHT = 512;
+const HEIGHT = 1152;
 
 interface Region {
   size: number;
@@ -27,8 +28,9 @@ export class GroundControl {
     this.texture = nearestTexture(new Uint8Array(WIDTH * HEIGHT * 4), WIDTH, HEIGHT);
     const near = LODS[0] + 1;
     const far = LODS[2] + 1;
-    // two rows of near slots (56) are more than the 7 x 7 chunks of LOD 0 and 1; the rest is far slots
-    const nearRows = 2;
+    // near slots for the chunks of LOD 0 and 1 twice: after a short journey the ones around the old place keep theirs
+    // until they are rebuilt as far chunks. The rest is far slots
+    const nearRows = Math.ceil((2 * (2 * RINGS.high[1] + 1) ** 2) / Math.floor(WIDTH / near));
     const farRows = Math.floor((HEIGHT - nearRows * near) / far);
     this.regions = [this.region(near, 0, nearRows), this.region(far, nearRows * near, farRows)];
   }

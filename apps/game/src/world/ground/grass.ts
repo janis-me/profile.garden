@@ -9,6 +9,7 @@ import {
   clamp,
   color,
   cos,
+  Fn,
   float,
   floor,
   fract,
@@ -23,6 +24,7 @@ import {
   texture,
   textureLoad,
   transformNormalToView,
+  uniformArray,
   varying,
   vec2,
   vec3,
@@ -41,6 +43,14 @@ const BLADE_INDEX = [0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5, 4, 5, 6];
 const BLOOMS = ['#f4f1e8', '#f2cf3c', '#9a6ad8', '#e8708c'];
 /** Scale of the noise that gathers wild flowers into patches (1 / m). */
 const FLOWER_PATCHES = 0.09;
+
+/** Round places without grass, which no chunk knows (the playground). */
+export interface Clearing {
+  x: number;
+  z: number;
+  radius: number;
+}
+const MOST_CLEARINGS = 8;
 
 export interface GrassOptions {
   /** Side of the patch around the player (m); blades fade out towards its edge. */
@@ -85,7 +95,12 @@ function bladeGeometry({ patch, density }: GrassOptions): THREE.BufferGeometry {
   return g;
 }
 
-export function createGrass(near: NearGround, textures: GroundTextures, options: GrassOptions): THREE.Mesh {
+export function createGrass(
+  near: NearGround,
+  textures: GroundTextures,
+  options: GrassOptions,
+  clearings: readonly Clearing[],
+): THREE.Mesh {
   const patch = options.patch;
   const blade = attribute('blade', 'vec3');
   const shape = attribute('shape', 'vec2');
@@ -110,26 +125,43 @@ export function createGrass(near: NearGround, textures: GroundTextures, options:
 
   const distance = length(root.sub(cam));
   const fade = smoothstep(patch * 0.5, patch * 0.32, distance);
-  const amount = smoothstep(0.35, 0.8, cover.w).mul(fade).mul(float(inside));
+  const open = uniformArray(
+    Array.from({ length: MOST_CLEARINGS }, (_, i) => {
+      const c = clearings[i];
+      return c ? new THREE.Vector3(c.x, c.z, c.radius) : new THREE.Vector3(0, 0, -1);
+    }),
+    'vec3' as const,
+  );
+  const grows = Fn(() => {
+    const free = float(1).toVar();
+    for (let i = 0; i < clearings.length; i++) {
+      const c = open.element(i);
+      free.mulAssign(smoothstep(c.z, c.z.add(0.35), length(root.sub(c.xy))));
+    }
+    return free;
+  })();
+  const amount = smoothstep(0.35, 0.8, cover.w).mul(fade).mul(float(inside)).mul(grows);
   // a few blades are wild flowers instead: a thin stem with a head, more of them in patches
   const flowerShare = smoothstep(0.15, 0.6, mx_noise_float(root.mul(FLOWER_PATCHES)))
     .mul(0.12)
     .add(0.012);
   const flower = select(fract(blade.z.mul(53.17)).lessThan(flowerShare), float(1), float(0));
   const height = mix(mix(0.28, 0.62, blade.z), mix(0.36, 0.52, blade.z), flower).mul(amount);
-  const flowerWidth = select(along.greaterThan(0.5), float(0.055), float(0.01));
+  const flowerWidth = select(along.greaterThan(0.5), float(0.035), float(0.007));
+  // the head takes the upper two rows of the blade: small, at the end of the stem
+  const up = mix(along, select(along.greaterThan(0.5), along.sub(1).mul(0.5).add(1), along), flower);
   const width = mix(float(0.05).mul(along.oneMinus()), flowerWidth, flower).mul(amount);
   const yaw = blade.z.mul(37.7);
   const across = vec3(cos(yaw), 0, sin(yaw));
-  const lean = vec3(sin(yaw), 0, cos(yaw).negate()).mul(along.mul(along).mul(height).mul(0.35));
+  const lean = vec3(sin(yaw), 0, cos(yaw).negate()).mul(up.mul(up).mul(height).mul(0.35));
   const p = vec3(root.x, y, root.y)
     .add(across.mul(shape.y).mul(width))
-    .add(vec3(0, along.mul(height), 0))
+    .add(vec3(0, up.mul(height), 0))
     .add(lean);
 
   const material = new THREE.MeshLambertNodeMaterial();
   material.side = THREE.DoubleSide;
-  material.positionNode = p.add(windOffset(p, along.mul(along).mul(1.4)));
+  material.positionNode = p.add(windOffset(p, up.mul(up).mul(1.4)));
   // lit like the ground below, so the field blends into the terrain at the fade-out
   material.normalNode = transformNormalToView(vec3(0, 1, 0));
   // root colour: the grass texture at the root, blurred (mip 5), with the terrain's tint and shade
@@ -144,7 +176,7 @@ export function createGrass(near: NearGround, textures: GroundTextures, options:
     color(BLOOMS[0]),
     select(pick.lessThan(0.6), color(BLOOMS[1]), select(pick.lessThan(0.8), color(BLOOMS[2]), color(BLOOMS[3]))),
   );
-  const head = varying(flower.mul(smoothstep(0.5, 0.66, along)));
+  const head = varying(flower).mul(smoothstep(0.6, 0.65, varying(along)));
   material.colorNode = vec4(mix(bladeColour, varying(bloom), head), 1);
 
   const mesh = new THREE.Mesh(bladeGeometry(options), material);

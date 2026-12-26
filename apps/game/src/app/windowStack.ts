@@ -2,7 +2,7 @@
 // hub (Esc in the game) is the list of all windows; it stays on screen beside the window opened from it, except for
 // the map, which needs the room. Windows with a key of their own open without the hub.
 
-export type WindowId = 'hub' | 'map' | 'character' | 'account' | 'settings' | 'help';
+export type WindowId = 'hub' | 'map' | 'character' | 'account' | 'settings' | 'help' | 'credits';
 export type WindowStack = readonly WindowId[];
 
 /** Windows that take the whole screen. */
@@ -16,8 +16,8 @@ export function pushWindow(stack: WindowStack, id: WindowId): WindowStack {
   return at < 0 ? [...stack, id] : stack.slice(0, at + 1);
 }
 
-/** Shows a window beside the hub, in place of the one that was there. */
-export const besideHub = (id: WindowId): WindowStack => ['hub', id];
+/** Shows a window beside the hub, in place of the one that was there; one that takes the whole screen replaces both. */
+export const besideHub = (id: WindowId): WindowStack => (FULL.has(id) ? [id] : ['hub', id]);
 
 /** A window's own key: closes it when it is on top, else opens it (beside the hub when that is open). */
 export function toggleWindow(stack: WindowStack, id: WindowId): WindowStack {
@@ -33,5 +33,5 @@ export function visibleWindows(stack: WindowStack): WindowId[] {
   if (top === undefined) {
     return [];
   }
-  return stack[0] === 'hub' && top !== 'hub' && !FULL.has(top) ? ['hub', top] : [top];
+  return stack[0] === 'hub' && top !== 'hub' ? ['hub', top] : [top];
 }

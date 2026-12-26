@@ -1,5 +1,5 @@
 // Street and square furniture. Point assets face +x.
-import { type AssetProps, Block, Body, Disc, Frustum } from './parts.tsx';
+import { type AssetProps, Block, Body, Disc, Frustum, Surface } from './parts.tsx';
 
 const IRON = '#3c3e42';
 const LIGHT = '#fae4a0';
@@ -22,28 +22,44 @@ export function Lamp({ detail }: AssetProps) {
   );
 }
 
+/** For two (avatar/size.ts). */
 export function Bench({ detail }: AssetProps) {
   if (detail === 2) {
     return null;
   }
   return (
     <Body>
-      <Block from={[-0.22, 0.4, -0.8]} to={[0.22, 0.48, 0.8]} color={BENCH} />
-      <Block from={[-0.26, 0.48, -0.8]} to={[-0.18, 0.9, 0.8]} color={BENCH} />
-      {[-0.7, 0.7].map(z => (
-        <Block key={z} from={[-0.05, 0, z - 0.05]} to={[0.05, 0.4, z + 0.05]} color={LEGS} />
+      <Surface of="WOOD">
+        <Block from={[-0.28, 0.36, -1.1]} to={[0.28, 0.44, 1.1]} color={BENCH} />
+        <Block from={[-0.34, 0.44, -1.1]} to={[-0.26, 0.9, 1.1]} color={BENCH} />
+      </Surface>
+      {[-0.95, 0.95].map(z => (
+        <Block key={z} from={[-0.2, 0, z - 0.05]} to={[0.2, 0.36, z + 0.05]} color={LEGS} />
       ))}
     </Body>
   );
 }
 
-export function Fountain() {
+export function Fountain({ detail }: AssetProps) {
   return (
     <Body>
-      <Frustum y0={0} y1={0.6} r0={3.2} r1={3.2} sides={8} color={STONE} />
-      <Disc y={0.62} radius={2.8} sides={8} color={WATER} />
-      <Frustum y0={0} y1={1.8} r0={0.35} r1={0.25} sides={6} color={STONE} />
-      <Frustum y0={1.8} y1={2.1} r0={1} r1={0.9} sides={8} color={STONE} />
+      <Surface of="STONE">
+        <Frustum y0={0} y1={0.6} r0={3.2} r1={3.2} sides={8} color={STONE} />
+        <Frustum y0={0} y1={1.8} r0={0.35} r1={0.25} sides={6} color={STONE} />
+        <Frustum y0={1.7} y1={2} r0={0.6} r1={1.05} sides={8} color={STONE} />
+        {detail === 0 ? <Frustum y0={2} y1={2.7} r0={0.16} r1={0.12} sides={6} color={STONE} /> : null}
+      </Surface>
+      <Surface of="WATER">
+        <Disc y={0.62} radius={2.8} sides={8} color={WATER} />
+        <Disc y={2.02} radius={0.9} sides={8} color={WATER} />
+      </Surface>
+      {detail === 0 ? (
+        <Surface of="FALL">
+          <Frustum y0={0.62} y1={2.02} r0={1.42} r1={1.04} sides={16} color={WATER} />
+          <Frustum y0={2.65} y1={3} r0={0.3} r1={0.04} sides={10} color={WATER} />
+          <Frustum y0={2.02} y1={2.65} r0={0.46} r1={0.3} sides={10} color={WATER} />
+        </Surface>
+      ) : null}
     </Body>
   );
 }
@@ -52,7 +68,9 @@ export function Fountain() {
 export function Pond() {
   return (
     <Body>
-      <Disc y={0} radius={1} sides={20} color={WATER} />
+      <Surface of="WATER">
+        <Disc y={0} radius={1} sides={20} color={WATER} />
+      </Surface>
     </Body>
   );
 }
