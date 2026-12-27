@@ -69,8 +69,8 @@ published schema.
    goat account logout
    ```
 
-   `login` keeps the password as plain text in your home folder until `logout`. `publish` skips every group whose DNS does
-   not name the account, and does not change schemas that are there already. Revoke the app password afterwards.
+   `login` keeps the password as plain text in your home folder until `logout`. `publish` skips every group whose DNS
+   does not name the account, and does not change schemas that are there already. Revoke the app password afterwards.
 5. **Verify**, from another machine if possible. This goes the whole way: DNS, account, server, proof, schema.
 
    ```sh
@@ -89,8 +89,8 @@ published schema.
 
 ## Changing something later
 
-1. Change the file in `lexicons/`, run `pnpm --filter @profile-garden/lexicons lex:generate` and `pnpm test`. A failure of
-   "still fit what is published" means the change is a break: undo it, or make a new schema with a new name.
+1. Change the file in `lexicons/`, run `pnpm --filter @profile-garden/lexicons lex:generate` and `pnpm test`. A failure
+   of "still fit what is published" means the change is a break: undo it, or make a new schema with a new name.
 2. Publish before the game that writes the new field is released: `goat lex diff`, then `goat lex publish --update`.
 3. Copy the file to `published/` in the same commit.
 
@@ -125,10 +125,10 @@ A permission set avoids that later. It is one more published schema that lists t
 }
 ```
 
-It is not part of the first release, for two reasons. Sign-in then depends on every server being able to find our set: if
-it cannot, nobody signs in. And whether the big servers accept `include:` scopes has not been tried with a real account.
-Try it with a test account after step 5, then switch. The switch signs everybody out one last time. The two chat scopes
-stay as they are, because a set can only contain names below its own.
+It is not part of the first release, for two reasons. Sign-in then depends on every server being able to find our set:
+if it cannot, nobody signs in. And whether the big servers accept `include:` scopes has not been tried with a real
+account. Try it with a test account after step 5, then switch. The switch signs everybody out one last time. The two
+chat scopes stay as they are, because a set can only contain names below its own.
 
 ## Sources
 
