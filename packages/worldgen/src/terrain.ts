@@ -1,7 +1,7 @@
 // Layer "terrain": natural height and climate from the seed and the macro raster, before any city or field.
 import type { Landform, Macro } from '@profile-garden/core';
 import { type BiomeBlend, blendBiomes, newBlend } from './biomes.ts';
-import { type SpawnLandform, spawnOf } from './landforms.ts';
+import { type Spawn, spawnOf } from './landforms.ts';
 import { type MacroSample, newMacroSample, sampleMacro } from './macro.ts';
 import { clamp01, smooth } from './math.ts';
 import { createNoise, type Noise } from './noise.ts';
@@ -12,7 +12,7 @@ export interface World {
   readonly macro: Macro;
   /** Planned land from the manifest (landforms.ts). */
   readonly landforms: readonly Landform[];
-  readonly spawn: SpawnLandform | null;
+  readonly spawn: Spawn | null;
 }
 
 export function createWorld(seed: number, macro: Macro, landforms: readonly Landform[]): World {
@@ -28,7 +28,6 @@ const TERRACE_STEP = 9;
 const ELEVATION_LOW = 20;
 const ELEVATION_RANGE = 80;
 
-/** Biome blend at a point. */
 export function climate(world: World, x: number, z: number, m: MacroSample, out: BiomeBlend): BiomeBlend {
   const t = world.noise.temperature(x, z);
   const mo = world.noise.moisture(x, z);

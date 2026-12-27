@@ -8,6 +8,7 @@ import { Barn, Shed } from './buildings.tsx';
 import { Bench, Fountain, Lamp, PlotAnchor, Pond, Screen } from './furniture.tsx';
 import { Birdbath, FlowerRow, Flowers, Reeds, Table, VegRow } from './garden.tsx';
 import type { AssetProps } from './parts.tsx';
+import { Ramp } from './ramps.tsx';
 import { Boulder, Rock } from './stones.tsx';
 import { Broadleaf, Bush, Conifer, FruitTree } from './trees.tsx';
 
@@ -35,4 +36,5 @@ export const ASSET_COMPONENTS: Readonly<Record<FeatureKindName, ComponentType<As
   birdbath: Birdbath,
   reeds: Reeds,
   screen: Screen,
+  ramp: Ramp,
 };

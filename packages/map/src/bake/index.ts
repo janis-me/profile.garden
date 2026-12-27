@@ -22,6 +22,7 @@ import type { BakeInput, PlannedLandform } from './input.ts';
 import { groupLabels, majorCities } from './labels.ts';
 import { layout } from './layout.ts';
 import { bakeMacro } from './macro.ts';
+import { planRoad } from './road.ts';
 
 export interface BakeOptions {
   seed: number;
@@ -39,8 +40,10 @@ export interface Snapshot extends ChunkSet {
   shards: ReturnType<typeof didIndex>;
 }
 
-/** Without a planned spawn, the player starts at the largest group of this level: cities. */
-const SPAWN_LEVEL = 1;
+/** The level of the groups that are towns; without a planned spawn, the player starts at the largest one. */
+const TOWN_LEVEL = 1;
+/** The plots within this distance of the road's end say which town it leads to (m); its crossing is a corner of one. */
+const TOWN_REACH = 250;
 
 export function bake(input: BakeInput, options: BakeOptions): Snapshot {
   const { seed } = options;
@@ -55,10 +58,10 @@ export function bake(input: BakeInput, options: BakeOptions): Snapshot {
   const lay = timed('layout', () => layout(seed, input.cells));
   const { groups, anchors } = timed('labels', () => groupLabels(input, lay.plotWorld));
   const cities = majorCities(input, groups);
-  const landforms = input.landforms.map(l => toWorldLandform(seed, l));
-  const planned = spawnOf(landforms);
-  const macro = timed('macro raster', () => bakeMacro(seed, lay, cities, planned));
-  const world = createWorld(seed, macro, landforms);
+  const planned = input.landforms.map(l => toWorldLandform(seed, l));
+  const green = spawnOf(planned);
+  const macro = timed('macro raster', () => bakeMacro(seed, lay, cities, green));
+  const world = createWorld(seed, macro, planned);
   const heights = timed('block heights', () => blockHeights(world, lay.blocks));
 
   const rows: BlockRow[] = [];
@@ -70,11 +73,15 @@ export function bake(input: BakeInput, options: BakeOptions): Snapshot {
       rows.push([blocks.bx0 + i, blocks.bz0 + (k - i) / blocks.width, Math.round(heights[k] * 5) * 2, blocks.mask[k]]);
     }
   }
+  const end = green && timed('road', () => planRoad(world, green, rows));
+  const road = end && { ...end, town: townAt(input, lay.plotWorld, end) };
+  const landforms = planned.map(l => ({ ...l, road }));
+  const start = spawnOf(landforms);
   const plots: Plot[] = input.dids.map((did, i) => [input.cells[i * 2], input.cells[i * 2 + 1], did]);
   const chunkSet = timed('chunks', () => buildChunks(lay.bounds, rows, plots, lay.plotWorld));
   const shards = timed('DID index', () => didIndex(input.dids, input.cells, shardCount(input.accounts)));
 
-  const spawn = planned ? spawnStart(planned) : spawnPoint(seed, input, groups, anchors);
+  const spawn = start ? spawnStart(start) : spawnPoint(seed, input, groups, anchors);
   log(`${input.accounts} plots, ${rows.length} block rows, ${cities.count} major cities`);
 
   const manifest: Manifest = {
@@ -95,17 +102,30 @@ export function bake(input: BakeInput, options: BakeOptions): Snapshot {
   return { ...chunkSet, manifest, macro: writeMacro(macro), labels: { groups }, shards };
 }
 
-/** A planned landform in world meters. */
+/** The town at a point: the one with the most plots around it. */
+function townAt(input: BakeInput, plotWorld: Float64Array, p: P2): string {
+  const count = new Map<number, number>();
+  for (let i = 0; i < input.accounts; i++) {
+    if (Math.hypot(plotWorld[i * 2] - p.x, plotWorld[i * 2 + 1] - p.z) < TOWN_REACH) {
+      const town = input.membership[i * 3 + TOWN_LEVEL];
+      count.set(town, (count.get(town) ?? 0) + 1);
+    }
+  }
+  const [most] = [...count].sort(([a, n], [b, m]) => m - n || a - b);
+  return `L${TOWN_LEVEL}-${most[0]}`;
+}
+
+/** A planned landform in world meters, still without its road: that needs the finished ground. */
 function toWorldLandform(seed: number, l: PlannedLandform): Landform {
   const p = cellToWorld(seed, l.cell[0], l.cell[1], { x: 0, z: 0 });
-  return { kind: l.kind, x: p.x, z: p.z, radius: l.radius_m };
+  return { kind: l.kind, x: p.x, z: p.z, radius: l.radius_m, road: null };
 }
 
 /** In front of the anchor plot of the largest city, or of the first plot. */
 function spawnPoint(seed: number, input: BakeInput, groups: GroupLabel[], anchors: number[]): P2 {
   let best = -1;
   groups.forEach((g, i) => {
-    if (g.level === SPAWN_LEVEL && (best < 0 || g.size > (groups[best]?.size ?? 0))) {
+    if (g.level === TOWN_LEVEL && (best < 0 || g.size > (groups[best]?.size ?? 0))) {
       best = i;
     }
   });

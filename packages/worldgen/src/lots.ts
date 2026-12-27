@@ -20,7 +20,17 @@ export interface LotKind {
   readonly weight: number;
 }
 
-export const LOT = { NONE: 0, HOUSES: 1, HOMESTEAD: 2, SQUARE: 3, PARK: 4, POND: 5, ALLOTMENTS: 6, GREEN: 7 } as const;
+export const LOT = {
+  NONE: 0,
+  HOUSES: 1,
+  HOMESTEAD: 2,
+  SQUARE: 3,
+  PARK: 4,
+  POND: 5,
+  ALLOTMENTS: 6,
+  GREEN: 7,
+  SKATE_PARK: 8,
+} as const;
 
 export const LOT_KINDS: readonly LotKind[] = [
   { name: 'none', ground: 'natural', surface: SURF.NONE, weight: 0 },
@@ -31,6 +41,7 @@ export const LOT_KINDS: readonly LotKind[] = [
   { name: 'pond', ground: 'flat', surface: SURF.LAWN, weight: 2 },
   { name: 'allotments', ground: 'follow', surface: SURF.PLOWED, weight: 1.5 },
   { name: 'green', ground: 'follow', surface: SURF.NONE, weight: 2 },
+  { name: 'skate park', ground: 'flat', surface: SURF.PAVED, weight: 1.2 },
 ];
 
 /** An empty block is inside a city when the macro distance to dense blocks is below this (m). */

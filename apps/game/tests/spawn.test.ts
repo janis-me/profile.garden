@@ -12,7 +12,7 @@ import type { Snapshot } from '../src/snapshot/snapshot.ts';
 import { resolveSpawn } from '../src/snapshot/spawn.ts';
 
 const ALICE = 'did:plc:aliceaaaaaaaaaaaaaaaaaaa';
-const manifest = { seed: 5, didShards: 4, spawn: { x: 1, z: 2 } } as Manifest;
+const manifest = { seed: 5, didShards: 4, spawn: { x: 1, z: 2 }, landforms: [] } as unknown as Manifest;
 const snapshot: Snapshot = {
   url: 'https://garden.test/snapshot/',
   manifest,
@@ -54,6 +54,13 @@ describe('resolveSpawn', () => {
     expect(spawn).toMatchObject({ ...front, did: ALICE, note: null });
     // cell z = -3 is a north row: the plot lies towards -z of its street, which is heading 0 (up to the warp)
     expect(Math.abs(spawn.heading ?? 9)).toBeLessThan(0.1);
+  });
+
+  it('looks over the green from the start', async () => {
+    const landforms = [{ kind: 'spawn' as const, x: 21, z: 2, radius: 50, road: null }];
+    const spawn = await resolveSpawn({ ...snapshot, manifest: { ...manifest, landforms } }, null, client, nobody);
+    // the green lies towards +x
+    expect(spawn.heading).toBeCloseTo(-Math.PI / 2);
   });
 
   it('falls back to the default spawn with a note', async () => {

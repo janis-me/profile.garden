@@ -21,7 +21,7 @@ Layout of a build directory:
     groups.parquet    contract C: id, level, parent, size, cohesion
     arrangement.npz   contract D: float64 (n, 2), unitless, longer bbox axis spans [0, 1]
     plots.npz         contract E: int32 (n, 2) lattice cells, unique
-    landforms.json    contract E: land planned for the world, not for an account (the spawn green; placement.py)
+    landforms.json    contract E: land planned for the world, not for an account (the spawn green; landforms.py)
     group-cards.json   what describes each group, for naming
     names.json        contract L: {group id: {name, keywords, description, adult}}
     export/           the hand-off to the TypeScript bake
@@ -43,7 +43,6 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-EPOCH = "2023-01-01"
 # Edges are read in slices of this many, so the edge list never has to fit in memory.
 EDGE_SLICE = 100_000_000
 
@@ -195,7 +194,7 @@ def _validate_landforms(build: Build, plots: np.ndarray) -> None:
     """landforms.json belongs to contract E with the plots: known kinds, positive radius, never on a plot cell."""
     file = build.path("landforms.json")
     if not file.exists():
-        raise ContractError("landforms: landforms.json is missing; rerun placement")
+        raise ContractError("landforms: landforms.json is missing; rerun spawn")
     taken = {(int(x), int(z)) for x, z in plots}
     for f in json.loads(file.read_text())["landforms"]:
         cell = f.get("cell")

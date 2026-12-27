@@ -26,7 +26,6 @@ export interface MarkerLook {
   color: string;
 }
 
-/** The key of a new marker. */
 export const newMarkerKey = (): string => currentTid();
 
 /** The markers of an account, the newest first. Invalid records are left out. */

@@ -36,7 +36,8 @@ export const WARP_CELL = 240;
 
 /**
  * A height sample reads lattice data within LATTICE_READ of its warped point (one block pitch plus a cell, for
- * terraces, street surfaces and the city fade). The warp moves the lattice point by at most WARP_AMP * sqrt(2) < 1.5 * WARP_AMP.
+ * terraces, street surfaces and the city fade). The warp moves the lattice point by at most WARP_AMP * sqrt(2),
+ * which is less than 1.5 * WARP_AMP.
  */
 export const LATTICE_READ = 100;
 export const LOCALITY_RADIUS = LATTICE_READ + WARP_AMP * 1.5;

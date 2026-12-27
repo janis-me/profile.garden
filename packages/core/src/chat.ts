@@ -25,5 +25,4 @@ export async function canMessage(client: Client, other: Did): Promise<boolean> {
   return canChat;
 }
 
-/** The conversation on bsky.app. */
 export const convoUrl = (id: string): string => `https://bsky.app/messages/${encodeURIComponent(id)}`;

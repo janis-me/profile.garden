@@ -17,7 +17,7 @@ import {
   toWorld,
   WATER_LEVEL,
 } from '@profile-garden/core';
-import { createNoise, type Noise, popcount8, type SpawnLandform } from '@profile-garden/worldgen';
+import { createNoise, type Noise, popcount8, type Spawn } from '@profile-garden/worldgen';
 import { type BlockGrid, blockIndex, type Layout } from './layout.ts';
 import { boxBlur, chamfer, fillRect, floodFromBorder, type Grid, smoothstep } from './raster.ts';
 import { riverBanks, VALLEY } from './rivers.ts';
@@ -50,7 +50,7 @@ export interface Cities {
   count: number;
 }
 
-export function bakeMacro(seed: number, layout: Layout, cities: Cities, spawn: SpawnLandform | null): Macro {
+export function bakeMacro(seed: number, layout: Layout, cities: Cities, spawn: Spawn | null): Macro {
   const { bounds, blocks } = layout;
   const grid: Grid = {
     width: (bounds.maxX - bounds.minX) / MACRO_CELL,
@@ -138,7 +138,7 @@ function waters(
   grid: Grid,
   blocks: BlockGrid,
   noise: Noise,
-  spawn: SpawnLandform | null,
+  spawn: Spawn | null,
 ): { toSea: Float64Array; toLand: Float64Array; toRiver: Float64Array } {
   const n = grid.width * grid.height;
   const toPlots = new Float64Array(n).fill(Number.POSITIVE_INFINITY);

@@ -1,6 +1,6 @@
 // Rivers: where the towns leave room, water runs from the middle of the land to the sea. Placement moves regions apart
 // (python/garden_map/territories.py), so rivers follow the borders between communities without knowing them.
-import type { Noise, SpawnLandform } from '@profile-garden/worldgen';
+import type { Noise, Spawn } from '@profile-garden/worldgen';
 import type { Grid } from './raster.ts';
 
 /** A river keeps this far from every plot (m), measured from the middle of its bed. */
@@ -37,7 +37,7 @@ export function riverBanks(
   toPlots: Float64Array,
   sea: Uint8Array,
   noise: Noise,
-  spawn: SpawnLandform | null,
+  spawn: Spawn | null,
 ): Float64Array {
   const banks = new Float64Array(grid.width * grid.height).fill(Number.POSITIVE_INFINITY);
   for (const course of courses(grid, toPlots, sea, noise, spawn)) {
@@ -48,13 +48,7 @@ export function riverBanks(
   return banks;
 }
 
-function courses(
-  grid: Grid,
-  toPlots: Float64Array,
-  sea: Uint8Array,
-  noise: Noise,
-  spawn: SpawnLandform | null,
-): Point[][] {
+function courses(grid: Grid, toPlots: Float64Array, sea: Uint8Array, noise: Noise, spawn: Spawn | null): Point[][] {
   const { width: w, cell } = grid;
   const x = (k: number) => grid.originX + ((k % w) + 0.5) * cell;
   const z = (k: number) => grid.originZ + (Math.floor(k / w) + 0.5) * cell;

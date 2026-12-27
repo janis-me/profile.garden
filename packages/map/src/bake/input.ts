@@ -25,7 +25,7 @@ const groupSchema = z.object({
 });
 type GroupRow = z.infer<typeof groupSchema>;
 
-/** Placement's landforms (contract E, landforms.json), in lattice cells; the bake turns them into world meters. */
+/** The landforms (contract E, landforms.json), in lattice cells; the bake turns them into world meters. */
 const plannedSchema = z.object({
   landforms: z.array(
     z.discriminatedUnion('kind', [

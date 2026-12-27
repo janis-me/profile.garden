@@ -79,7 +79,6 @@ export interface Garden {
 
 export const newGarden = (): Garden => ({ style: 0, mirror: false, h: 0 });
 
-/** The garden of the plot in cell (cx, cz). */
 export function plotGarden(seed: number, cx: number, cz: number, out: Garden): Garden {
   const h = hash32(seed, cx, cz, SALT);
   out.style = pickWeighted(WEIGHTS, WEIGHT_SUM, hash01(h), GARDEN.MEADOW);

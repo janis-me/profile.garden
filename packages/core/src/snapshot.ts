@@ -13,7 +13,7 @@
 import { z } from 'zod';
 import { fnv1aString } from './hash.ts';
 
-export const FORMAT_VERSION = 5;
+export const FORMAT_VERSION = 6;
 
 const did = z.string().regex(/^did:[a-z]+:[A-Za-z0-9._:%-]+$/);
 const int = z.number().int();
@@ -36,11 +36,18 @@ export const chunkGridSchema = z.object({
 export type ChunkGrid = z.infer<typeof chunkGridSchema>;
 
 /**
- * Land planned for the world rather than for an account (placement's landforms, contract E), in world meters.
+ * Land planned for the world rather than for an account (contract E of the map pipeline), in world meters.
  * Worldgen builds on it: the spawn is the gathering place, a green with a plaza.
  */
 export const landformSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('spawn'), x: z.number(), z: z.number(), radius: z.number().positive() }),
+  z.object({
+    kind: z.literal('spawn'),
+    x: z.number(),
+    z: z.number(),
+    radius: z.number().positive(),
+    /** Where the road from its middle meets the streets of the nearest town, and that town (GroupLabel.id). */
+    road: z.object({ x: z.number(), z: z.number(), town: z.string() }).nullable(),
+  }),
 ]);
 export type Landform = z.infer<typeof landformSchema>;
 

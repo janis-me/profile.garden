@@ -1,4 +1,4 @@
-import { createNoise } from '@profile-garden/worldgen';
+import { createNoise, spawnOf } from '@profile-garden/worldgen';
 import { describe, expect, it } from 'vitest';
 import type { Grid } from '../src/bake/raster.ts';
 import { riverBanks } from '../src/bake/rivers.ts';
@@ -52,7 +52,7 @@ describe('riverBanks', () => {
 
   it('keeps away from the spawn green', () => {
     const { toPlots, sea } = world();
-    const spawn = { kind: 'spawn' as const, x: 40.5 * CELL, z: 20.5 * CELL, radius: 110 };
+    const spawn = spawnOf([{ kind: 'spawn', x: 40.5 * CELL, z: 20.5 * CELL, radius: 110, road: null }]);
     const banks = riverBanks(grid, toPlots, sea, createNoise(1), spawn);
     expect(banks[at(40, 20)]).toBeGreaterThan(110);
   });

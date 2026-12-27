@@ -1,4 +1,4 @@
-// Features of open city blocks: squares, ponds, parks and allotments.
+// Features of open city blocks: squares, ponds, parks, allotments and skate parks.
 import { AXIS_X, AXIS_Z, blockStart, hash01, hash32, PAD_X, PAD_Z } from '@profile-garden/core';
 import { flatHeight, POND_RX, POND_RZ, POND_WATER, streetSurface } from '../city.ts';
 import type { Ctx } from '../ctx.ts';
@@ -6,6 +6,7 @@ import { K } from '../kinds.ts';
 import { LOT } from '../lots.ts';
 import { RING8 } from '../math.ts';
 import type { Emitter } from './emitter.ts';
+import { skatePark } from './skate.ts';
 
 const SALT = 501;
 const SQUARE_BENCHES = [
@@ -29,6 +30,13 @@ export function lotFeatures(ctx: Ctx, e: Emitter, bx: number, bz: number, lot: n
     case LOT.PARK:
       park(ctx, e, x0 + PAD_X / 2, z0 + PAD_Z / 2);
       break;
+    case LOT.SKATE_PARK: {
+      const y = flatHeight(ctx, bx, bz);
+      skatePark((kind, x, z, fx, fz, variant) =>
+        e.point(kind, x0 + PAD_X / 2 + x, z0 + PAD_Z / 2 + z, y, fx, fz, 1, variant),
+      );
+      break;
+    }
     case LOT.ALLOTMENTS:
       allotments(ctx, e, x0, z0, h);
       break;

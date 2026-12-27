@@ -25,8 +25,12 @@ import {
   createCtx,
   createWorld,
   K,
+  LOT,
   natural,
+  newSample,
   PLAZA_RADIUS,
+  sample,
+  spawnOf,
   type World,
 } from '@profile-garden/worldgen';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -79,7 +83,7 @@ function syntheticInput(): BakeInput {
       ...[0, 1, 2, 3].map(n => group(2, n, `L1-${n >> 1}`)),
     ],
     attribution: ['test data'],
-    landforms: [{ kind: 'spawn', cell: [48, 20], radius_m: 60 }],
+    landforms: [{ kind: 'spawn', cell: [30, 10], radius_m: 50 }],
   };
 }
 
@@ -146,6 +150,23 @@ describe('bake', () => {
     const gx = green?.x ?? 0;
     const gz = green?.z ?? 0;
     expect(Math.hypot(x - gx, z - gz)).toBeLessThan(PLAZA_RADIUS + 6);
+  });
+
+  it('leads a road from the green to a street of the town, over no block', () => {
+    const spawn = spawnOf(snap.manifest.landforms);
+    const end = snap.manifest.landforms[0]?.road;
+    if (!(spawn && end)) {
+      throw new Error('no road');
+    }
+    expect(spawn.road).toBeGreaterThan(spawn.radius);
+    const ctx = createCtx(world, { blocks: [...snap.chunks.values()].flatMap(c => c.blocks) });
+    const s = newSample();
+    for (let t = 0; t <= 1; t += 0.02) {
+      const [x, z] = [spawn.x + (end.x - spawn.x) * t, spawn.z + (end.z - spawn.z) * t];
+      sample(ctx, x, z, s);
+      expect([s.lot, s.paved > 0.5]).toEqual([LOT.NONE, true]);
+    }
+    expect(s.city).toBe(1);
   });
 
   it('puts a fountain in the middle of the spawn plaza', () => {

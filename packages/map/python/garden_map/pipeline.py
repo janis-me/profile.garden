@@ -34,6 +34,7 @@ from garden_map import (
     export,
     fakes,
     grouping,
+    landforms,
     naming,
     placement,
     profiles,
@@ -138,8 +139,14 @@ STEPS: tuple[Step, ...] = (
     Step(
         "placement",
         ("similarity", "arrangement", "grouping"),
-        ("plots.npz", "landforms.json"),
+        ("plots.npz",),
         Method(placement.run, placement.PlacementParams, (placement, territories)),
+    ),
+    Step(
+        "spawn",
+        ("placement",),
+        ("landforms.json",),
+        Method(landforms.run, landforms.LandformsParams, (landforms,)),
     ),
     Step(
         "cards",
@@ -163,7 +170,7 @@ STEPS: tuple[Step, ...] = (
     ),
     Step(
         "export",
-        ("placement", "naming"),
+        ("placement", "spawn", "naming"),
         ("export/export.json",),
         Method(export.run, export.ExportParams, (export, build_module)),
     ),

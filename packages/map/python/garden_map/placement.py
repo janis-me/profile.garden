@@ -11,9 +11,7 @@ The only layer that decides world size and density. It works in three steps:
    blocks, which worldgen turns into squares, parks and ponds: a part of them forms green belts between cities, the
    others are spread evenly. The rest is single empty cells in house blocks (worldgen's commons).
 
-Placement also plans the landforms: land that belongs to the world rather than to an account (`landforms.json`,
-part of contract E). For now that is the spawn, a green in the gap nearest to the middle of the world, where no
-community lives; the bake and worldgen build the gathering place there.
+Land for the world rather than for an account, like the green at the start, is planned afterwards (landforms.py).
 
 Cells are not square in the world: streets make the mean pitch per cell longer along z than along x (`cell_pitch`,
 from `CELL_PITCH_X` and `CELL_PITCH_Z` in `@profile-garden/core`). The arrangement is scaled per axis by the inverse
@@ -61,10 +59,6 @@ class PlacementParams:
     cell_pitch: tuple[float, float] = (17.75, 19.875)
     # Cells per block along x and z; must equal BLOCK_X and BLOCK_Z in packages/core/src/world.ts.
     block: tuple[int, int] = (4, 2)
-    # The spawn green: its radius and a margin around it free of plots (m), and the grid step of the search (m).
-    spawn_radius_m: float = 110.0
-    spawn_margin_m: float = 50.0
-    spawn_step_m: float = 40.0
 
 
 def land_blocks(points: np.ndarray, scale: float, halo: int, block: tuple[int, int]) -> np.ndarray:
@@ -183,32 +177,14 @@ def fill(points: np.ndarray, land: np.ndarray, cities: np.ndarray, params: Place
     return plots, empty
 
 
-def plan_spawn(plots_m: np.ndarray, params: PlacementParams) -> tuple[np.ndarray, dict]:
-    """The spawn centre (m): the place nearest the middle of all plots that has room for the green."""
-    tree = cKDTree(plots_m)
-    centre = np.median(plots_m, axis=0)
-    room = params.spawn_radius_m + params.spawn_margin_m
-    lo, hi = plots_m.min(axis=0) - 2 * room, plots_m.max(axis=0) + 2 * room
-    gx, gz = np.meshgrid(*(np.arange(a, b, params.spawn_step_m) for a, b in zip(lo, hi, strict=True)), indexing="ij")
-    grid = np.column_stack([gx.ravel(), gz.ravel()])
-    off = np.linalg.norm(grid - centre, axis=1)
-    order = np.argsort(off)
-    for part in np.array_split(order, len(order) // 50_000 + 1):
-        clear, _ = tree.query(grid[part])
-        if (clear >= room).any():
-            i = int(np.argmax(clear >= room))
-            return grid[part[i]], {"clearance_m": float(clear[i]), "from_centre_m": float(off[part[i]])}
-    raise AssertionError("there is always room outside the plots")
-
-
 def place(
     arrangement: np.ndarray,
     params: PlacementParams,
     regions: np.ndarray,
     cities: np.ndarray,
     vectors: np.ndarray,
-) -> tuple[np.ndarray, dict, list[dict]]:
-    """Plots, metrics and landforms. `regions` and `cities` are group ids; `vectors` say how alike accounts are."""
+) -> tuple[np.ndarray, dict]:
+    """Plots and metrics. `regions` and `cities` are group ids; `vectors` say how alike accounts are."""
     n = len(arrangement)
     if n < 2:
         raise ValueError("placement needs at least 2 points")
@@ -267,10 +243,6 @@ def place(
         raise AssertionError("two territories share a cell")
 
     plots_m = (plots + 0.5) * pitch
-    spawn_m, spawn = plan_spawn(plots_m, params)
-    spawn_cell = np.floor(spawn_m / pitch).astype(np.int64)
-    landforms = [{"kind": "spawn", "cell": spawn_cell.tolist(), "radius_m": params.spawn_radius_m}]
-
     sample = np.random.default_rng(params.seed).choice(n, size=min(20_000, n), replace=False)
     k = min(10, n - 1)
     _, near_d = cKDTree(arrangement).query(arrangement[sample], k=k + 1)
@@ -294,16 +266,14 @@ def place(
         "fill": n / float(extent[0] * extent[1]),
         "plots_per_block": np.bincount(per_block, minlength=size + 1)[1:].tolist(),
         "neighbours_kept": float(kept),
-        "spawn": {**spawn, "cell": spawn_cell.tolist()},
     }
-    return plots.astype(np.int32), metrics, landforms
+    return plots.astype(np.int32), metrics
 
 
 def run(build: Build, params: PlacementParams) -> dict:
     membership = build.load("membership")
-    plots, metrics, landforms = place(
+    plots, metrics = place(
         build.load("arrangement"), params, membership[:, 0], membership[:, 1], build.load("similarity")
     )
     build.save("plots", plots)
-    build.write_json("landforms.json", {"landforms": landforms}, indent=2)
     return metrics

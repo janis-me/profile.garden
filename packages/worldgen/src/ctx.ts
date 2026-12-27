@@ -1,6 +1,7 @@
 // The data a render chunk reads: block rows from its data chunk file (contract F), with lot kinds resolved.
 import { blockCenterX, blockCenterZ, type Chunk, type P2, toWorld } from '@profile-garden/core';
 import type { CustomPlots } from './custom.ts';
+import { GREEN_FADE, SKATE_REACH } from './landforms.ts';
 import { LOT, lotKind } from './lots.ts';
 import { newMacroSample, sampleMacro } from './macro.ts';
 import type { World } from './terrain.ts';
@@ -31,6 +32,20 @@ const DM = 10;
 
 const NO_CUSTOM: CustomPlots = new Map();
 
+/** From the middle of a block to its corners (m). */
+const HALF_BLOCK = 36;
+
+/** Whether a block reaches into the green at the start, where an empty one has no use of its own. */
+function nearSpawn({ spawn }: World, { x, z }: P2): boolean {
+  if (!spawn) {
+    return false;
+  }
+  const reach = Math.max(spawn.radius + GREEN_FADE, SKATE_REACH) + HALF_BLOCK;
+  const dx = x - spawn.x;
+  const dz = z - spawn.z;
+  return dx * dx + dz * dz < reach * reach;
+}
+
 export function createCtx(world: World, data: ChunkTerrainData | null, custom: CustomPlots = NO_CUSTOM): Ctx {
   const blocks = new Map<number, BlockRow>();
   if (data) {
@@ -39,7 +54,8 @@ export function createCtx(world: World, data: ChunkTerrainData | null, custom: C
     for (const [bx, bz, hdm, mask] of data.blocks) {
       toWorld(world.seed, blockCenterX(bx), blockCenterZ(bz), centre);
       const dist = sampleMacro(world.macro, centre.x, centre.z, ms).dist;
-      blocks.set(blockKey(bx, bz), { h: hdm / DM, mask, lot: lotKind(world.seed, bx, bz, mask, dist) });
+      const lot = mask === 0 && nearSpawn(world, centre) ? LOT.NONE : lotKind(world.seed, bx, bz, mask, dist);
+      blocks.set(blockKey(bx, bz), { h: hdm / DM, mask, lot });
     }
   }
   return { world, blocks, naturalCache: new Map(), custom };

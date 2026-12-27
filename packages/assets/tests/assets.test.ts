@@ -7,10 +7,11 @@ import {
   type Macro,
   RENDER_CHUNK,
 } from '@profile-garden/core';
-import { cellKey, createWorld, FEATURE_KINDS, K, paintedVariant, SURF } from '@profile-garden/worldgen';
+import { cellKey, createWorld, FEATURE_KINDS, K, paintedVariant, RAMP, SURF } from '@profile-garden/worldgen';
 import { describe, expect, it } from 'vitest';
 import { buildChunk, transferables } from '../src/chunk.ts';
 import { type Instance, PLACEMENTS, stampInstance } from '../src/placement.ts';
+import { RAMP_PROFILES } from '../src/ramps.ts';
 import { addSolids, SOLID, SOLID_STRIDE } from '../src/solids.ts';
 import { MeshWriter, newAffine, SURFACE, surfaceByte, type TemplatePart, type TemplateSet } from '../src/template.ts';
 import { FAR_TILE, LODS, POND_DEPTH, terrainMesh } from '../src/terrain.ts';
@@ -302,6 +303,25 @@ describe('buildChunk', () => {
         expect.closeTo((z - 20) / Math.hypot(x - 10, z - 20)),
       ]);
       expect(Math.hypot(x - 10, z - 20) + depth).toBeLessThan(pool.radius * scale);
+    }
+  });
+
+  it('builds a ramp from wedges that join, along the way it faces', () => {
+    const out: number[] = [];
+    // facing +z
+    addSolids(out, PLACEMENTS.ramp, Float32Array.from([K.RAMP, 10, 5, 20, 0, 1, 1, RAMP.TABLE]), 0, () => 0);
+    const profile = RAMP_PROFILES[RAMP.TABLE] ?? [];
+    const rows = Array.from({ length: out.length / SOLID_STRIDE }, (_, i) =>
+      out.slice(i * SOLID_STRIDE, (i + 1) * SOLID_STRIDE),
+    );
+    expect(rows).toHaveLength(profile.length - 1);
+    for (const [i, [shape, x, , z = 0, half = 0, low, high]] of rows.entries()) {
+      const [from, start] = profile[i] ?? [];
+      const [to, end] = profile[i + 1] ?? [];
+      expect(shape).toBe(SOLID.WEDGE);
+      expect(x).toBeCloseTo(10);
+      expect([z - half - 20, z + half - 20]).toEqual([expect.closeTo(from ?? 0), expect.closeTo(to ?? 0)]);
+      expect([low, high]).toEqual([start, end]);
     }
   });
 

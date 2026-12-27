@@ -5,6 +5,7 @@
 //   instance height, its z is meters across; `post` parts stand at even steps along the edge
 // Variant counts must match the components (the game checks that every variant has a template at startup).
 import { type FeatureKindName, FLOWER_COLOURS, paintOf, STRIDE, VEGETABLE_KINDS } from '@profile-garden/worldgen';
+import { RAMP_PROFILES, type RampProfile } from './ramps.ts';
 import { type Affine, type MeshWriter, newAffine, type TemplateSet } from './template.ts';
 
 /** One feature instance in chunk-local coordinates. */
@@ -43,13 +44,15 @@ interface EdgeRule {
  * - wall (edge kinds): a box along the edge, as high as the instance
  * - kerb (edge kinds): a wall that a character walks up and over, because its foot slopes out on every side
  * - basin: a round floor inside a wall, to climb into; `inside` is the radius of the wall's inner edge
+ * - ramp: a row of wedges under a profile along local +x (ramps.ts); it does not scale
  */
 export type Solid =
   | { shape: 'cylinder'; radius: number; height: number }
   | { shape: 'ball'; radius: number; lift: number }
   | { shape: 'box'; size: readonly [x: number, y: number, z: number] }
   | { shape: 'wall' | 'kerb'; thickness: number }
-  | { shape: 'basin'; radius: number; inside: number; floor: number; height: number };
+  | { shape: 'basin'; radius: number; inside: number; floor: number; height: number }
+  | { shape: 'ramp'; profile: RampProfile };
 
 export interface Placement {
   rule: PointRule | EdgeRule;
@@ -108,6 +111,10 @@ export const PLACEMENTS: Readonly<Record<FeatureKindName, Placement>> = {
   table: point('ground', 3, 0, box(2.5, 0.7, 1.2)),
   birdbath: point('ground', 1, 0.1, cylinder(0.35, 0.8)),
   screen: point('ground', 1, 0, box(0.6, 1.9, 2.1)),
+  ramp: {
+    ...point('ground', Object.keys(RAMP_PROFILES).length, 0),
+    solid: v => [{ shape: 'ramp', profile: RAMP_PROFILES[v] }],
+  },
   reeds: point('ground', 2, 0.2),
   flower_row: {
     rule: { shape: 'edge', follow: () => false, postSpacing: 0.45 },

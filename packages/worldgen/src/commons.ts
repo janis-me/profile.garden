@@ -137,7 +137,7 @@ export function commonsOf(seed: number, bx: number, bz: number, mask: number, ix
 export const isMember = (c: Commons, ix: number, iz: number): boolean =>
   ix >= 0 && ix < BLOCK_X && iz >= 0 && iz < BLOCK_Z && ((c.cells >> (ix + BLOCK_X * iz)) & 1) === 1;
 
-/** Pond in its cell: radii (m) by hash, basin depth and water level below the pond's flat ground (the cell's terrace height). */
+/** Pond in its cell: radii (m) by hash, basin depth and water level below the cell's terrace height. */
 const POND_DEPTH = 1.6;
 export const POND_WATER = 0.35;
 export const pondRadii = (c: Commons): [number, number] => [

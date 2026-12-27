@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from sklearn.metrics import adjusted_rand_score
 
-from garden_map import export, pipeline
+from garden_map import about, export, pipeline
 from garden_map.build import Build, ContractError, validate_aligned
 from garden_map.pipeline import Config
 
@@ -56,6 +56,12 @@ def test_the_export_repeats_the_contracts(fixture_build: Build) -> None:
     assert meta["placement"]["cell_pitch"] == [17.75, 19.875]
 
 
+def test_the_about_window_has_no_accounts_in_it(fixture_build: Build) -> None:
+    picture = about.picture(fixture_build)
+    assert "did:" not in json.dumps(picture)
+    assert sum(region["size"] for region in picture["groups"][0]) == len(fixture_build.eligible())
+
+
 def test_a_finished_build_runs_nothing(fixture_build: Build, capsys: pytest.CaptureFixture) -> None:
     pipeline.run(fixture_build, pipeline.read_config(FIXTURE))
     assert "running" not in capsys.readouterr().out
@@ -66,7 +72,7 @@ def test_a_changed_parameter_reruns_what_depends_on_it() -> None:
     before = pipeline.keys(config)
     after = pipeline.keys(Config(config.fake, {**config.params, "placement": {"block_points": 301}}))
     changed = {step for step, key in before.items() if after[step] != key}
-    assert changed == {"placement", "report", "export"}
+    assert changed == {"placement", "spawn", "report", "export"}
 
 
 def test_a_stopped_step_runs_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -83,6 +89,11 @@ def test_a_stopped_step_runs_again(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         pipeline.run(build, Config(frozenset(), {}), until="eligibility")
     monkeypatch.undo()
     assert not dict(pipeline.status(build, config))["eligibility"]
+
+
+def test_no_step_writes_where_its_metrics_go() -> None:
+    written = {w for step in pipeline.STEPS for w in step.writes}
+    assert written.isdisjoint(f"{step.name}.json" for step in pipeline.STEPS)
 
 
 def test_unknown_steps_and_parameters_are_refused(tmp_path: Path) -> None:

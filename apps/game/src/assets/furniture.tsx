@@ -90,6 +90,9 @@ export function Fountain({ detail }: AssetProps) {
             <Turned profile={inside} sides={8} color={STONE} />
           </Basin>
         ))}
+        {/* A whole sheet at the edge, before it breaks into streams: it hides the dark underside of the bowl. It lies
+            against the streams, as ambient occlusion blackens whatever is a little way behind them. */}
+        {detail === 0 ? <Frustum y0={1.68} y1={2.019} r0={1.121} r1={1.036} sides={16} color={FALLING} open /> : null}
         {detail === 0 ? (
           <Surface of="FALL">
             <Frustum y0={0.5} y1={2.02} r0={1.42} r1={1.04} sides={16} color={FALLING} open />

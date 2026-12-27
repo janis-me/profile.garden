@@ -7,9 +7,10 @@ import type { Ground, Placement, Solid } from './placement.ts';
  * - ball: radius
  * - box: half extents x, y, z and the rotation about +y (rad)
  * - kerb: the same as a box for its top, while its foot is KERB_FOOT wider on every side
+ * - wedge: half length along its yaw, height at its start and at its end, yaw; it stands on y and is RAMP_WIDTH wide
  */
 export const SOLID_STRIDE = 8;
-export const SOLID = { CYLINDER: 0, BALL: 1, BOX: 2, KERB: 3 } as const;
+export const SOLID = { CYLINDER: 0, BALL: 1, BOX: 2, KERB: 3, WEDGE: 4 } as const;
 /** How far the foot of a kerb reaches out (m): a toe that touches the stone is already on its way up. */
 export const KERB_FOOT = 0.5;
 
@@ -66,6 +67,24 @@ function addSolid(
     }
     case 'basin':
       addBasin(out, solid, x, y, z, scale);
+      break;
+    case 'ramp':
+      for (const [i, [to, high]] of solid.profile.entries()) {
+        const [from, low] = solid.profile[Math.max(0, i - 1)];
+        if (to > from) {
+          const middle = (from + to) / 2;
+          out.push(
+            SOLID.WEDGE,
+            x + Math.cos(yaw) * middle,
+            y,
+            z - Math.sin(yaw) * middle,
+            (to - from) / 2,
+            low,
+            high,
+            yaw,
+          );
+        }
+      }
       break;
     default:
   }

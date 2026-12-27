@@ -1,4 +1,4 @@
-"""One cell per account, territories with gaps between them, and the spawn."""
+"""One cell per account, and territories with gaps between them."""
 
 from dataclasses import replace
 
@@ -19,7 +19,7 @@ def one_region(points: np.ndarray, params: PlacementParams = PARAMS):
 
 def test_placement_keeps_proportions_in_meters() -> None:
     """A square arrangement becomes a square in meters, although cells are longer along z than along x."""
-    _, metrics, _ = one_region(np.random.default_rng(1).random((16000, 2)))
+    _, metrics = one_region(np.random.default_rng(1).random((16000, 2)))
     width_m, depth_m = metrics["extent_m"]
     assert abs(width_m / depth_m - 1) < 0.05
 
@@ -27,7 +27,7 @@ def test_placement_keeps_proportions_in_meters() -> None:
 def test_placement_leaves_whole_blocks_empty() -> None:
     """Most empty space is whole blocks, the rest single cells. Cells stay unique and in their blocks."""
     points = np.random.default_rng(2).random((6000, 2))
-    plots, metrics, _ = one_region(points)
+    plots, metrics = one_region(points)
     assert len(np.unique(plots, axis=0)) == len(plots)
     assert plots.min() >= 0
     size = PARAMS.block[0] * PARAMS.block[1]
@@ -39,13 +39,13 @@ def test_placement_leaves_whole_blocks_empty() -> None:
     assert len(plots) / metrics["land_cells"] == pytest.approx(PARAMS.occupancy, abs=0.02)
 
 
-def test_regions_become_territories_with_a_gap_and_the_spawn_between_them() -> None:
+def test_regions_become_territories_with_a_gap_between_them() -> None:
     rng = np.random.default_rng(3)
     points = rng.random((9000, 2))
     # three stripes that touch; the third has little in common with the others
     region = np.minimum((points[:, 0] * 3).astype(np.int64), 2)
     vectors = np.array([[1, 0.2], [1, 0], [-1, 0]], np.float32)[region]
-    plots, metrics, [spawn] = place(points, replace(PARAMS, cut_step_m=15, cut_blur_m=45), region, region, vectors)
+    plots, metrics = place(points, replace(PARAMS, cut_step_m=15, cut_blur_m=45), region, region, vectors)
     assert metrics["territories"] == 3
     at = plots * PITCH
     # the stripes run along z, so the gaps are the two widest strips without a plot
@@ -53,7 +53,6 @@ def test_regions_become_territories_with_a_gap_and_the_spawn_between_them() -> N
     first, second = sorted(np.argsort(np.diff(x))[-2:])
     near, far = np.diff(x)[[first, second]]
     assert PARAMS.gap_m[0] * 0.6 < near <= far
-    assert np.linalg.norm(at - np.asarray(spawn["cell"]) * PITCH, axis=1).min() >= PARAMS.spawn_radius_m
 
 
 def test_strays_belong_to_the_territory_they_live_in() -> None:

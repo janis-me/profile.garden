@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { buildGrid, type ChunkTerrainData, chunkFeatures, createCtx, createWorld, STRIDE } from '../src/index.ts';
 
 // The golden hash covers heights, normals, ground control texels, tint and features of a few chunks of a small synthetic
-// world. It must be identical in every JS engine. A change means a change of the world rules: bump WORLDGEN_VERSION.
-const GOLDEN = '7264d12d';
+// world with a town and a start. It must be identical in every JS engine. A change means a change of the world rules:
+// bump WORLDGEN_VERSION.
+const GOLDEN = 'a9d2a8fd';
 
 /** A 32 x 32 macro raster built from integers only, so the test does not depend on a bake. */
 function goldenMacro(): Macro {
@@ -48,13 +49,16 @@ const CHUNKS: [number, number, number][] = [
   [2, 0, 72],
   [-3, -3, 36],
   [-9, 7, 18],
+  [-9, 6, 36],
   [5, -6, 72],
   [3, 2, 36],
   [-4, 1, 72],
 ];
 
 function goldenHash(): { hash: string; features: number } {
-  const world = createWorld(20261209, goldenMacro(), []);
+  const world = createWorld(20261209, goldenMacro(), [
+    { kind: 'spawn', x: -310, z: 260, radius: 50, road: { x: -210, z: 215, town: 'L1-0' } },
+  ]);
   let h = 0x811c9dc5;
   let features = 0;
   for (const [cx, cz, segs] of CHUNKS) {

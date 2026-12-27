@@ -17,7 +17,7 @@ import {
 import { blockRow, type Ctx } from '../ctx.ts';
 import { FIELD, fieldKind, newParcel, parcelAt } from '../fields.ts';
 import { K } from '../kinds.ts';
-import { greenWeight, spawnDistance } from '../landforms.ts';
+import { type SpawnSite, spawnSite } from '../landforms.ts';
 import { isPlotLot, LOT } from '../lots.ts';
 import { clamp01, smooth } from '../math.ts';
 import type { RuleGrid, Rules } from '../rulegrid.ts';
@@ -47,6 +47,7 @@ const lp: P2 = { x: 0, z: 0 };
 const la = newLocated();
 const lb = newLocated();
 const parcel = newParcel();
+const spawnHere: SpawnSite = { green: 0, open: 0 };
 
 /** Lattice use at a world point: plot pads, pad edges, fence lines, squares, ponds and commons stay clear. */
 function latticeUse(ctx: Ctx, x: number, z: number): number {
@@ -240,8 +241,8 @@ function place(ctx: Ctx, rules: RuleGrid, layer: Layer, h0: number, gx: number, 
   }
   const sp = ctx.world.spawn;
   if (sp) {
-    // the spawn green stays open; its own trees come from features/spawn.ts
-    p *= 1 - greenWeight(sp, spawnDistance(sp, x, z));
+    // the spawn stays open; its own trees come from features/spawn.ts
+    p *= 1 - spawnSite(sp, x, z, spawnHere).open;
   }
   if (keep >= p) {
     return;

@@ -7,7 +7,7 @@ import { type BiomeBlend, newBlend } from './biomes.ts';
 import { cityGround, cityWeight } from './city.ts';
 import type { Ctx } from './ctx.ts';
 import { EDGE, FIELD, FIELD_KINDS, fieldKind, type NearestEdge, nearestEdge, newParcel, parcelAt } from './fields.ts';
-import { greenWeight, spawnDistance, spawnGround } from './landforms.ts';
+import { type SpawnSite, spawnGround, spawnSite } from './landforms.ts';
 import { LOT } from './lots.ts';
 import { type MacroSample, newMacroSample, sampleMacro } from './macro.ts';
 import { clamp01, smooth } from './math.ts';
@@ -81,6 +81,7 @@ const FARM_SHORE = 1.5;
 
 const ms = newMacroSample();
 const lp: P2 = { x: 0, z: 0 };
+const here: SpawnSite = { green: 0, open: 0 };
 
 export function sample(ctx: Ctx, x: number, z: number, s: Sample): Sample {
   const { world } = ctx;
@@ -107,12 +108,12 @@ export function sample(ctx: Ctx, x: number, z: number, s: Sample): Sample {
     h = naturalWith(world.noise, x, z, ms, s.blend.amp);
   }
   const sp = world.spawn;
-  const sd = sp ? spawnDistance(sp, x, z) : -1;
+  const site = sp ? spawnSite(sp, x, z, here) : null;
   if (near && ms.dist > FARM_MIN && s.city < 1) {
-    fields(world, x, z, ms, s, h, sp ? greenWeight(sp, sd) : 0);
+    fields(world, x, z, ms, s, h, site?.open ?? 0);
   }
-  if (sp && sd >= 0) {
-    spawnGround(sp, world.noise, x, z, sd, s);
+  if (sp && site) {
+    spawnGround(sp, world.noise, x, z, site, s);
   }
   s.h = Math.fround(h);
   return s;
@@ -152,12 +153,12 @@ const parcel = newParcel();
 const edge: NearestEdge = { d: 0, kind: 0 };
 
 /**
- * Fields on dry land (`h` is the height) where the city and the spawn green (weight `green`) leave room: parcel, field
+ * Fields on dry land (`h` is the height) where the city and the spawn (weight `open`) leave room: parcel, field
  * kind, border distance and the painted surface.
  */
-function fields(world: World, x: number, z: number, m: MacroSample, s: Sample, h: number, green: number): void {
+function fields(world: World, x: number, z: number, m: MacroSample, s: Sample, h: number, open: number): void {
   const dry = smooth(clamp01((h - WATER_LEVEL - FARM_DRY) / FARM_SHORE));
-  const farm = farmWeight(world, x, z, m) * dry * (1 - s.city) * (1 - green);
+  const farm = farmWeight(world, x, z, m) * dry * (1 - s.city) * (1 - open);
   s.farm = farm;
   if (farm <= 0.02) {
     return;

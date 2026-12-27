@@ -42,6 +42,8 @@ export const FEATURE_KINDS = [
   { name: 'reeds' },
   // placed by players only (custom.ts)
   { name: 'screen' },
+  // of a skate park: the variant is one of RAMP, and it rises towards the side it faces
+  { name: 'ramp' },
 ] as const satisfies readonly FeatureKind[];
 
 export type FeatureKindName = (typeof FEATURE_KINDS)[number]['name'];
@@ -71,9 +73,13 @@ export const K = {
   BIRDBATH: 20,
   REEDS: 21,
   SCREEN: 22,
+  RAMP: 23,
 } as const;
 
 export const STRIDE = 8;
+
+/** Variants of the ramp kind (packages/assets ramps.ts has their shapes). */
+export const RAMP = { KICKER: 0, TABLE: 1, QUARTER: 2, LEDGE: 3 } as const;
 
 /** Variant counts of the flower and vegetable kinds (PLACEMENTS in @profile-garden/assets uses them too). */
 export const FLOWER_COLOURS = 4;
