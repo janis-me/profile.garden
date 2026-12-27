@@ -3,6 +3,7 @@ import type { P2 } from '@profile-garden/core';
 import type { Game } from '../app/load.ts';
 import { notify, useUi } from '../app/ui.ts';
 import { errorText } from '../errorText.ts';
+import { startOf } from '../snapshot/spawn.ts';
 import { type Destination, type Selection, useFlight } from './flight.ts';
 import { toGarden, toPlace, toPoint } from './gardens.ts';
 
@@ -15,6 +16,10 @@ function destinationOf({ snapshot }: Game, target: Target): Destination | Promis
   }
   if (target.kind === 'place') {
     return toPlace(snapshot, target);
+  }
+  if (target.kind === 'start') {
+    // one can stand there as it is: the game begins there
+    return { ...startOf(snapshot), did: null };
   }
   const garden = target.kind === 'marker' ? target.garden : null;
   return garden ? toGarden(snapshot, garden) : toPoint(snapshot, target);

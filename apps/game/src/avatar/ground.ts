@@ -1,6 +1,6 @@
 // Where a character can stand in a place: the free ground of a plot or of the green at the start, from the physics
 // shapes and the terrain of the loaded chunks.
-import { SOLID, SOLID_STRIDE } from '@profile-garden/assets';
+import { RAMP_WIDTH, SOLID, SOLID_STRIDE } from '@profile-garden/assets';
 import { cellToWorld, PLOT_UNITS, plotToWorld, RENDER_CHUNK } from '@profile-garden/core';
 
 /** The chunk queries it needs from the ChunkManager. */
@@ -116,10 +116,11 @@ export class Ground {
       if (shape === SOLID.CYLINDER || shape === SOLID.BALL) {
         return Math.hypot(dx, dz) > a + CLEAR;
       }
-      // into the axes of the box or kerb; local +x is (cos yaw, -sin yaw)
+      // into the axes of the box, kerb or wedge; local +x is (cos yaw, -sin yaw)
       const along = dx * Math.cos(yaw) - dz * Math.sin(yaw);
       const across = dx * Math.sin(yaw) + dz * Math.cos(yaw);
-      return Math.abs(along) > a + CLEAR || Math.abs(across) > c + CLEAR;
+      const side = shape === SOLID.WEDGE ? RAMP_WIDTH / 2 : c;
+      return Math.abs(along) > a + CLEAR || Math.abs(across) > side + CLEAR;
     });
   }
 

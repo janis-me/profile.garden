@@ -7,7 +7,7 @@ export function LikeButton({ marks, did, onClick }: { marks: Marks; did: string;
   const { liked, count } = useLikes(marks, did);
   const label = liked ? 'Take back my like' : 'Like this garden';
   return (
-    <Button className="like-button" pressed={liked} aria-label={label} title={`${label} (L)`} onClick={onClick}>
+    <Button pressed={liked} aria-label={label} title={`${label} (L)`} onClick={onClick}>
       <Icon name="heart" />
       {count ? <span>{count.toLocaleString('en')}</span> : null}
     </Button>

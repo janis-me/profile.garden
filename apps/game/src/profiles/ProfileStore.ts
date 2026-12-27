@@ -1,7 +1,7 @@
 // Live profile data for plots. Small request budget: one request in flight, at least `interval` ms between
 // requests, only DIDs the profile feed asks for (nearest first), full batches unless a plot close to the player waits,
-// results cached for the session. Accounts the source does not return (gone or opted out), hidden accounts (`!no-unauthenticated`) and
-// invalid handles are cached as null: their plot shows no card.
+// results cached for the session. Accounts the source does not return (gone or opted out), hidden accounts
+// (`!no-unauthenticated`) and invalid handles are cached as null: their plot shows no card.
 import { type AtprotoClient, fetchProfiles, isHiddenWithoutLogin, type ProfileSummary } from '@profile-garden/core';
 import type { OptOuts } from './OptOuts.ts';
 

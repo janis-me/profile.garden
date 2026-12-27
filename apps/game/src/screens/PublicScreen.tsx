@@ -1,13 +1,13 @@
 // The public screen at the start: who is live now, one after the other. Everybody sees it, so it only has streams that
 // are fit for that (Media.publicBroadcasts) and that come without any warning. A quiet garden stands on it otherwise.
-import { useEffect, useMemo, useState } from 'react';
-import { PUBLIC_SCREEN, type ScreenPart } from '../playground/layout.ts';
-import { surfaceMaterial } from '../world/materials.ts';
+import { useEffect, useState } from 'react';
+import { Boxes } from '../playground/Boxes.tsx';
 import type { ScreenPicture } from './drawScreen.ts';
 import { Glass } from './Glass.tsx';
 import type { Media, PublicBroadcast } from './Media.ts';
 import { useOnAir } from './onAir.ts';
 import { idle, livePicture } from './pictures.ts';
+import { PUBLIC_GLASS, SCREEN_CASE } from './screenCase.ts';
 
 const PIXELS = { width: 512, height: 288 };
 /** Each stream stays this long (ms). */
@@ -54,33 +54,15 @@ function useOnScreen(media: Media): ScreenPicture {
   return picture;
 }
 
-/** In the frame of PUBLIC_SCREEN: its front at +x, standing on y = 0. */
+/** Its front is at +x, and it stands on y = 0. */
 export function PublicScreen({ media }: { media: Media }) {
   const picture = useOnScreen(media);
-  const { glass, parts } = PUBLIC_SCREEN;
   return (
     <>
-      {parts.map(p => (
-        <Part key={p.from.join()} part={p} />
-      ))}
-      <group position={[glass.x, glass.y, 0]} rotation-y={Math.PI / 2}>
-        <Glass size={glass} pixels={PIXELS} picture={picture} />
+      <Boxes boxes={SCREEN_CASE} />
+      <group position={[PUBLIC_GLASS.x, PUBLIC_GLASS.y, 0]} rotation-y={Math.PI / 2}>
+        <Glass size={PUBLIC_GLASS} pixels={PIXELS} picture={picture} />
       </group>
     </>
-  );
-}
-
-function Part({ part: { from, to, colour } }: { part: ScreenPart }) {
-  const material = useMemo(() => surfaceMaterial(colour, 'WOOD'), [colour]);
-  useEffect(() => () => material.dispose(), [material]);
-  return (
-    <mesh
-      position={[(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2]}
-      material={material}
-      castShadow
-      receiveShadow
-    >
-      <boxGeometry args={[to[0] - from[0], to[1] - from[1], to[2] - from[2]]} />
-    </mesh>
   );
 }

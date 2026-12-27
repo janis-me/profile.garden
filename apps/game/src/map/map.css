@@ -218,7 +218,7 @@
 
   .map-card .menu-rows {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     max-height: min(300px, 50dvh);
   }
 
@@ -344,9 +344,13 @@
       display: flex;
     }
 
+    /* under the search: the cards below have many heights */
     .map__tools {
-      top: auto;
-      bottom: calc(120px + env(safe-area-inset-bottom));
+      top: 62px;
+    }
+
+    body:has(.map[data-phase="open"]) .notice {
+      top: calc(112px + env(safe-area-inset-top));
     }
 
     .map-card {

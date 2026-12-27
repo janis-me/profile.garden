@@ -23,7 +23,7 @@ import {
   STRIDE,
   spawnOf,
 } from '@profile-garden/worldgen';
-import { clearings } from '../playground/layout.ts';
+import { obstacles as playgroundObstacles } from '../playground/layout.ts';
 import { worldOf } from '../snapshot/groundHeight.ts';
 import { ChunkDirectory, type Snapshot } from '../snapshot/snapshot.ts';
 
@@ -58,6 +58,8 @@ function obstacles(rows: Float32Array, k: number): Obstacle[] {
       case 'ball':
       case 'basin':
         return [{ x, z, ax: 0, az: 0, radius: solid.radius * scale }];
+      case 'ramp':
+        return [{ x, z, ax: 0, az: 0, radius: Math.max(...solid.profile.map(([along]) => Math.abs(along))) }];
       default:
         return [];
     }
@@ -87,7 +89,15 @@ export async function landingAt(snapshot: Snapshot, x: number, z: number): Promi
   const world = worldOf(snapshot);
   const directory = new ChunkDirectory(snapshot.url, snapshot.manifest.chunks);
   const green = spawnOf(snapshot.manifest.landforms);
-  const playground: Obstacle[] = green ? clearings(green).map(c => ({ ...c, ax: 0, az: 0 })) : [];
+  const playground: Obstacle[] = green
+    ? playgroundObstacles(green).map(([, ox, , oz, a, , c]) => ({
+        x: ox,
+        z: oz,
+        ax: 0,
+        az: 0,
+        radius: Math.hypot(a, c),
+      }))
+    : [];
   const contexts = new Map<string, Promise<Ctx>>();
   const props = new Map<string, Obstacle[]>();
 

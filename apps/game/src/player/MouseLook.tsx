@@ -130,8 +130,8 @@ export function MouseLook() {
       document.removeEventListener('pointerlockchange', onChange);
       document.removeEventListener('focusin', onFocus);
       offWindows();
-      // the editor and the map have a free cursor; mouse look comes back with the next movement key after it. The lock change may
-      // arrive after the listener is gone; `releasing` then waits for the next mount
+      // the editor and the map have a free cursor; mouse look comes back with the next movement key after it. The lock
+      // change may arrive after the listener is gone; `releasing` then waits for the next mount
       releaseLook();
       useUi.getState().setLooking(false);
     };

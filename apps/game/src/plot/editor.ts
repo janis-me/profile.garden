@@ -72,13 +72,11 @@ export interface EditorDeps {
 export class PlotEditor {
   public readonly store: Store<EditorState>;
   private readonly deps: EditorDeps;
-  private readonly locate: PdsLocator;
-  /** Blocked grid cells of the plot being edited. */
+  /** The layout of the draft it was computed for. */
   private laidOut: { draft: Draft; result: ReturnType<typeof layout> } | null = null;
 
   public constructor(deps: EditorDeps) {
     this.deps = deps;
-    this.locate = deps.locate;
     const empty = emptyPlot();
     this.store = new Store<EditorState>({
       account: null,
@@ -140,6 +138,10 @@ export class PlotEditor {
 
   public async signOut(): Promise<void> {
     const { account, phase } = this.s;
+    if (phase === 'saving') {
+      // the save sets the state of the editor when it is done, so it needs the account and the plot until then
+      return;
+    }
     if (phase !== 'off') {
       this.close(true);
     }
@@ -161,7 +163,9 @@ export class PlotEditor {
     const { account, home } = this.s;
     if (account && home) {
       // the relay listing can lag behind a fresh save, so the own record is read directly
-      const stored = (await this.deps.optOuts.hides(account.did)) ? null : await fetchPlot(account.did, this.locate);
+      const stored = (await this.deps.optOuts.hides(account.did))
+        ? null
+        : await fetchPlot(account.did, this.deps.locate);
       this.deps.layer.setPublished(home.cx, home.cz, stored?.record ?? null);
     }
   }
@@ -186,7 +190,7 @@ export class PlotEditor {
     }
     this.store.set({ phase: 'loading', message: null });
     try {
-      const stored = await fetchPlot(account.did, this.locate);
+      const stored = await fetchPlot(account.did, this.deps.locate);
       // an invalid stored record cannot be edited in place; editing starts over and replaces it on save
       const draft = stored?.record ?? emptyPlot();
       const { seed } = this.deps.snapshot.manifest;
@@ -384,7 +388,7 @@ export class PlotEditor {
     }
     let latest: Awaited<ReturnType<typeof fetchPlot>>;
     try {
-      latest = await fetchPlot(account.did, this.locate);
+      latest = await fetchPlot(account.did, this.deps.locate);
     } catch (e) {
       this.store.set({ message: `could not read the stored plot: ${errorText(e)}` });
       return;

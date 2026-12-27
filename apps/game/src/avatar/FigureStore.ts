@@ -70,7 +70,6 @@ export class FigureStore {
   private readonly worker: Worker;
   private readonly api: Comlink.Remote<FigureWorkerApi>;
   private readonly accounts = new Map<string, Promise<Figure | null>>();
-  /** The figures of `accounts` that are made. */
   private readonly made = new Map<string, Figure | null>();
   private readonly gardeners = new Map<string, Promise<Figure | null>>();
   /** Accounts that have a character, once the list has loaded. */

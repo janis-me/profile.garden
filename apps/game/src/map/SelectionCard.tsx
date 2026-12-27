@@ -1,6 +1,6 @@
-// What is chosen on the map: a place with what it is about, a garden with its owner, whose profiles open in the card, a
-// marker of the player, or one they are placing. The card has one width, and a garden's lines keep their height, so
-// nothing moves when the owner's name arrives.
+// What is chosen on the map: the start, a place with what it is about, a garden with its owner, whose profiles open in
+// the card, a marker of the player, or one they are placing. The card has one width, and a garden's lines keep their
+// height, so nothing moves when the owner's name arrives.
 import { type ReactNode, useCallback, useMemo, useState } from 'react';
 import type { Game } from '../app/load.ts';
 import { KEYS } from '../player/keys.ts';
@@ -36,11 +36,22 @@ export function SelectionCard({ game, selection, onTravel }: Props) {
       return <PlaceCard key={selection.place.id} game={game} selection={selection} onTravel={onTravel} />;
     case 'plot':
       return <GardenCard key={selection.did} game={game} selection={selection} onTravel={onTravel} />;
+    case 'start':
+      return <StartCard key="start" game={game} selection={selection} onTravel={onTravel} />;
     case 'marker':
       return <MarkerCard key={selection.rkey} game={game} selection={selection} onTravel={onTravel} />;
     default:
       return <DraftCard key={selection.rkey} marks={game.marks} draft={selection} />;
   }
+}
+
+function StartCard({ game, selection, onTravel }: Props<Extract<Selection, { kind: 'start' }>>) {
+  return (
+    <MapCard label="The green" picture={<Icon name="flower" scale={3} />} onTravel={onTravel}>
+      <strong className="map-card__title">The green</strong>
+      <span className="map-card__detail">Where everybody starts, {distanceTo(game.player, selection)}</span>
+    </MapCard>
+  );
 }
 
 function PlaceCard({ game, selection, onTravel }: Props<Extract<Selection, { kind: 'place' }>>) {
@@ -101,7 +112,7 @@ function GardenCard({ game, selection, onTravel }: Props<Extract<Selection, { ki
       onTravel={onTravel}
       actions={
         <>
-          <Button className="map-card__profiles" disabled={!known} pressed={open} onClick={toggle}>
+          <Button disabled={!known} pressed={open} onClick={toggle}>
             <Kbd>F</Kbd>
             Profiles
           </Button>

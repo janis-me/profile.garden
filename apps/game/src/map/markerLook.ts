@@ -3,7 +3,6 @@
 import type { MarkerLook, MarkerRecord } from '@profile-garden/core';
 import type { IconName } from '../ui/icons.ts';
 
-/** Colours of the signs on the map. */
 export const SIGN_COLOURS = {
   marigold: '#ffc93f',
   leaf: '#84c354',

@@ -1,17 +1,18 @@
-// The card over what the player is at, a plot, a character or a screen (focus.ts): the account's name and a menu of what can be
-// done there (CardMenu.tsx).
-// It fades and springs in when the player comes close and fades out when they leave. E is the main action, F the
+// The card over what the player is at, a plot, a character or a screen (focus.ts): the account's name and a menu of
+// what can be done there (CardMenu.tsx). It fades and springs in when the player comes close and fades out when they leave. E is the main action, F the
 // second: a character is there to talk to (E messages them, F opens their profiles in other apps), a plot shows its
 // owner's profiles (E), and your own plot can be edited (E) with your profiles second (F). Where the owner is not around
 // in person, their plot takes messages for them (F). L likes the plot. A screen opens what it shows (E) and its owner's
-// profiles (F). The profiles are a page of the menu: 1 to 9 open one, B or Esc go
+// profiles (F). The profiles are a page of the menu: 1 to 8 open one, 9 and 0 turn the pages, B or Esc go
 // back. On touch screens the card is smaller and its rows are buttons without key hints and second lines (plot.css).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { Game } from '../app/load.ts';
 import { useUi } from '../app/ui.ts';
 import type { Characters } from '../avatar/Characters.ts';
 import type { Marks } from '../map/marks.ts';
 import { KEYS } from '../player/keys.ts';
+import { SignCard } from '../playground/SignCard.tsx';
 import type { ProfileFeed } from '../profiles/ProfileFeed.ts';
 import type { Profile } from '../profiles/ProfileStore.ts';
 import { isFeed, type ScreenApp, screenApp } from '../screens/Media.ts';
@@ -38,7 +39,8 @@ interface Props {
   marks: Marks;
 }
 
-export function PlotCard({ profiles, characters, editor, marks }: Props) {
+export function PlotCard({ game }: { game: Game }) {
+  const { profiles, characters, editor, marks } = game;
   const focus = useFocus(s => s.focus);
   // the last one stays a moment after the focus is gone, for the fade-out
   const [shown, setShown] = useState(focus);
@@ -61,6 +63,9 @@ export function PlotCard({ profiles, characters, editor, marks }: Props) {
   }
   if (shown.kind === 'public') {
     return <PublicCard key={shown.id} leaving={leaving} />;
+  }
+  if (shown.kind === 'sign') {
+    return <SignCard key={shown.id} game={game} leaving={leaving} />;
   }
   return (
     // keyed, so the entrance plays again for everything new

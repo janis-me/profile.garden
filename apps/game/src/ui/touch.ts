@@ -1,15 +1,10 @@
 // Whether the main pointer is a finger: then the game shows its touch controls, and no key hints.
-import { useSyncExternalStore } from 'react';
+import { media } from './media.ts';
 
-const query = typeof matchMedia === 'function' ? matchMedia('(pointer: coarse)') : null;
-
-const subscribe = (changed: () => void) => {
-  query?.addEventListener('change', changed);
-  return () => query?.removeEventListener('change', changed);
-};
+const coarse = media('(pointer: coarse)');
 
 /** At this moment; `useTouch` follows it. */
-export const isTouch = (): boolean => query?.matches === true;
+export const isTouch = coarse.matches;
 
 /** Follows the device: a tablet with a mouse plugged in switches while the game runs. */
-export const useTouch = (): boolean => useSyncExternalStore(subscribe, isTouch);
+export const useTouch = coarse.useMatches;

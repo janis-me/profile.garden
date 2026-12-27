@@ -1,9 +1,9 @@
+import { RAMP_WIDTH, SOLID } from '@profile-garden/assets';
 import { RENDER_CHUNK, WATER_LEVEL } from '@profile-garden/core';
 import { CONTROL_STRIDE, G } from '@profile-garden/worldgen';
 import { describe, expect, it } from 'vitest';
-import { onRamp, RAMPS } from '../src/playground/layout.ts';
 import type { EditorState } from '../src/plot/editor.ts';
-import { footingAt, materialAt } from '../src/sound/footing.ts';
+import { footingAt, materialAt, onRamp } from '../src/sound/footing.ts';
 import { editorSound } from '../src/sound/useScreenSounds.ts';
 
 const N = 5;
@@ -26,14 +26,17 @@ describe('footing', () => {
     expect(materialAt(control(200), { x: -0.2, z: -RENDER_CHUNK + 0.2 })).toBe('stone');
   });
 
+  /** Wedges of a ramp in the chunk (0, 0) that runs along +z, near its far border. */
+  const at = { x: 10, z: RENDER_CHUNK - 1 };
+  const solids = (cx: number, cz: number) =>
+    cx === 0 && cz === 0 ? Float32Array.from([SOLID.WEDGE, at.x, 0, at.z, 2, 0, 1, -Math.PI / 2]) : null;
+
   it('is water below its surface and wood on a ramp', () => {
-    const ground = { nearChunk: () => ({ control: control(0) }), water: () => null };
-    const [ramp] = RAMPS;
-    const green = { x: 100, z: 100 };
-    const on = { x: green.x + (ramp?.at.x ?? 0), y: WATER_LEVEL + 1, z: green.z + (ramp?.at.z ?? 0) };
-    expect(footingAt(ground, green, on)).toBe('wood');
-    expect(footingAt(ground, null, on)).toBe('grass');
-    expect(footingAt(ground, green, { ...on, y: WATER_LEVEL - 0.5 })).toBe('water');
+    const ground = { nearChunk: () => ({ control: control(0) }), water: () => null, solids };
+    const on = { ...at, y: WATER_LEVEL + 1 };
+    expect(footingAt(ground, on)).toBe('wood');
+    expect(footingAt({ ...ground, solids: () => null }, on)).toBe('grass');
+    expect(footingAt(ground, { ...on, y: WATER_LEVEL - 0.5 })).toBe('water');
   });
 
   it('is water in a pond that lies above the sea, also from the next chunk', () => {
@@ -42,23 +45,18 @@ describe('footing', () => {
     const ground = {
       nearChunk: () => ({ control: control(0) }),
       water: (cx: number, cz: number) => (cx === 1 && cz === 0 ? pond : null),
+      solids: () => null,
     };
     const feet = { x: RENDER_CHUNK - 0.5, y: level - 0.3, z: 0.5 };
-    expect(footingAt(ground, null, feet)).toBe('water');
-    expect(footingAt(ground, null, { ...feet, y: level })).toBe('grass');
-    expect(footingAt(ground, null, { ...feet, x: RENDER_CHUNK - 5 })).toBe('grass');
+    expect(footingAt(ground, feet)).toBe('water');
+    expect(footingAt(ground, { ...feet, y: level })).toBe('grass');
+    expect(footingAt(ground, { ...feet, x: RENDER_CHUNK - 5 })).toBe('grass');
   });
 
-  it('knows how far a ramp reaches along and across its run', () => {
-    for (const { at, yaw, width, profile } of RAMPS) {
-      const end = Math.max(...profile.map(([x]) => x));
-      const along = (d: number) => ({ x: at.x + Math.cos(yaw) * d, z: at.z - Math.sin(yaw) * d });
-      const across = (d: number) => ({ x: at.x + Math.sin(yaw) * d, z: at.z + Math.cos(yaw) * d });
-      expect(onRamp(along(end - 0.05))).toBe(true);
-      expect(onRamp(along(end + 0.05))).toBe(false);
-      expect(onRamp(across(width / 2 - 0.05))).toBe(true);
-      expect(onRamp(across(width / 2 + 0.05))).toBe(false);
-    }
+  it('knows how far a ramp reaches along and across its run, also from the next chunk', () => {
+    const on = (dx: number, dz: number) => onRamp({ solids }, { x: at.x + dx, z: at.z + dz });
+    expect([on(0, 1.95), on(0, 2.05), on(0, -1.95)]).toEqual([true, false, true]);
+    expect([on(RAMP_WIDTH / 2 - 0.05, 0), on(RAMP_WIDTH / 2 + 0.05, 0)]).toEqual([true, false]);
   });
 });
 

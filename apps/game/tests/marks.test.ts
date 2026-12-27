@@ -8,7 +8,7 @@ import type { Garden } from '../src/map/gardens.ts';
 import { mapMenuItems } from '../src/map/mapMenu.ts';
 import { choosePlace, draftAt, editMarker } from '../src/map/markerDraft.ts';
 import { Marks } from '../src/map/marks.ts';
-import { placeSigns, signsOf } from '../src/map/signs.ts';
+import { landmarks, placeSigns, signsOf } from '../src/map/signs.ts';
 import { type Account, SessionEndedError } from '../src/plot/auth.ts';
 import type { EditorState } from '../src/plot/editor.ts';
 import { Store } from '../src/plot/store.ts';
@@ -304,6 +304,21 @@ describe('signs', () => {
       home,
       { x: friend.x, z: friend.z, icon: 'heart', colour: 'rose', chosen: true },
     ]);
+  });
+
+  it('lets the player choose the start and their own plot, whose signs hop then', () => {
+    const none = { likes: new Map(), markers: [] };
+    const fixed = landmarks({ x: 1, z: 2 }, friend);
+    expect(fixed.map(s => s.selection)).toEqual([{ kind: 'start', x: 1, z: 2 }, friend]);
+    expect(landmarks({ x: 1, z: 2 }, null)).toHaveLength(1);
+    for (const [selection, icon] of [
+      [{ kind: 'start', x: 1, z: 2 }, 'flower'],
+      [friend, 'house'],
+    ] as const) {
+      const signs = signsOf(fixed, none, selection);
+      expect(signs).toHaveLength(2);
+      expect(signs.at(-1)).toMatchObject({ icon, chosen: true });
+    }
   });
 
   it('hides a heart that would cover another sign, until the map is closer', () => {

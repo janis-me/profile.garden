@@ -1,5 +1,5 @@
 // Materials of the world's props. The terrain material is in ground/material.ts.
-import { BASIN_DEPTH, SURFACE } from '@profile-garden/assets';
+import { BASIN_DEPTH, SURFACE, surfaceByte } from '@profile-garden/assets';
 import {
   attribute,
   cameraPosition,
@@ -113,16 +113,39 @@ const gapMask = (kind: F, g: Grain, at: V3) =>
 const propNormal = (kind: F, g: Grain, normal: V3): V3 =>
   select(leafy(kind), transformNormalToView(normalize(normal.add(g.random.sub(0.5).mul(g.near.mul(0.7))))), normalFlat);
 
-/** The same look for a single thing that stands still in the world: one colour, one surface. */
-export function surfaceMaterial(colour: string, surface: keyof typeof SURFACE): THREE.Material {
+/** The colour of a vertex, and what its alpha says: the kind of surface and a weight. */
+function vertexSurface() {
+  const color = attribute('color', 'vec4');
+  const byte = color.a.mul(255).round();
+  // decoded per vertex: the byte itself would be interpolated across a triangle whose corners sway differently; the
+  // kind is the same on every corner of a part, so it interpolates to itself
+  const surface = mod(byte, 16);
+  const weight = floor(byte.div(16)).div(15);
+  return { color, surface, weight, kind: varying(surface), depth: varying(weight.mul(BASIN_DEPTH)) };
+}
+
+/**
+ * The same look for single things that stand still in the world, at any turn; `tint` gives their geometry its colours.
+ * Colour and surface have to come from the vertices: as constants every colour is a shader of its own, and the maths
+ * with a constant depth is refused by Firefox (naga: "Abstract types may only appear in constant expressions").
+ */
+export function createThingMaterial(): THREE.Material {
   const material = new THREE.MeshLambertNodeMaterial();
-  const c = new THREE.Color(colour);
-  const at = positionWorld;
+  const { color, kind, depth } = vertexSurface();
+  const g = grainOf(kind, positionWorld, normalWorldGeometry);
   material.normalNode = normalFlat;
-  const kind = float(SURFACE[surface]);
-  const g = grainOf(kind, at, normalWorldGeometry);
-  material.colorNode = vec4(surfaceColour(vec3(c.r, c.g, c.b), kind, g, at, normalWorldGeometry, float(0)), 1);
+  material.colorNode = vec4(surfaceColour(color.rgb, kind, g, positionWorld, normalWorldGeometry, depth), 1);
   return material;
+}
+
+/** Makes all of a geometry one colour and one surface. */
+export function tint<G extends THREE.BufferGeometry>(geometry: G, colour: string, surface: keyof typeof SURFACE): G {
+  const { r, g, b } = new THREE.Color(colour);
+  const vertex = [r, g, b, surfaceByte(0, SURFACE[surface]) / 255];
+  const count = geometry.getAttribute('position').count;
+  const colours = Float32Array.from({ length: count * 4 }, (_, i) => vertex[i % 4] ?? 0);
+  geometry.setAttribute('color', new THREE.BufferAttribute(colours, 4));
+  return geometry;
 }
 
 /**
@@ -133,14 +156,7 @@ export function surfaceMaterial(colour: string, surface: keyof typeof SURFACE): 
  */
 export function createPropMaterial(): THREE.Material {
   const material = new THREE.MeshLambertNodeMaterial();
-  const color = attribute('color', 'vec4');
-  const byte = color.a.mul(255).round();
-  // decoded per vertex: the byte itself would be interpolated across a triangle whose corners sway differently; the
-  // kind is the same on every corner of a part, so it interpolates to itself
-  const surface = mod(byte, 16);
-  const kind = varying(surface);
-  const weight = floor(byte.div(16)).div(15);
-  const depth = varying(weight.mul(BASIN_DEPTH));
+  const { color, surface, weight, kind, depth } = vertexSurface();
   const rest = varying(modelWorldMatrix.mul(vec4(positionGeometry, 1)).xyz);
   const g = grainOf(kind, rest, normalLocal);
   material.colorNode = vec4(surfaceColour(color.rgb, kind, g, rest, normalLocal, depth), 1);

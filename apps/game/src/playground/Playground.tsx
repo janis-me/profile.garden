@@ -1,47 +1,38 @@
 // What the playground looks like. The bodies that make it solid are in Bodies.tsx, inside the walker's physics.
-import { useEffect, useMemo } from 'react';
+import { fromSpawn, type Spawn } from '@profile-garden/worldgen';
+import { useMemo } from 'react';
 import * as THREE from 'three/webgpu';
 import type { Game } from '../app/load.ts';
-import { terrainHeight } from '../avatar/ground.ts';
+import { type Point, terrainHeight } from '../avatar/ground.ts';
 import { PublicScreen } from '../screens/PublicScreen.tsx';
-import { surfaceMaterial } from '../world/materials.ts';
-import {
-  MAT_HEIGHT,
-  PUBLIC_SCREEN,
-  RAMP_FOOT,
-  RAMPS,
-  type Ramp,
-  RIM,
-  TRAMPOLINES,
-  type Trampoline,
-} from './layout.ts';
+import { tint } from '../world/materials.ts';
+import { MAT_HEIGHT, PUBLIC_SCREEN, RIM, SIGNPOST, TRAMPOLINES, type Trampoline, worldYaw } from './layout.ts';
+import { merged } from './merged.ts';
+import { type Direction, Signpost } from './Signpost.tsx';
+import { Thing } from './Thing.tsx';
+import { townOf } from './town.ts';
 import { useGreenReady } from './usePlayground.ts';
 
 const REACH = 21;
 
-function rampGeometry({ profile, width }: Ramp): THREE.BufferGeometry {
-  const shape = new THREE.Shape();
-  const [first, last] = [profile[0], profile.at(-1)];
-  shape.moveTo(first?.[0] ?? 0, -RAMP_FOOT);
-  for (const [x, y] of profile) {
-    shape.lineTo(x, y);
-  }
-  shape.lineTo(last?.[0] ?? 0, -RAMP_FOOT);
-  return new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false }).translate(0, 0, -width / 2);
-}
-
 export function Playground({ game }: { game: Game }) {
   const green = useGreenReady(game, REACH);
-  if (!green) {
-    return null;
-  }
-  const height = (p: { x: number; z: number }) =>
-    terrainHeight(game.manager, { x: green.x + p.x, z: green.z + p.z }) ?? 0;
+  return green && <OnTheGreen game={game} green={green} />;
+}
+
+function OnTheGreen({ game, green }: { game: Game; green: Spawn }) {
+  const height = (p: Point) => terrainHeight(game.manager, fromSpawn(green, p)) ?? 0;
+  const town = townOf(game)?.name;
+  const directions = useMemo(
+    (): Direction[] => [
+      ...(town ? [{ text: town, to: 'left' } as const] : []),
+      { text: 'Skate park', to: 'left' },
+      { text: 'Live screen', to: 'right' },
+    ],
+    [town],
+  );
   return (
-    <group position={[green.x, 0, green.z]}>
-      {RAMPS.map(r => (
-        <RampLook key={r.yaw} ramp={r} y={height(r.at)} />
-      ))}
+    <group position={[green.x, 0, green.z]} rotation-y={worldYaw(green)}>
       {TRAMPOLINES.map(t => (
         <TrampolineLook key={t.power} trampoline={t} y={height(t.at)} />
       ))}
@@ -51,46 +42,25 @@ export function Playground({ game }: { game: Game }) {
       >
         <PublicScreen media={game.media} />
       </group>
+      <group position={[SIGNPOST.x, height(SIGNPOST), SIGNPOST.z]} rotation-y={-Math.PI / 2}>
+        <Signpost directions={directions} />
+      </group>
     </group>
   );
 }
 
-const useMaterial = (make: () => THREE.Material): THREE.Material => {
-  // biome-ignore lint/correctness/useExhaustiveDependencies: made once per component, from constants
-  const material = useMemo(make, []);
-  useEffect(() => () => material.dispose(), [material]);
-  return material;
-};
-
-function RampLook({ ramp, y }: { ramp: Ramp; y: number }) {
-  const geometry = useMemo(() => rampGeometry(ramp), [ramp]);
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  const wood = useMaterial(() => surfaceMaterial('#c98f56', 'WOOD'));
-  const metal = useMaterial(() => surfaceMaterial('#e8604c', 'PLAIN'));
-  const lips = ramp.profile.slice(1, -1).filter(([, up]) => up > 0);
-  return (
-    <group position={[ramp.at.x, y, ramp.at.z]} rotation-y={ramp.yaw}>
-      <mesh geometry={geometry} material={wood} castShadow receiveShadow />
-      {lips.map(([x, up]) => (
-        <mesh key={x} position={[x, up - 0.02, 0]} material={metal} castShadow>
-          <boxGeometry args={[0.08, 0.08, ramp.width + 0.06]} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
+/** The rim, and the mat a little above it. */
+const trampoline = (radius: number): THREE.BufferGeometry =>
+  merged([
+    tint(new THREE.CylinderGeometry(radius + RIM, radius + RIM, 0.3, 16), '#4f8fd0', 'PLAIN').translate(0, 0.05, 0),
+    tint(new THREE.CylinderGeometry(radius, radius, 0.02, 16), '#33343d', 'PLAIN').translate(0, MAT_HEIGHT - 0.01, 0),
+  ]);
 
 function TrampolineLook({ trampoline: { at, radius }, y }: { trampoline: Trampoline; y: number }) {
-  const rim = useMaterial(() => surfaceMaterial('#4f8fd0', 'PLAIN'));
-  const mat = useMaterial(() => surfaceMaterial('#33343d', 'PLAIN'));
+  const geometry = useMemo(() => trampoline(radius), [radius]);
   return (
     <group position={[at.x, y, at.z]}>
-      <mesh position-y={0.05} material={rim} castShadow receiveShadow>
-        <cylinderGeometry args={[radius + RIM, radius + RIM, 0.3, 16]} />
-      </mesh>
-      <mesh position-y={MAT_HEIGHT - 0.01} material={mat} receiveShadow>
-        <cylinderGeometry args={[radius, radius, 0.02, 16]} />
-      </mesh>
+      <Thing geometry={geometry} />
     </group>
   );
 }

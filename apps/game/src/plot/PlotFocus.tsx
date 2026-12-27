@@ -1,11 +1,12 @@
 // In the scene: picks what the player is at a few times a second (focus.ts) and moves the card's element
 // over it (the post beside the gate, a head, a screen) every frame. Accounts without a profile to show get no card.
+import { fromSpawn } from '@profile-garden/worldgen';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three/webgpu';
 import type { Game } from '../app/load.ts';
-import { terrainHeight } from '../avatar/ground.ts';
-import { PUBLIC_SCREEN } from '../playground/layout.ts';
+import { type Point, terrainHeight } from '../avatar/ground.ts';
+import { type Green, PUBLIC_SCREEN, SIGNPOST, worldYaw } from '../playground/layout.ts';
 import { useGreen } from '../playground/usePlayground.ts';
 import { screenApp } from '../screens/Media.ts';
 import { screensNear } from '../screens/near.ts';
@@ -19,6 +20,7 @@ import {
   publicFocus,
   RELEASE_RADIUS,
   screenFocus,
+  signFocus,
   useFocus,
 } from './focus.ts';
 
@@ -39,7 +41,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), M
 function candidates(
   { manager, characters, plots, profiles, snapshot }: Game,
   at: { x: number; z: number },
-  green: { x: number; z: number } | null,
+  green: Green | null,
 ): Focus[] {
   const screens = screensNear({ manager, plots, seed: snapshot.manifest.seed }, at, RELEASE_RADIUS);
   const owned = [
@@ -50,9 +52,20 @@ function candidates(
   ]
     // owners without a profile (deleted, hidden or unknown accounts) are passed over
     .filter(f => profiles.profile(f.did) !== null);
-  const board = green && { x: green.x + PUBLIC_SCREEN.at.x, z: green.z + PUBLIC_SCREEN.at.z };
-  const y = board && terrainHeight(manager, board);
-  return board && y !== null ? [...owned, publicFocus({ ...board, y }, PUBLIC_SCREEN)] : owned;
+  if (!green) {
+    return owned;
+  }
+  const onGreen = (p: Point) => {
+    const spot = fromSpawn(green, p);
+    const y = terrainHeight(manager, spot);
+    return y === null ? null : { ...spot, y };
+  };
+  const [screen, sign] = [onGreen(PUBLIC_SCREEN.at), onGreen(SIGNPOST)];
+  return [
+    ...owned,
+    ...(screen ? [publicFocus(screen, { yaw: worldYaw(green, PUBLIC_SCREEN.yaw), width: PUBLIC_SCREEN.width })] : []),
+    ...(sign ? [signFocus(sign)] : []),
+  ];
 }
 
 export function PlotFocus({ game }: { game: Game }) {

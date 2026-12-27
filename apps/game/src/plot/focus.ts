@@ -27,8 +27,8 @@ export type AccountFocus = Spot & { did: string } & (
     | { kind: 'screen'; source: string | null }
   );
 
-/** The public screen at the start belongs to nobody. */
-export type Focus = AccountFocus | (Spot & { kind: 'public' });
+/** The public screen and the signpost at the start belong to nobody. */
+export type Focus = AccountFocus | (Spot & { kind: 'public' }) | (Spot & { kind: 'sign' });
 
 /** The peg sits this far above the top of a gate post, and above a head, where the speech bubble needs room (m). */
 const OVER_POST = 0.35;
@@ -41,6 +41,9 @@ const BESIDE_SCREEN = 1.15;
 export const FOCUS_RADIUS = 7;
 const SCREEN_REACH = 3.5;
 const PUBLIC_REACH = 6;
+const SIGN_REACH = 4;
+/** Above the boards of the signpost. */
+const OVER_SIGN = 3.3;
 /** ...and keeps it until it is this much farther away, so the card does not flicker at the edge. */
 const HOLD = 2;
 export const RELEASE_RADIUS = FOCUS_RADIUS + HOLD;
@@ -85,6 +88,14 @@ export const publicFocus = (at: Focus['at'], { yaw, width }: { yaw: number; widt
   beside: rightOf(yaw, width / 2),
   radius: width / 2,
   reach: PUBLIC_REACH,
+});
+
+export const signFocus = (at: Focus['at']): Focus => ({
+  id: 'signpost',
+  kind: 'sign',
+  at,
+  lift: OVER_SIGN,
+  reach: SIGN_REACH,
 });
 
 /**

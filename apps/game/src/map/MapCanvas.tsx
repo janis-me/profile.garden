@@ -1,6 +1,5 @@
 // The canvas of a map: keeps its size, draws every frame, and turns pointers into dragging, zooming (wheel or two
 // fingers) and clicks. Used by the big map and by the small one beside the hub, which only shows.
-import { cellToWorld } from '@profile-garden/core';
 import { useEffect, useRef, useState } from 'react';
 import type { Game } from '../app/load.ts';
 import { usePlayerFigure } from '../avatar/usePlayerFigure.ts';
@@ -8,8 +7,9 @@ import { useStore } from '../plot/store.ts';
 import type { MapControl } from './control.ts';
 import { type Drawn, drawMap } from './draw.ts';
 import { useFlight } from './flight.ts';
+import { garden } from './gardens.ts';
 import { type Hover, listen, type MapPress } from './pointer.ts';
-import { type Sign, signsOf } from './signs.ts';
+import { landmarks, signsOf } from './signs.ts';
 
 export function MapCanvas({
   game,
@@ -40,6 +40,7 @@ export function MapCanvas({
   }, [onClick, onMenu, onFrame]);
   const picture = usePicture(usePlayerFigure(game)?.figure.picture);
   const home = useStore(game.editor.store, s => s.home);
+  const did = useStore(game.editor.store, s => s.account?.did);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -48,10 +49,7 @@ export function MapCanvas({
       return;
     }
     const { seed, spawn } = game.snapshot.manifest;
-    const fixed: Sign[] = [{ ...spawn, icon: 'flower', colour: 'leaf' }];
-    if (home) {
-      fixed.push({ ...cellCentreOf(seed, home), icon: 'house', colour: 'leaf' });
-    }
+    const fixed = landmarks(spawn, home && did ? garden(seed, did, home) : null);
     const resize = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const { clientWidth: w, clientHeight: h } = canvas;
@@ -105,7 +103,7 @@ export function MapCanvas({
       cancelAnimationFrame(id);
       observer.disconnect();
     };
-  }, [game, control, picture, home]);
+  }, [game, control, picture, home, did]);
 
   const interactive = onClick !== undefined;
   useEffect(() => {
@@ -121,9 +119,6 @@ export function MapCanvas({
 
   return <canvas ref={ref} className="map-canvas" data-interactive={interactive || undefined} />;
 }
-
-const cellCentreOf = (seed: number, cell: { cx: number; cz: number }) =>
-  cellToWorld(seed, cell.cx, cell.cz, { x: 0, z: 0 });
 
 /** An image that has loaded, or null. */
 function usePicture(url: string | undefined): HTMLImageElement | null {

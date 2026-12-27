@@ -31,8 +31,16 @@ export interface Destination {
 export type Selection =
   | Garden
   | { kind: 'place'; place: Place; x: number; z: number }
+  | Start
   | { kind: 'marker'; rkey: string; garden: Garden | null; x: number; z: number }
   | Draft;
+
+/** Where everybody without a plot begins. */
+interface Start {
+  kind: 'start';
+  x: number;
+  z: number;
+}
 
 /** A marker that is being placed or changed, not saved yet. */
 export interface Draft {

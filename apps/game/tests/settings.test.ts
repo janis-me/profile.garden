@@ -42,6 +42,8 @@ describe('player settings', () => {
     expect(cleanPrefs({ volume: 'loud' })).toEqual({});
     expect(cleanPrefs({ sound: false, volume: 0.4 })).toEqual({ sound: false, volume: 0.4 });
     expect(cleanPrefs({ sound: 'off' })).toEqual({});
+    expect(cleanPrefs({ guided: true })).toEqual({ guided: true });
+    expect(cleanPrefs({ guided: 1 })).toEqual({});
     expect(cleanPrefs({ viewDistance: 10, quality: 'low' })).toEqual({
       viewDistance: VIEW_DISTANCE.min,
       quality: 'low',

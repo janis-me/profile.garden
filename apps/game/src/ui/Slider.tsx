@@ -24,9 +24,7 @@ export function Slider({
   const change = useCallback((e: ChangeEvent<HTMLInputElement>) => onChange(Number(e.target.value)), [onChange]);
   return (
     <div className="ui-slider">
-      <label className="ui-slider__label" htmlFor={id}>
-        {label}
-      </label>
+      <label htmlFor={id}>{label}</label>
       <output className="ui-slider__value" htmlFor={id}>
         {format(value)}
       </output>

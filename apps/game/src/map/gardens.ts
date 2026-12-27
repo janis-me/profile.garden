@@ -21,7 +21,7 @@ interface Cell {
   cz: number;
 }
 
-const garden = (seed: number, did: string, { cx, cz }: Cell): Garden => ({
+export const garden = (seed: number, did: string, { cx, cz }: Cell): Garden => ({
   kind: 'plot',
   did,
   cx,

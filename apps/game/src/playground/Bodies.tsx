@@ -1,33 +1,19 @@
 // The playground in the walker's physics: solid ramps, trampolines that throw the player up, and balls to kick.
+import { fromSpawn } from '@profile-garden/worldgen';
 import { useFrame } from '@react-three/fiber';
-import {
-  BallCollider,
-  ConvexHullCollider,
-  CuboidCollider,
-  CylinderCollider,
-  type RapierRigidBody,
-  RigidBody,
-} from '@react-three/rapier';
+import { BallCollider, CuboidCollider, CylinderCollider, type RapierRigidBody, RigidBody } from '@react-three/rapier';
 import { useEffect, useMemo, useRef } from 'react';
 import { atan, floor, mix, mod, positionGeometry, vec3 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { Rising } from '../app/Rising.tsx';
-import { type GroundSource, terrainHeight } from '../avatar/ground.ts';
+import { type GroundSource, type Point, terrainHeight } from '../avatar/ground.ts';
 import { FEET } from '../player/body.ts';
 import type { PlayerState } from '../player/state.ts';
+import { SCREEN_CASE } from '../screens/screenCase.ts';
 import type { Snapshot } from '../snapshot/snapshot.ts';
 import { sound } from '../sound/engine.ts';
-import {
-  BALLS,
-  MAT_HEIGHT,
-  matUnder,
-  PUBLIC_SCREEN,
-  RAMPS,
-  RIM,
-  rampPoints,
-  type ScreenPart,
-  TRAMPOLINES,
-} from './layout.ts';
+import { cuboid } from './box.ts';
+import { BALLS, FOOT, MAT_HEIGHT, matUnder, PUBLIC_SCREEN, RIM, SIGNPOST, TRAMPOLINES, worldYaw } from './layout.ts';
 import { useGreenReady } from './usePlayground.ts';
 
 const REACH = 21;
@@ -49,18 +35,14 @@ interface PlaygroundProps {
   player: PlayerState;
 }
 
-/** A box as Rapier takes it: half its size, around its middle. */
-const cuboid = ({ from, to }: ScreenPart): { args: [number, number, number]; position: [number, number, number] } => ({
-  args: [(to[0] - from[0]) / 2, (to[1] - from[1]) / 2, (to[2] - from[2]) / 2],
-  position: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2],
-});
+/** The post of the sign: half its size (m). */
+const POST: [number, number, number] = [0.12, 1.5 + FOOT / 2, 0.12];
 
 export function PlaygroundBodies(props: PlaygroundProps) {
   const green = useGreenReady(props, REACH);
   const pause = useRef(0);
   const fall = useRef(0);
-  const height = (p: { x: number; z: number }) =>
-    green ? (terrainHeight(props.manager, { x: green.x + p.x, z: green.z + p.z }) ?? 0) : 0;
+  const height = (at: Point) => terrainHeight(props.manager, at) ?? 0;
   useFrame((_, delta) => {
     const { player } = props;
     pause.current -= delta;
@@ -73,8 +55,7 @@ export function PlaygroundBodies(props: PlaygroundProps) {
       return;
     }
     // over the mat is not on it: the feet have to touch it, on the way down or standing
-    const at = { x: player.x - green.x, z: player.z - green.z };
-    const on = matUnder(at, t => player.y - FEET - height(t.at) - MAT_HEIGHT);
+    const on = matUnder(green, player, at => player.y - FEET - height(at) - MAT_HEIGHT);
     if (on) {
       pause.current = PAUSE;
       player.launch = on.power + fall.current * REBOUND;
@@ -85,18 +66,24 @@ export function PlaygroundBodies(props: PlaygroundProps) {
   if (!green) {
     return null;
   }
-  const place = (p: { x: number; z: number }): [number, number, number] => [green.x + p.x, height(p), green.z + p.z];
+  const place = (p: Point): [number, number, number] => {
+    const at = fromSpawn(green, p);
+    return [at.x, height(at), at.z];
+  };
   return (
     <>
-      {RAMPS.map(r => (
-        <RigidBody key={r.yaw} type="fixed" colliders={false} position={place(r.at)} rotation={[0, r.yaw, 0]}>
-          <ConvexHullCollider args={[rampPoints(r)]} />
-        </RigidBody>
-      ))}
-      <RigidBody type="fixed" colliders={false} position={place(PUBLIC_SCREEN.at)} rotation={[0, PUBLIC_SCREEN.yaw, 0]}>
-        {PUBLIC_SCREEN.parts.map(p => (
-          <CuboidCollider key={p.from.join()} {...cuboid(p)} />
+      <RigidBody
+        type="fixed"
+        colliders={false}
+        position={place(PUBLIC_SCREEN.at)}
+        rotation={[0, worldYaw(green, PUBLIC_SCREEN.yaw), 0]}
+      >
+        {SCREEN_CASE.filter(b => !b.loose).map(b => (
+          <CuboidCollider key={b.from.join()} {...cuboid(b)} />
         ))}
+      </RigidBody>
+      <RigidBody type="fixed" colliders={false} position={place(SIGNPOST)}>
+        <CuboidCollider args={POST} position={[0, POST[1] - FOOT, 0]} />
       </RigidBody>
       {TRAMPOLINES.map(t => (
         <RigidBody key={t.power} type="fixed" colliders={false} position={place(t.at)}>

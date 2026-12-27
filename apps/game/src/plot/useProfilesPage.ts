@@ -4,16 +4,17 @@
 import type { AtprotoApp } from '@profile-garden/core';
 import { useEffect, useMemo, useState } from 'react';
 import { releaseLook } from '../app/ui.ts';
-import { type MenuPage, numberKey } from './menu.ts';
+import { useTouch } from '../ui/touch.ts';
+import { type MenuPage, numberKey, partOf } from './menu.ts';
 import { profileApps } from './profileApps.ts';
 
 /** A card that is on screen for a shorter time than this (ms) asks for nothing: the player only passes by. */
 const PASSING_MS = 400;
-/**
- * Rows the page has room for before the list is known. Nearly all accounts are on Bluesky only or have one more app
- * (docs/research/24), so the card keeps its size for them, and grows once for the others.
- */
-const ROWS = 2;
+/** Rows the page has room for before the list is known: most accounts are on Bluesky only (docs/research/24). */
+const ROWS = 1;
+/** Rows of one page; on a touch screen the card is small. */
+const PAGE = 8;
+const TOUCH_PAGE = 4;
 
 /** Opens a page in a new tab; the tab takes the focus, and with it the pointer lock. */
 function openTab(url: string): void {
@@ -49,14 +50,23 @@ export function useProfilesPage(
   const did = account?.did;
   const handle = account?.handle;
   const apps = useApps(did, open);
+  const size = useTouch() ? TOUCH_PAGE : PAGE;
+  const [at, setAt] = useState(0);
+  useEffect(() => {
+    if (!open) {
+      setAt(0);
+    }
+  }, [open]);
   return useMemo(() => {
     if (!(open && did && handle)) {
       return null;
     }
+    const part = partOf(apps ?? [], at, size);
+    const long = part.of > 1;
     return {
-      id: 'profiles',
+      id: `profiles-${part.at}`,
       title,
-      items: (apps ?? []).map((app, i) => {
+      items: part.items.map((app, i) => {
         const url = app.url({ did, handle });
         return {
           id: app.id,
@@ -67,10 +77,11 @@ export function useProfilesPage(
           run: () => openTab(url),
         };
       }),
-      rows: ROWS,
-      note: 'Nothing else found',
+      // the last page is as large as the others, so the keys to turn them stay in place
+      rows: long ? size : ROWS,
+      ...(long ? { parts: { at: part.at, of: part.of, to: setAt } } : {}),
       loading: apps === null,
       back,
     };
-  }, [open, did, handle, apps, title, back]);
+  }, [open, did, handle, apps, at, size, title, back]);
 }

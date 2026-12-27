@@ -14,6 +14,8 @@ import { useTouch } from '../ui/touch.ts';
 import { useIntro } from './intro.ts';
 import type { Game } from './load.ts';
 import type { FrameStats } from './stats.ts';
+import { Tour } from './Tour.tsx';
+import { useTour } from './tour.ts';
 import { notify, useUi } from './ui.ts';
 import { useWindowKeys } from './windowKeys.ts';
 import { Windows } from './windows/Windows.tsx';
@@ -29,6 +31,7 @@ export function Hud({ game, stats, webgl }: { game: Game; stats: FrameStats; web
   const notice = useUi(s => s.notice);
   const touch = useTouch();
   const lookHint = useUi(s => !(s.looking || s.dialog));
+  const touring = useTour(s => s.phase !== 'over');
   useWindowKeys(!editing);
   usePendingShare();
   useEffect(() => {
@@ -55,8 +58,9 @@ export function Hud({ game, stats, webgl }: { game: Game; stats: FrameStats; web
               <TouchControls player={game.player} />
             </>
           ) : null}
-          <PlotCard profiles={game.profiles} characters={game.characters} editor={game.editor} marks={game.marks} />
-          {lookHint && !touch ? (
+          <PlotCard game={game} />
+          <Tour game={game} />
+          {lookHint && !touch && !touring ? (
             <p className="sign look-hint">
               Click to look around <Kbd>R</Kbd> Skateboard <Kbd>G</Kbd> Hello <Kbd>M</Kbd> Map <Kbd>P</Kbd> Camera{' '}
               <Kbd>Esc</Kbd> Menu

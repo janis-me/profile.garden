@@ -69,6 +69,8 @@ export interface Prefs {
   sound: boolean;
   /** Loudness of the sounds, 0 to 1. */
   volume: number;
+  /** The tour was taken or skipped (app/tour.ts). */
+  guided: boolean;
   debug: DebugPrefs;
 }
 
@@ -82,6 +84,7 @@ interface PrefsStore extends Prefs {
   setCharacter(character: string | null): void;
   setSound(on: boolean): void;
   setVolume(volume: number): void;
+  setGuided(guided: boolean): void;
   setDebug(flag: DebugFlag, on: boolean): void;
 }
 
@@ -96,6 +99,7 @@ const DEFAULT_PREFS: Prefs = {
   character: null,
   sound: true,
   volume: 0.6,
+  guided: false,
   debug: { stats: false, colliders: false },
 };
 
@@ -119,7 +123,7 @@ function storage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
   }
 }
 
-/** Player settings; the chosen ones are saved in localStorage. Stored values from older versions are checked and fall back per field. */
+/** Player settings. The chosen ones are kept in localStorage; a stored value that is not valid falls back to the default. */
 export const usePrefs = create<PrefsStore>()(
   persist(
     (set, get) => {
@@ -133,6 +137,7 @@ export const usePrefs = create<PrefsStore>()(
         setCharacter: character => choose({ character }),
         setSound: sound => choose({ sound }),
         setVolume: volume => choose({ volume: clampVolume(volume) }),
+        setGuided: guided => choose({ guided }),
         setDebug: (flag, on) => choose({ debug: { ...get().debug, [flag]: on } }),
       };
     },
@@ -170,6 +175,9 @@ export function cleanPrefs(stored: unknown): Partial<Prefs> {
   }
   if (typeof s.volume === 'number' && Number.isFinite(s.volume)) {
     out.volume = clampVolume(s.volume);
+  }
+  if (typeof s.guided === 'boolean') {
+    out.guided = s.guided;
   }
   if (typeof s.debug === 'object' && s.debug !== null) {
     const d = s.debug as Record<string, unknown>;

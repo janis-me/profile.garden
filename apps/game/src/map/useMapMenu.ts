@@ -30,7 +30,6 @@ interface OpenMenu {
 
 export interface MapMenu {
   open: OpenMenu | null;
-  /** Opens at a press on the map. */
   onPress(press: MapPress): void;
   /** Opens at what is chosen, or in the middle, for the keyboard. */
   onKey(): void;
@@ -125,7 +124,7 @@ export function useMapMenu(game: Game, control: MapControl): MapMenu {
     void onPress({
       x: at.x,
       z: at.z,
-      sign: selection && inView && (selection.kind === 'marker' || selection.kind === 'plot') ? selection : null,
+      sign: selection && inView && selection.kind !== 'place' && selection.kind !== 'draft' ? selection : null,
       place: null,
       px: inView ? px : middle[0],
       py: inView ? py : middle[1],

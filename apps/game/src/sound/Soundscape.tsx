@@ -94,7 +94,7 @@ export function Soundscape({ game }: { game: Game }) {
   useFrame(({ clock }, delta) => {
     const { pose, flying } = player;
     const speed = flying ? 0 : pose.speed;
-    const footing = footingAt(manager, green, { x: player.x, y: player.y - FEET, z: player.z });
+    const footing = footingAt(manager, { x: player.x, y: player.y - FEET, z: player.z });
     if (!flying) {
       steps.update(pose, footing, delta);
     }

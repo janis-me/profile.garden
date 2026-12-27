@@ -26,6 +26,7 @@ import { type EditorState, type PlotEditor, TURN } from './editor.ts';
 import { MAX_ITEMS, type Placed } from './grid.ts';
 import { ItemPreview, type Thumbnails } from './ItemPreview.tsx';
 import type { ItemGeometries } from './itemMesh.ts';
+import { useSheet } from './sheet.ts';
 import { useStore } from './store.ts';
 
 type Rgb = { r: number; g: number; b: number };
@@ -355,16 +356,22 @@ function Decorations({
   const selected = selectedItem(editor, s);
   const shown = decorationById.get(hovered ?? placing?.kind ?? selected?.deco.id ?? '') ?? null;
   const full = count >= MAX_ITEMS;
+  const sheet = useSheet();
 
   return (
     <Section title="Decorations" aside={`${count} / ${MAX_ITEMS}`} disabled={s.phase !== 'editing'}>
-      <ItemPreview
-        geoms={geoms}
-        shown={shown}
-        spinning={hovered !== null || placing !== null}
-        forceWebGL={forceWebGL}
-        onThumbnails={thumbs ? undefined : baked}
-      />
+      {/* a sheet has no room for it, but it takes the pictures of the tiles */}
+      {sheet && thumbs ? null : (
+        <div className={sheet ? 'preview-unseen' : undefined}>
+          <ItemPreview
+            geoms={geoms}
+            shown={shown}
+            spinning={hovered !== null || placing !== null}
+            forceWebGL={forceWebGL}
+            onThumbnails={thumbs ? undefined : baked}
+          />
+        </div>
+      )}
       <Tiles>
         {DECORATIONS.map(d => (
           <DecorationTile
@@ -408,7 +415,8 @@ function Decorations({
 }
 
 /**
- * What the selected screen shows, in the foot of the panel, where it is in view as soon as a screen is placed. Its owner sees here that placing it shows these things to everybody who comes by.
+ * What the selected screen shows, in the foot of the panel, where it is in view as soon as a screen is placed. Its
+ * owner sees here that placing it shows these things to everybody who comes by.
  */
 function SourceChoice({ editor, item, source }: { editor: PlotEditor; item: number; source: string | null }) {
   const app = SCREEN_APPS.find(a => a.id === source);

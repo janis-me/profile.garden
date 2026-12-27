@@ -9,7 +9,7 @@ import { inputBlocked, look, useUi } from '../app/ui.ts';
 import { KEYS, keyLabel } from '../player/keys.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { Skeleton } from '../ui/Skeleton.tsx';
-import type { MenuItem, MenuPage } from './menu.ts';
+import { type MenuItem, type MenuPage, TURN_KEYS } from './menu.ts';
 
 /** Length of the size change between pages (ms). */
 const MORPH_MS = 260;
@@ -26,6 +26,18 @@ const BACK: Pick<MenuItem, 'id' | 'key' | 'label' | 'symbol'> = {
   label: 'Back',
   symbol: 'back',
 };
+
+/** The rows that turn the pages of a long list; from the last page the next one is the first. */
+function turnsOf({ parts }: MenuPage): [previous: MenuItem, next: MenuItem] | null {
+  if (!parts) {
+    return null;
+  }
+  const { at, of, to } = parts;
+  return [
+    { id: 'previous', key: TURN_KEYS.previous, label: 'Previous page', run: () => to((at + of - 1) % of) },
+    { id: 'next', key: TURN_KEYS.next, label: 'Next page', run: () => to((at + 1) % of) },
+  ];
+}
 
 export function CardMenu({
   page,
@@ -45,7 +57,8 @@ export function CardMenu({
 
   const back = page.back;
   const backRow: MenuItem | null = back ? { ...BACK, run: back } : null;
-  const rows: MenuItem[] = backRow ? [...page.items, backRow] : [...page.items];
+  const turns = turnsOf(page);
+  const rows: MenuItem[] = [...page.items, ...(turns ?? []), ...(backRow ? [backRow] : [])];
 
   const press = useCallback((item: MenuItem) => {
     setPressed({ id: item.id, refused: item.disabled === true });
@@ -110,7 +123,7 @@ export function CardMenu({
       <ul
         key={page.id}
         className="menu-rows"
-        data-long={page.items.length > LONG}
+        data-long={Math.max(page.items.length, page.rows ?? 0) > LONG}
         data-reserved={page.rows !== undefined}
         aria-busy={page.loading === true}
       >
@@ -124,13 +137,22 @@ export function CardMenu({
       {backRow ? (
         <div className="menu-back">
           <Row item={backRow} pressed={shows(backRow)} onPress={press} />
+          {turns && page.parts ? (
+            <div className="menu-turns">
+              <Turn item={turns[0]} pressed={shows(turns[0])} onPress={press} />
+              <span className="menu-turns__at" aria-live="polite">
+                {page.parts.at + 1} of {page.parts.of}
+              </span>
+              <Turn item={turns[1]} pressed={shows(turns[1])} onPress={press} />
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>
   );
 }
 
-/** What stands in the room the page keeps for rows it does not have: placeholders while it loads, then its note. */
+/** What stands in the room the page keeps for rows it does not have: placeholders while it loads. */
 function SpareRows({ page }: { page: MenuPage }) {
   const spare = Math.max(0, (page.rows ?? 0) - page.items.length);
   return Array.from({ length: spare }, (_, i) => (
@@ -139,31 +161,43 @@ function SpareRows({ page }: { page: MenuPage }) {
       <span className="menu-row__key" />
       {page.loading ? <Skeleton className="menu-row__icon-spare" /> : null}
       <span className="menu-row__text">
-        <span className="menu-row__label">{spareLabel(page, i)}</span>
+        <span className="menu-row__label">{page.loading ? <Skeleton width="45%" /> : '\u00a0'}</span>
         <span className="menu-row__detail">{page.loading ? <Skeleton width="80%" /> : '\u00a0'}</span>
       </span>
     </li>
   ));
 }
 
-function spareLabel(page: MenuPage, i: number): ReactNode {
-  if (page.loading) {
-    return <Skeleton width="45%" />;
-  }
-  return i === 0 ? page.note : null;
-}
-
 const pressedAs = (refused: boolean): 'yes' | 'refused' => (refused ? 'refused' : 'yes');
 
-function Row({
-  item,
-  pressed,
-  onPress,
-}: {
+interface RowProps {
   item: MenuItem;
   pressed: 'yes' | 'refused' | undefined;
   onPress: (item: MenuItem) => void;
-}) {
+}
+
+/** A row that is only its key and an arrow. */
+function Turn({ item, pressed, onPress }: RowProps) {
+  const click = useCallback(() => onPress(item), [onPress, item]);
+  return (
+    <button
+      type="button"
+      className="menu-row menu-turn"
+      data-turn={item.id}
+      data-pressed={pressed}
+      aria-label={item.label}
+      title={item.label}
+      onClick={click}
+    >
+      <span className="menu-row__key" aria-hidden="true">
+        {item.key ? keyLabel(item.key) : null}
+      </span>
+      <Icon name="next" />
+    </button>
+  );
+}
+
+function Row({ item, pressed, onPress }: RowProps) {
   const click = useCallback(() => onPress(item), [onPress, item]);
   return (
     <button

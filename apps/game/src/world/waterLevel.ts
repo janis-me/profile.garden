@@ -15,7 +15,7 @@ const side = (t: Float32Array, a: number, b: number, x: number, z: number): numb
   (t[b] - t[a]) * (z - t[a + 2]) - (t[b + 2] - t[a + 2]) * (x - t[a]);
 
 /** The highest of the level triangles over or under a point, -Infinity if there is none. */
-export function levelIn(triangles: Float32Array, x: number, z: number): number {
+function levelIn(triangles: Float32Array, x: number, z: number): number {
   let level = Number.NEGATIVE_INFINITY;
   for (let i = 0; i < triangles.length; i += 9) {
     const [a, b, c] = [

@@ -2,6 +2,7 @@
 import type { P2 } from '@profile-garden/core';
 import type { IconName } from '../ui/icons.ts';
 import type { Selection } from './flight.ts';
+import type { Garden } from './gardens.ts';
 import { lookOf, type SignColour, signColour, signIcon } from './markerLook.ts';
 import type { MarksState } from './marks.ts';
 
@@ -18,6 +19,18 @@ export interface Sign extends P2 {
 
 /** A sign's board and peg, around its tip (CSS pixels). */
 export const SIGN = { w: 38, h: 45 };
+
+/** The signs that every map has: the start, and the player's own plot if they have one. */
+export function landmarks(spawn: P2, home: Garden | null): Sign[] {
+  const { x, z } = spawn;
+  const start: Sign = { x, z, icon: 'flower', colour: 'leaf', selection: { kind: 'start', x, z } };
+  return home ? [start, { x: home.x, z: home.z, icon: 'house', colour: 'leaf', selection: home }] : [start];
+}
+
+const isLandmark = (sign: Sign, chosen: Selection | null): boolean =>
+  chosen?.kind === 'plot'
+    ? sign.selection?.kind === 'plot' && sign.selection.did === chosen.did
+    : chosen?.kind === 'start' && sign.selection?.kind === 'start';
 
 function chosenSign(selection: Selection, likes: MarksState['likes']): Sign {
   const at = { x: selection.x, z: selection.z, chosen: true };
@@ -42,8 +55,14 @@ export function signsOf(
       signs.push({ x: garden.x, z: garden.z, icon: 'heart', colour: 'rose', quiet: true, selection: garden });
     }
   }
-  signs.push(...fixed);
   let top: Sign | null = null;
+  for (const sign of fixed) {
+    if (isLandmark(sign, selection)) {
+      top = { ...sign, chosen: true };
+    } else {
+      signs.push(sign);
+    }
+  }
   for (const { rkey, record, spot } of markers) {
     if (spot.state !== 'found') {
       continue;

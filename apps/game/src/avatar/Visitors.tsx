@@ -1,5 +1,5 @@
 // Life on the green at the start: visitors who stroll about and a skater on the ring path.
-import { RING_RADIUS } from '@profile-garden/worldgen';
+import { RING_RADIUS, type Spawn } from '@profile-garden/worldgen';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type * as THREE from 'three/webgpu';
@@ -12,7 +12,7 @@ import type { Character } from './Characters.ts';
 import type { Figure } from './FigureStore.ts';
 import { standing } from './gait.ts';
 import { GARDENERS } from './gardeners.ts';
-import { Ground, type Point, terrainHeight } from './ground.ts';
+import { Ground, terrainHeight } from './ground.ts';
 import { dayOf, guestsOf } from './guests.ts';
 import { Stroller } from './Stroller.tsx';
 import { swerve } from './skate.ts';
@@ -34,7 +34,7 @@ export function Visitors({ game }: { game: Game }) {
   return green && <OnTheGreen game={game} green={green} />;
 }
 
-function OnTheGreen({ game, green }: { game: Game; green: Point }) {
+function OnTheGreen({ game, green }: { game: Game; green: Spawn }) {
   const ground = useMemo(() => Ground.ring(game.manager, green, WALK, obstacles(green)), [game.manager, green]);
   const own = useStore(game.editor.store, s => s.account?.did ?? null);
   const [guests, setGuests] = useState<readonly string[]>([]);
@@ -85,7 +85,7 @@ function Guest({ game, ground, did }: { game: Game; ground: Ground; did: string 
  * Rounds on the ring path. Where it is depends on the clock only, so everybody sees it at the same place, except for the
  * way around the player.
  */
-function Skater({ game, green }: { game: Game; green: Point }) {
+function Skater({ game, green }: { game: Game; green: Spawn }) {
   const figure = useGardener(game.figures, GARDENERS.find(g => g.id === SKATER)?.id ?? '');
   const group = useRef<THREE.Group>(null);
   const pose = useRef({ ...standing(), riding: true, speed: SKATER_SPEED, turn: -SKATER_SPEED / RING_RADIUS });

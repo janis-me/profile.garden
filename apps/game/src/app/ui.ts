@@ -21,16 +21,14 @@ interface UiStore {
   dialog: (() => void) | null;
   /** The mouse turns the camera (pointer lock): the cursor is hidden and the plot card is used by its keys. */
   looking: boolean;
-  /** The map or the photo mode moves the camera (MapCamera.tsx, PhotoCamera.tsx): the player stands still and does not steer it. */
+  /** The map or the photo mode moves the camera (MapCamera.tsx, PhotoCamera.tsx), and the player stands still. */
   cameraTaken: boolean;
   /** A message at the top of the screen; `n` restarts its timer when the same text comes again. */
   notice: { text: string; n: number } | null;
-  /** Opens a window on top of the open ones. */
   openWindow(id: WindowId): void;
   /** Shows a window beside the hub. */
   selectWindow(id: WindowId): void;
   toggleWindow(id: WindowId): void;
-  /** Closes the top window. */
   back(): void;
   closeWindows(): void;
   setCamera(mode: CameraMode): void;

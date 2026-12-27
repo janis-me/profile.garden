@@ -15,14 +15,13 @@ import { type Decoration, decorationById, variantAt } from './catalog.ts';
 import { type PlotEditor, TURN } from './editor.ts';
 import { cellCentre, GRID, GRID_UNITS, gridCell, type Placed } from './grid.ts';
 import { createItemMaterials, createOutlineMaterial, type ItemGeometries } from './itemMesh.ts';
+import { isSheet } from './sheet.ts';
 import { useStore } from './store.ts';
 
 /** Pointer travel (px) below which a press and release count as a click, not a drag. */
 const CLICK_PX = 5;
 /** Overlays float this far above the terrace so they do not flicker with the ground. */
 const LIFT = 0.04;
-/** A phone held upright, where the panel covers the lower half (plot.css). */
-const SHEET = '(max-width: 600px) and (orientation: portrait)';
 const COLOURS = { grid: '#ffffff', free: '#7ee08a', blocked: '#ff6b5b', hover: '#ffffff', selected: '#ffd34d' };
 
 interface Cell {
@@ -231,7 +230,7 @@ function useStartView(c: CameraControlsImpl | null, plot: Plot | null) {
     const dz = front.z - centre.z;
     const l = Math.hypot(dx, dz) || 1;
     applyRig(c, RIGS.plot);
-    const sheet = matchMedia(SHEET).matches;
+    const sheet = isSheet();
     const away = sheet ? 21 : 16;
     const eye = { x: centre.x + (dx / l) * away, y: plot.y + away, z: centre.z + (dz / l) * away };
     // over the sheet, the plot belongs in the middle of the upper half

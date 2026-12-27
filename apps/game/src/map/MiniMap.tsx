@@ -24,7 +24,7 @@ export function MiniMap({ game }: { game: Game }) {
   const near = nearestPlace(places, 2, player.x, player.z) ?? nearestPlace(places, 1, player.x, player.z);
   const town = nearestPlace(places, 1, player.x, player.z);
   return (
-    <Panel title={near?.name ?? 'You are here'} icon="map" className="mini-map">
+    <Panel title={near?.name ?? 'You are here'} icon="map">
       <button type="button" className="mini-map__view" aria-label="Open the map" onClick={click}>
         <MapCanvas game={game} control={control} />
       </button>
