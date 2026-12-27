@@ -9,7 +9,7 @@ export interface Place {
   keywords: readonly string[];
   /** One sentence about who lives there, or empty. */
   description: string;
-  /** Mostly adult content. Not used by the UI yet; hiding or asking first belongs on this, not on the tags. */
+  /** Mostly adult content. Decide by this, not by the tags. */
   adult: boolean;
   /** Gardens in it. */
   size: number;

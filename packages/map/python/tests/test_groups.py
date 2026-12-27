@@ -53,7 +53,7 @@ def entry(name: str, anchors: str, level: int = 0) -> dict:
         "keywords": ["x"],
         "description": "People of a kind.",
         "adult": False,
-        "anchors": list(anchors),
+        "anchors": naming.anchors_of(card("", None, anchors)),
     }
 
 

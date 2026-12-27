@@ -4,15 +4,17 @@ Names are written by whoever builds the map (an LLM agent, reviewed by a person)
 two things: it gives groups the names they had in earlier builds, and it checks new names.
 
 `names.json` next to `package.json` is the store, tracked in git. Every entry keeps the anchor accounts of the group it
-was written for. A group of a new build that shares enough anchors with an entry is the same community and keeps its
-name. An only child takes the name of its parent. Everything else goes to `to-name.json` in the build, and the
-pipeline stops until `garden-map <build> name <answers>` has put the answers into the store.
+was written for, as short hashes: the repository is public, and no place for lists of who a community follows. A group
+of a new build that shares enough anchors with an entry is the same community and keeps its name. An only child takes
+the name of its parent. Everything else goes to `to-name.json` in the build, and the pipeline stops until
+`garden-map <build> name <answers>` has put the answers into the store.
 """
 
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
 
 from garden_map.build import Build
@@ -34,6 +36,10 @@ def read_store(file: Path = STORE) -> list[dict]:
     return json.loads(file.read_text()) if file.exists() else []
 
 
+def anchors_of(card: dict) -> list[str]:
+    return [sha256(a["did"].encode()).hexdigest()[:12] for a in card["anchors"]]
+
+
 def only_children(cards: list[dict]) -> dict[str, str]:
     """Groups that are the only part of their parent, with that parent."""
     children: dict[str, list[str]] = {}
@@ -47,14 +53,14 @@ def match(cards: list[dict], store: list[dict], same: float) -> dict[str, dict]:
     """Stored entries by group: the best matches first, every entry and every group once."""
     by_anchor: dict[tuple[int, str], list[int]] = {}
     for i, entry in enumerate(store):
-        for did in entry["anchors"]:
-            by_anchor.setdefault((entry["level"], did), []).append(i)
+        for anchor in entry["anchors"]:
+            by_anchor.setdefault((entry["level"], anchor), []).append(i)
     pairs = []
     for c in cards:
-        anchors = [a["did"] for a in c["anchors"]]
+        anchors = anchors_of(c)
         shared: dict[int, int] = {}
-        for did in anchors:
-            for i in by_anchor.get((level_of(c["id"]), did), []):
+        for anchor in anchors:
+            for i in by_anchor.get((level_of(c["id"]), anchor), []):
                 shared[i] = shared.get(i, 0) + 1
         for i, n in shared.items():
             share = n / min(len(anchors), len(store[i]["anchors"]))
@@ -131,9 +137,7 @@ def add(build: Build, answers: list[dict], store: Path = STORE) -> list[str]:
             wrong.append(f"{gid} {answer.get('name', '')}: {'; '.join(found)}")
             continue
         taken.add(answer["name"].casefold())
-        entries.append(
-            {"level": level_of(gid), **public(answer), "anchors": [a["did"] for a in waiting.pop(gid)["anchors"]]}
-        )
+        entries.append({"level": level_of(gid), **public(answer), "anchors": anchors_of(waiting.pop(gid))})
     entries.sort(key=lambda e: (e["level"], e["name"].casefold()))
     store.write_text("[\n" + ",\n".join(json.dumps(e, ensure_ascii=False) for e in entries) + "\n]\n")
     build.write_json("to-name.json", list(waiting.values()), indent=1)

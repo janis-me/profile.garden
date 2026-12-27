@@ -98,6 +98,9 @@ The first build of the pipeline in `packages/map/python/garden_map/pipeline.py`,
   Code agent named the other 521 from the anchors, terms and the share of adult labels. The owner has not reviewed them.
 - **manual step:** `adult` follows from the tag "after dark" (296 of 1,139 groups). The measured share of accounts with an
   adult label was read, but is low even where the anchors are plainly adult, because few accounts label themselves.
+- **manual step:** the check in `73-after-dark-check.md` found nine wrong groups, which were corrected. Adult groups whose
+  other tags are about drawn art or fan fiction now have the tag "18+ art" instead of "after dark" (Cloud Nine, Goth
+  Booth and Studio Velours keep it, because they are not mainly about drawn art). 293 of 1,139 groups are `adult`.
 
 | Measure | `verify` | `2026-12` |
 | --- | --- | --- |
