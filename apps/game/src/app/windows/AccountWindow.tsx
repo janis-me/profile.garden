@@ -33,17 +33,23 @@ export function AccountWindow({ game }: { game: Game }) {
       )}
       {message === null ? null : <Message>{message}</Message>}
       {account ? <OptOut key={account.did} game={game} did={account.did} /> : null}
-      <Section title="What the game may do">
+      <Section title="profile.garden may:">
         <ul className="plain-list">
-          <li>
-            Save your plot, your likes, your markers, and whether you want to be on the map, in your own account.{' '}
-            {account?.mayPost ? 'It can not follow or change' : 'It can not post, follow or change'} anything else.
-          </li>
+          <li>Save what you build on your plot</li>
+          <li>Save the gardens you like and the markers you put on the map</li>
+          <li>Save that you want to be off the map</li>
+          <li>Check whether a gardener takes chat messages from you, when you stand next to them</li>
+          <li>Open your Bluesky chat with them, or start an empty one, when you press Message</li>
           {account?.mayPost ? (
-            <li>Post pictures on Bluesky, when you press Post. Sign out and in again to take this back.</li>
+            <li>Post a picture on Bluesky, when you press Post. Sign out and in again to take this back.</li>
           ) : null}
-          <li>Ask Bluesky whether a gardener takes your messages, and find your chat with them.</li>
         </ul>
+        <Hint>
+          Everything it saves is a public record in your own account.{' '}
+          {account?.mayPost
+            ? 'It can not send messages, follow anybody or change anything else.'
+            : 'It can not post, send messages, follow anybody or change anything else.'}
+        </Hint>
       </Section>
     </Panel>
   );
@@ -102,7 +108,7 @@ function SignIn({ game }: { game: Game }) {
   const signIn = useCallback((handle: string) => game.editor.signIn(handle), [game]);
   return (
     <Section title="Sign in">
-      <p className="text">Use your Bluesky or other atproto account to edit your plot and to message gardeners.</p>
+      <p className="text">Use your atproto account (bsky etc.) to edit your plot, like others and more.</p>
       <SignInForm signIn={signIn} />
     </Section>
   );

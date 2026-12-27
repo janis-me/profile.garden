@@ -20,7 +20,7 @@ const resume = () => useUi.getState().closeWindows();
 
 export function HubWindow({ game }: { game: Game }) {
   return (
-    <Panel title="profile.garden" icon="flower" className="hub" onClose={resume}>
+    <Panel title="profile.garden" icon="flower" onClose={resume}>
       <PlayerCard game={game} />
       <nav aria-label="Menu">
         <ul className="ui-list">
@@ -34,6 +34,7 @@ export function HubWindow({ game }: { game: Game }) {
         <ul className="ui-list">
           <WindowRow window="settings" icon="gear" label="Settings" detail="Graphics, sound and views" />
           <WindowRow window="help" icon="book" label="Help" detail="How to play" />
+          <WindowRow window="about" icon="flower" label="About profile.garden" detail="How the map is made" />
           <WindowRow window="credits" icon="star" label="Credits" detail="Art, data and code by others" />
         </ul>
       </nav>

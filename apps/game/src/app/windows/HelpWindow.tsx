@@ -1,10 +1,13 @@
 // How to play (the keys, or the touch controls), and a way to write to the makers.
 import { useState } from 'react';
-import { Kbd, Panel, Section } from '../../ui/Panel.tsx';
+import { Button } from '../../ui/Button.tsx';
+import { Icon } from '../../ui/Icon.tsx';
+import { Hint, Kbd, Panel, Row, Section } from '../../ui/Panel.tsx';
 import { type Tab, TabPanel, Tabs } from '../../ui/Tabs.tsx';
 import { useTouch } from '../../ui/touch.ts';
 import type { Game } from '../load.ts';
 import type { FrameStats } from '../stats.ts';
+import { useTour } from '../tour.ts';
 import { useUi } from '../ui.ts';
 import { FeedbackPage } from './FeedbackPage.tsx';
 
@@ -27,7 +30,8 @@ const CONTROLS: readonly { title: string; keys: readonly (readonly [keys: readon
       [['E'], "The owner's profiles; at your own plot, edit it"],
       [['F'], 'Your profiles at your own plot; a message when the owner is not around'],
       [['L'], 'Like the plot, or take the like back'],
-      [['1', '9'], 'Open a profile from the list'],
+      [['1', '8'], 'Open a profile from the list'],
+      [['9', '0'], 'Turn the pages of a long list'],
     ],
   },
   {
@@ -104,6 +108,8 @@ const TOUCH: readonly string[] = [
 
 const back = () => useUi.getState().back();
 
+const startTour = () => useTour.getState().start();
+
 type Page = 'playing' | 'feedback';
 
 export function HelpWindow({ game, stats }: { game: Game; stats: FrameStats }) {
@@ -124,6 +130,15 @@ function PlayingPage() {
   const touch = useTouch();
   return (
     <>
+      <Section title="Tour">
+        <Row align="between">
+          <Hint>Four short steps through the game</Hint>
+          <Button variant="primary" onClick={startTour}>
+            <Icon name="flower" />
+            Start the tour
+          </Button>
+        </Row>
+      </Section>
       {touch ? (
         <Section title="Playing">
           <ul className="plain-list">

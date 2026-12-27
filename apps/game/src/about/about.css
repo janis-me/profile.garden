@@ -1,0 +1,429 @@
+/* The About window: an article of the almanac. Prose is set in a book face, and what one can touch in the letters of the
+   game. */
+@layer app {
+  .about {
+    --font-prose: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sea: #68b2cb;
+  }
+
+  .window[data-window="about"] {
+    width: min(1000px, 100%);
+    height: 100%;
+  }
+
+  .about > .ui-panel__body {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  /* an article to read, unlike the rest of the game */
+  .about__page {
+    flex: 1;
+    min-height: 0;
+    padding: 0 var(--space-4) 56px;
+    overflow-y: auto;
+    font: 19px / 1.6 var(--font-prose);
+    font-size-adjust: none;
+    outline: none;
+    scrollbar-color: var(--color-wood) var(--color-paper-raised);
+    user-select: text;
+    -webkit-user-select: text;
+    container-type: inline-size;
+  }
+
+  .about__page > *,
+  .part > * {
+    max-width: 640px;
+    margin-inline: auto;
+  }
+
+  .pixels {
+    display: block;
+    width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+  }
+
+  /* the map from above, with a sign in it */
+  .about__page > .hero {
+    position: relative;
+    display: grid;
+    place-items: end center;
+    max-width: none;
+    height: clamp(220px, 46vh, 460px);
+    margin: 0 calc(-1 * var(--space-4));
+    padding: var(--space-4) var(--space-4) 28px;
+    overflow: hidden;
+    background: var(--sea);
+    border-bottom: var(--px) solid var(--color-wood-dark);
+  }
+
+  .hero > .pixels {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    object-fit: cover;
+    animation: fade-in 500ms ease-out;
+  }
+
+  .hero__sign {
+    position: relative;
+    margin: 0;
+    padding: var(--space-3) var(--space-5);
+    font: 40px / 1 var(--font-title);
+    text-align: center;
+    text-wrap: balance;
+    background: var(--color-paper);
+    box-shadow: var(--frame), var(--frame-shadow);
+  }
+
+  .lede {
+    margin-block: 40px 0;
+    font-size: 22px;
+    line-height: 1.5;
+  }
+
+  .part {
+    margin-top: 56px;
+  }
+
+  .about__page > .part {
+    max-width: none;
+  }
+
+  .part__title {
+    margin-block: 0 var(--space-3);
+    font: 38px / 1.05 var(--font-title);
+    color: var(--color-leaf-shade);
+    text-wrap: balance;
+  }
+
+  .part > p,
+  .part > ul,
+  .part > ol {
+    margin-block: 0 var(--space-4);
+  }
+
+  .part > :is(ul, ol) {
+    display: grid;
+    gap: var(--space-3);
+    padding-left: 1.3em;
+  }
+
+  .part > ul {
+    list-style: square;
+  }
+
+  .part li::marker {
+    color: var(--color-leaf-shade);
+  }
+
+  .part > ol > li::marker {
+    font: 26px / 1 var(--font-title);
+  }
+
+  .about__page a {
+    color: #2a6a94;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+
+  .about__page a:focus-visible {
+    outline: var(--px) solid var(--color-focus);
+    outline-offset: 3px;
+  }
+
+  /* figures: a framed sheet, in the letters of the game */
+  .figure {
+    display: grid;
+    gap: var(--space-4);
+    width: min(860px, 100% - 12px);
+    margin-block: var(--space-5) 40px;
+    padding: var(--space-4);
+    font: var(--text-m) / 1.3 var(--font-body);
+    background: var(--color-paper-raised);
+    box-shadow: var(--frame), var(--frame-shadow);
+  }
+
+  .kept {
+    margin: 0;
+  }
+
+  .kept__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
+    justify-content: space-between;
+    padding: var(--space-2) 0;
+    border-top: var(--px) solid var(--color-paper-line);
+  }
+
+  .kept__row > dd {
+    margin: 0;
+    color: var(--color-ink-muted);
+  }
+
+  .figure--split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: center;
+  }
+
+  .figure__form {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .figure__title {
+    margin: 0;
+    font: var(--text-l) / 1.1 var(--font-title);
+  }
+
+  .figure__map {
+    min-height: 200px;
+    margin: var(--px);
+    background: var(--sea);
+    box-shadow: var(--outline);
+    cursor: crosshair;
+  }
+
+  .figure--square .figure__map {
+    background: var(--color-paper-raised);
+    cursor: default;
+  }
+
+  .figure__empty {
+    display: grid;
+    place-items: center;
+    min-height: 300px;
+    margin: 0;
+  }
+
+  .figure__sign {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
+    align-items: baseline;
+    min-height: 2.7em;
+    margin: 0;
+  }
+
+  .figure__sign strong {
+    font: var(--text-l) / 1.1 var(--font-title);
+  }
+
+  .figure__controls {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: center;
+  }
+
+  .squares {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 14px);
+    gap: 4px;
+    justify-content: center;
+  }
+
+  .squares > span,
+  .legend > span:not(.legend__note)::before {
+    width: 14px;
+    height: 14px;
+    background: var(--color-paper-line);
+  }
+
+  .squares > [data-kind="garden"],
+  .legend > span[data-kind="garden"]:not(.legend__note)::before {
+    background: var(--color-leaf-shade);
+  }
+
+  .squares > [data-kind="left"],
+  .legend > span[data-kind="left"]:not(.legend__note)::before {
+    background: var(--color-rose);
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+  }
+
+  .legend > span:not(.legend__note) {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+  }
+
+  .legend > span:not(.legend__note)::before {
+    content: "";
+  }
+
+  .legend__note {
+    color: var(--color-ink-muted);
+  }
+
+  .village {
+    position: relative;
+    margin: var(--px);
+    background:
+      linear-gradient(#8abd62 3px, transparent 3px) 0 0 / 100% calc(100% / 7),
+      linear-gradient(90deg, #8abd62 3px, transparent 3px) 0 0 / calc(100% / 9) 100% #a9d57e;
+    box-shadow: var(--outline);
+  }
+
+  .village__plot {
+    position: absolute;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    width: calc(100% / 9);
+    height: calc(100% / 7);
+    line-height: 1;
+    color: var(--color-on-leaf);
+  }
+
+  .village__sign {
+    position: absolute;
+    display: grid;
+    place-content: center;
+    width: calc(100% / 9);
+    height: calc(100% / 7);
+    white-space: nowrap;
+    color: var(--color-on-leaf);
+  }
+
+  .village__plot--you {
+    z-index: 1;
+    background: var(--color-marigold);
+    box-shadow: inset 0 calc(-1 * var(--px)) 0 var(--color-marigold-shade);
+    transition:
+      left 600ms var(--spring),
+      top 600ms var(--spring);
+    animation: pop-in var(--pop);
+  }
+
+  .name-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5);
+    width: min(860px, 100% - 12px);
+    margin-block: var(--space-5) 40px;
+    font: var(--text-m) / 1.25 var(--font-body);
+  }
+
+  .name-card {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    background: var(--color-paper-raised);
+    box-shadow: var(--frame);
+  }
+
+  .name-card__words {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    padding: 0;
+    font-size: 22px;
+    list-style: none;
+  }
+
+  .name-card__answer {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 72px;
+    padding-top: var(--space-3);
+    border-top: var(--px) solid var(--color-paper-line);
+  }
+
+  .name-card__name {
+    font: 32px / 1.05 var(--font-title);
+    animation: pop-in var(--pop);
+  }
+
+  .part--last {
+    display: grid;
+    gap: var(--space-4);
+    justify-items: center;
+  }
+
+  .about__source {
+    font-size: 16px;
+    text-align: center;
+  }
+
+  .part > :is(.figure, .name-cards) {
+    max-width: 860px;
+  }
+
+  .part > .figure--square {
+    max-width: 600px;
+  }
+
+  .part > .figure--narrow {
+    max-width: 460px;
+  }
+
+  @keyframes pop-in {
+    from {
+      transform: scale(0.6);
+    }
+  }
+
+  @container (max-width: 640px) {
+    .hero__sign {
+      font-size: 30px;
+    }
+
+    .lede {
+      font-size: 20px;
+    }
+
+    .part__title {
+      font-size: 34px;
+    }
+
+    .figure--split,
+    .figure__controls,
+    .name-cards {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .figure {
+      padding: var(--space-3);
+    }
+
+    .squares {
+      grid-template-columns: repeat(auto-fill, 8px);
+      gap: 3px;
+    }
+
+    .squares > span {
+      width: 8px;
+      height: 8px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero > .pixels,
+    .name-card__name,
+    .village__sign {
+      position: absolute;
+      display: grid;
+      place-content: center;
+      width: calc(100% / 9);
+      height: calc(100% / 7);
+      white-space: nowrap;
+      color: var(--color-on-leaf);
+    }
+
+    .village__plot--you {
+      transition: none;
+      animation: none;
+    }
+  }
+}

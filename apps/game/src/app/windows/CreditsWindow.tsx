@@ -74,7 +74,7 @@ function Credits({ list }: { list: readonly Credit[] }) {
       {list.map(c => (
         <li key={c.name}>
           <a className="credits__row" href={c.url} target="_blank" rel="noopener noreferrer">
-            <span className="credits__name">{c.name}</span>
+            <span>{c.name}</span>
             <span className="credits__license">{c.license}</span>
             <span className="credits__detail">{c.detail}</span>
           </a>

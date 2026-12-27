@@ -1,6 +1,6 @@
 // Draws the open windows (windowStack.ts) over the game: the hub on the left with the window chosen from it on the
 // right, or one window on its own. A click beside them goes back to the game.
-import { type ReactNode, useEffect, useRef } from 'react';
+import { lazy, type ReactNode, Suspense, useEffect, useRef } from 'react';
 import { CharacterWindow } from '../../avatar/CharacterWindow.tsx';
 import { MiniMap } from '../../map/MiniMap.tsx';
 import { ShareWindow } from '../../photo/ShareWindow.tsx';
@@ -15,6 +15,9 @@ import { HelpWindow } from './HelpWindow.tsx';
 import { HubWindow } from './HubWindow.tsx';
 import { SettingsWindow } from './SettingsWindow.tsx';
 
+// an article with pictures that few open twice, so it loads when it is opened
+const AboutWindow = lazy(async () => ({ default: (await import('../../about/AboutWindow.tsx')).AboutWindow }));
+
 const closeAll = () => useUi.getState().closeWindows();
 
 /** The map and the photo mode are not drawn here: they come and go with the camera (MapOverlay.tsx, PhotoOverlay.tsx). */
@@ -27,6 +30,11 @@ const WINDOWS: Record<PanelId, (game: Game, stats: FrameStats) => ReactNode> = {
   settings: () => <SettingsWindow />,
   help: (game, stats) => <HelpWindow game={game} stats={stats} />,
   credits: game => <CreditsWindow game={game} />,
+  about: () => (
+    <Suspense fallback={null}>
+      <AboutWindow />
+    </Suspense>
+  ),
   screen: game => <ScreenWindow game={game} />,
 };
 
@@ -35,7 +43,8 @@ export function Windows({ game, stats }: { game: Game; stats: FrameStats }) {
   const shown = visibleWindows(stack).filter((id): id is PanelId => id !== 'map' && id !== 'photo');
   const alone = shown.length === 1 && shown[0] === 'hub';
   const box = useRef<HTMLDivElement>(null);
-  useArrowKeys(box, shown.length > 0);
+  // in the article they scroll
+  useArrowKeys(box, shown.length > 0 && !shown.includes('about'));
   if (shown.length === 0) {
     return null;
   }

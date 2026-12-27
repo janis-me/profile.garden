@@ -1,0 +1,23 @@
+{
+  "accounts": 47269915,
+  "follows": 2730704433,
+  "active": 2719009,
+  "gone": 27752,
+  "signedInOnly": 399290,
+  "gardens": 2291967,
+  "regions": 46,
+  "towns": 247,
+  "neighbourhoods": 846,
+  "neighbourhoodSize": 2476,
+  "pieces": 67,
+  "widthKm": 51,
+  "heightKm": 50,
+  "alikeWithin200m": 0.643,
+  "rules": {
+    "active_days": 120,
+    "min_edges": 50,
+    "known_followers": 1000,
+    "known_active_days": 365,
+    "max_follows": 10000
+  }
+}

@@ -1,6 +1,7 @@
 // The windows over the game as a stack: Esc goes back out of the top one, and the last one leads back to the game. The
 // hub (Esc in the game) is the list of all windows; it stays on screen beside the window opened from it, except for
-// the map and the photo mode, which need the room. Windows with a key of their own open without the hub.
+// the map, the photo mode and the About window, which need the room. Windows with a key of their own open without the
+// hub.
 
 export type WindowId =
   | 'hub'
@@ -12,11 +13,12 @@ export type WindowId =
   | 'settings'
   | 'help'
   | 'credits'
+  | 'about'
   | 'screen';
 export type WindowStack = readonly WindowId[];
 
 /** Windows that take the whole screen. */
-const FULL = new Set<WindowId>(['map', 'photo']);
+const FULL = new Set<WindowId>(['map', 'photo', 'about']);
 
 export const topWindow = (stack: WindowStack): WindowId | undefined => stack.at(-1);
 

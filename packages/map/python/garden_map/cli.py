@@ -3,6 +3,7 @@
     garden-map <build> run [--until <step>]   runs what is not done yet (pipeline.py)
     garden-map <build> status                 what is done
     garden-map <build> name <answers.jsonl>   puts names for groups into the store (naming.py)
+    garden-map <build> about <folder>         numbers and a picture for the About window (about.py)
 
 The steps and their parameters are in a TOML file, `--config`, `build.toml` by default.
 """
@@ -13,7 +14,7 @@ import argparse
 import json
 from pathlib import Path
 
-from garden_map import naming, pipeline
+from garden_map import about, naming, pipeline
 from garden_map.build import Build
 
 
@@ -29,6 +30,8 @@ def main(argv: list[str] | None = None) -> None:
     commands.add_parser("status")
     name = commands.add_parser("name")
     name.add_argument("answers", type=Path, help="one JSON object per line")
+    window = commands.add_parser("about")
+    window.add_argument("folder", type=Path)
     args = ap.parse_args(argv)
     build = Build(args.build)
 
@@ -38,6 +41,8 @@ def main(argv: list[str] | None = None) -> None:
         case "status":
             for step, done in pipeline.status(build, pipeline.read_config(args.config)):
                 print(f"{'done' if done else 'open'}  {step}")
+        case "about":
+            about.write(build, args.folder)
         case "name":
             lines = args.answers.read_text().splitlines()
             wrong = naming.add(build, [json.loads(line) for line in lines if line.strip()])
