@@ -3,7 +3,7 @@
 // so from the street the card is the plot's, and a player who walks up to the screen gets the screen's.
 import type { PlotAnchor } from '@profile-garden/assets';
 import { create } from 'zustand';
-import type { Character } from '../avatar/Characters.ts';
+import type { Somebody } from '../avatar/Characters.ts';
 import type { NearScreen } from '../screens/near.ts';
 
 interface Spot {
@@ -54,7 +54,7 @@ export const plotFocus = (a: PlotAnchor): AccountFocus => ({
   reach: FOCUS_RADIUS,
 });
 
-export const characterFocus = (c: Character): AccountFocus => ({
+export const characterFocus = (c: Somebody): AccountFocus => ({
   id: `character ${c.did}`,
   kind: 'character',
   did: c.did,

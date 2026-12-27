@@ -12,6 +12,7 @@ import {
   type World,
 } from '@profile-garden/worldgen';
 import { type Ground, PLACEMENTS, type Placement, stampFeatures } from './placement.ts';
+import { addSolids } from './solids.ts';
 import { MeshWriter, type TemplateSet } from './template.ts';
 import { FAR_TILE, LODS, type Lod, lodSize, surfaceHeight, type TerrainMesh, terrainMesh } from './terrain.ts';
 
@@ -45,10 +46,7 @@ export interface ChunkMesh {
   anchors: PlotAnchor[];
   /** LOD 0 only: terrain heights in Rapier heightfield order (column major, index z + x * n). */
   heightfield: Float32Array | null;
-  /**
-   * LOD 0 only: the physics shapes of the props, SOLID_STRIDE floats each: shape (SOLID), centre x, y, z, then
-   * cylinder: radius, half height; ball: radius; box: half extents x, y, z and the rotation about +y (rad).
-   */
+  /** LOD 0 only: the physics shapes of the props (solids.ts). */
   solids: Float32Array;
   stats: { instances: number; triangles: number };
 }
@@ -58,9 +56,6 @@ const PLACEMENT_BY_KIND: readonly Placement[] = FEATURE_KINDS.map(k => PLACEMENT
 const FAR_PLACEMENTS = PLACEMENT_BY_KIND.map(p => (p.far ? p : null));
 /** Asset templates have three details; far tiles use the last one too. */
 const DETAIL = [0, 1, 2, 2] as const;
-
-export const SOLID_STRIDE = 8;
-export const SOLID = { CYLINDER: 0, BALL: 1, BOX: 2 } as const;
 
 export function buildChunk(
   world: World,
@@ -106,7 +101,7 @@ export function buildChunk(
       }
     }
     if (lod === 0) {
-      addSolid(solids, PLACEMENT_BY_KIND[kind], inst, k, worldGround);
+      addSolids(solids, PLACEMENT_BY_KIND[kind], inst, k, worldGround);
     }
   }
   return {
@@ -121,52 +116,6 @@ export function buildChunk(
     solids: new Float32Array(solids),
     stats,
   };
-}
-
-/** The physics shape of instance k (world coordinates) as one row of `solids`. */
-function addSolid(out: number[], placement: Placement, inst: Float32Array, k: number, ground: Ground): void {
-  const solid = placement.solid?.(inst[k + 7]);
-  if (!solid) {
-    return;
-  }
-  const { rule } = placement;
-  const x = inst[k + 1];
-  const z = inst[k + 3];
-  const ax = inst[k + 4];
-  const az = inst[k + 5];
-  const scale = inst[k + 6];
-  // Rapier turns local +x to (cos a, 0, -sin a) for a rotation a about +y
-  const yaw = Math.atan2(-az, ax);
-  if (rule.shape === 'edge') {
-    if (solid.shape !== 'wall') {
-      return;
-    }
-    const follow = rule.follow(inst[k + 7]);
-    const ya = follow ? ground(x, z) : inst[k + 2];
-    const yb = follow ? ground(x + ax, z + az) : inst[k + 2];
-    const base = Math.min(ya, yb);
-    const half = (scale + Math.abs(ya - yb)) / 2;
-    const len = Math.hypot(ax, az);
-    out.push(SOLID.BOX, x + ax / 2, base + half, z + az / 2, len / 2, half, solid.thickness / 2, yaw);
-    return;
-  }
-  const y = rule.base === 'ground' ? ground(x, z) : inst[k + 2];
-  switch (solid.shape) {
-    case 'cylinder': {
-      const half = (solid.height * scale) / 2;
-      out.push(SOLID.CYLINDER, x, y + half, z, solid.radius * scale, half, 0, 0);
-      break;
-    }
-    case 'ball':
-      out.push(SOLID.BALL, x, y + solid.lift * scale, z, solid.radius * scale, 0, 0, 0);
-      break;
-    case 'box': {
-      const [sx, sy, sz] = solid.size;
-      out.push(SOLID.BOX, x, y + (sy * scale) / 2, z, (sx * scale) / 2, (sy * scale) / 2, (sz * scale) / 2, yaw);
-      break;
-    }
-    default:
-  }
 }
 
 function heightfield(terrain: TerrainMesh, segs: number): Float32Array {

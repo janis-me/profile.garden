@@ -13,7 +13,8 @@ export interface Credit {
 export const ART: readonly Credit[] = [
   {
     name: 'rpg.actor',
-    detail: 'Characters of players. The art of its character generator is by @isilme.reverie.house',
+    detail:
+      'Characters of players and of the visitors at the start. The art of its character generator is by @isilme.reverie.house',
     license: 'CC BY 4.0',
     url: 'https://rpg.actor',
   },

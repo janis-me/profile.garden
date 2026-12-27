@@ -1,11 +1,9 @@
-// Walking character: ecctrl on Rapier, with heightfield colliders for the 3 x 3 render chunks around the player.
+// Walking character: ecctrl on Rapier. What it stands on and bumps into is in Colliders.tsx and CharacterBodies.tsx.
 // Keys: WASD or arrows, Space jump, Shift run, or the touch controls (moveInput.ts); V first or third person.
 
-import { SOLID, SOLID_STRIDE } from '@profile-garden/assets';
-import { RENDER_CHUNK, WATER_LEVEL } from '@profile-garden/core';
 import { CameraControlsImpl } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { CuboidCollider, Physics, RigidBody, useRapier } from '@react-three/rapier';
+import { Physics, useRapier } from '@react-three/rapier';
 import { Ecctrl, type EcctrlHandle } from 'ecctrl';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three/webgpu';
@@ -13,8 +11,9 @@ import { inputBlocked, notify, useUi } from '../app/ui.ts';
 import { Arrival } from '../avatar/Arrival.tsx';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { Bubble } from '../avatar/Bubble.tsx';
+import type { Characters } from '../avatar/Characters.ts';
 import type { Figure } from '../avatar/FigureStore.ts';
-import { CHEST_HEIGHT, EYE_HEIGHT, FIGURE_HEIGHT } from '../avatar/size.ts';
+import { CHEST_HEIGHT, EYE_HEIGHT } from '../avatar/size.ts';
 import { errorText } from '../errorText.ts';
 import { usePhoto } from '../photo/store.ts';
 import { PlaygroundBodies } from '../playground/Bodies.tsx';
@@ -22,18 +21,17 @@ import { groundAt } from '../snapshot/groundHeight.ts';
 import type { Snapshot } from '../snapshot/snapshot.ts';
 import { useTouch } from '../ui/touch.ts';
 import type { ChunkManager } from '../world/ChunkManager.ts';
+import { type WaterSource, waterLevel } from '../world/waterLevel.ts';
+import { FEET, FLOAT, HALF_HEIGHT, RADIUS } from './body.ts';
+import { CharacterBodies } from './CharacterBodies.tsx';
+import { ChunkColliders, SeaWalls } from './Colliders.tsx';
 import { applyRig, EYE, lookFrom, RIGS, useCamera } from './camera.ts';
+import { Contact } from './contact.ts';
 import { KEYS } from './keys.ts';
 import { useMoveInput } from './moveInput.ts';
-import { type Area, footing, playArea } from './shore.ts';
+import { footing, playArea } from './shore.ts';
 import type { PlayerState } from './state.ts';
 
-/** The capsule is as high as the figure, less the gap that ecctrl keeps to the ground. */
-const FLOAT = 0.2;
-const RADIUS = 0.32;
-const HALF_HEIGHT = (FIGURE_HEIGHT - FLOAT) / 2 - RADIUS;
-/** The feet below the middle of the capsule. */
-const FEET = HALF_HEIGHT + RADIUS + FLOAT;
 const FOLLOW_DISTANCE = 5;
 /**
  * How ecctrl moves the character. On the board it is faster, and slow to speed up and to stop: it keeps rolling. What
@@ -59,127 +57,6 @@ const GLIDE_DISTANCE = 120;
  * through the ground. Below 30 fps the game runs slower instead.
  */
 const MAX_STEP = 1 / 30;
-
-interface ActiveCollider {
-  body: ReturnType<ReturnType<typeof useRapier>['world']['createRigidBody']>;
-  heights: Float32Array;
-}
-
-/** Keeps one fixed body per render chunk around the player: terrain heightfield and prop shapes. */
-function ChunkColliders({
-  manager,
-  player,
-  onReady,
-}: {
-  manager: ChunkManager;
-  player: PlayerState;
-  onReady: () => void;
-}) {
-  const rapier = useRapier();
-  const active = useRef(new Map<string, ActiveCollider>());
-  const mounted = useRef<boolean>(false);
-
-  // <Physics> frees its world when its effects are cleaned up and creates a new one on the next access (in dev,
-  // StrictMode does that once right after mounting). Bodies made before the effects ran, or kept across that, would
-  // belong to the freed world: the new one would have no ground, and removing their handles would hit other bodies.
-  // So bodies are made only while mounted, and forgotten on cleanup; Physics frees them with its world.
-  useEffect(() => {
-    mounted.current = true;
-    const bodies = active.current;
-    return () => {
-      mounted.current = false;
-      bodies.clear();
-    };
-  }, []);
-
-  useFrame(() => {
-    if (!mounted.current) {
-      return;
-    }
-    const cx = Math.floor(player.x / RENDER_CHUNK);
-    const cz = Math.floor(player.z / RENDER_CHUNK);
-    const keep = new Set<string>();
-    for (let dz = -1; dz <= 1; dz++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const k = `${cx + dx},${cz + dz}`;
-        keep.add(k);
-        const heights = manager.heightfield(cx + dx, cz + dz);
-        const current = active.current.get(k);
-        if (heights && current?.heights !== heights) {
-          if (current) {
-            rapier.world.removeRigidBody(current.body);
-          }
-          active.current.set(k, chunkBody(rapier, heights, manager.solids(cx + dx, cz + dz), cx + dx, cz + dz));
-        }
-      }
-    }
-    for (const [k, c] of active.current) {
-      if (!keep.has(k)) {
-        rapier.world.removeRigidBody(c.body);
-        active.current.delete(k);
-      }
-    }
-    if ([...keep].every(k => active.current.has(k))) {
-      onReady();
-    }
-  });
-  return null;
-}
-
-/** One fixed body for a render chunk: its terrain heightfield and the physics shapes of its props. */
-function chunkBody(
-  { world, rapier }: ReturnType<typeof useRapier>,
-  heights: Float32Array,
-  solids: Float32Array | null,
-  cx: number,
-  cz: number,
-): ActiveCollider {
-  const ox = (cx + 0.5) * RENDER_CHUNK;
-  const oz = (cz + 0.5) * RENDER_CHUNK;
-  const body = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(ox, 0, oz));
-  const segs = Math.sqrt(heights.length) - 1;
-  const scale = { x: RENDER_CHUNK, y: 1, z: RENDER_CHUNK };
-  const flags = rapier.HeightFieldFlags.FIX_INTERNAL_EDGES;
-  const ground = heights.map(footing);
-  world.createCollider(rapier.ColliderDesc.heightfield(segs, segs, ground, scale, flags), body);
-  const s = solids ?? new Float32Array(0);
-  for (let i = 0; i < s.length; i += SOLID_STRIDE) {
-    const [shape = 0, x = 0, y = 0, z = 0, a = 0, b = 0, c = 0, yaw = 0] = s.subarray(i, i + SOLID_STRIDE);
-    let desc = rapier.ColliderDesc.cylinder(b, a);
-    if (shape === SOLID.BOX) {
-      desc = rapier.ColliderDesc.cuboid(a, b, c).setRotation({
-        x: 0,
-        y: Math.sin(yaw / 2),
-        z: 0,
-        w: Math.cos(yaw / 2),
-      });
-    } else if (shape === SOLID.BALL) {
-      desc = rapier.ColliderDesc.ball(a);
-    }
-    world.createCollider(desc.setTranslation(x - ox, y, z - oz), body);
-  }
-  return { body, heights };
-}
-
-/** Half the height of the walls around the world, and half their thickness (m). */
-const WALL = [500, 5] as const;
-
-/** Invisible walls out at sea, where the world ends. */
-function SeaWalls({ area }: { area: Area }) {
-  const x = (area.minX + area.maxX) / 2;
-  const z = (area.minZ + area.maxZ) / 2;
-  const halfX = (area.maxX - area.minX) / 2;
-  const halfZ = (area.maxZ - area.minZ) / 2;
-  const [high, thick] = WALL;
-  return (
-    <RigidBody type="fixed" colliders={false}>
-      <CuboidCollider args={[halfX, high, thick]} position={[x, 0, area.minZ - thick]} />
-      <CuboidCollider args={[halfX, high, thick]} position={[x, 0, area.maxZ + thick]} />
-      <CuboidCollider args={[thick, high, halfZ]} position={[area.minX - thick, 0, z]} />
-      <CuboidCollider args={[thick, high, halfZ]} position={[area.maxX + thick, 0, z]} />
-    </RigidBody>
-  );
-}
 
 /**
  * Steps the world once per rendered frame. ecctrl runs its controller once per frame and scales it by
@@ -275,7 +152,7 @@ function setFov(camera: THREE.Camera, fov: number): void {
 }
 
 /** What moves the character besides its own walk: a trampoline, a slope under the board, and the water that stops it. */
-function push(e: EcctrlHandle, player: PlayerState, delta: number): void {
+function push(e: EcctrlHandle, player: PlayerState, water: WaterSource, delta: number): void {
   const { body } = e;
   const v = body.linvel();
   if (player.launch !== null) {
@@ -288,7 +165,7 @@ function push(e: EcctrlHandle, player: PlayerState, delta: number): void {
   if (!(player.pose.riding && player.pose.grounded)) {
     return;
   }
-  if (e.currPos.y - FEET < WATER_LEVEL - TOO_DEEP) {
+  if (e.currPos.y - FEET < waterLevel(water, e.currPos) - TOO_DEEP) {
     useUi.getState().setRiding(false);
     notify('The skateboard does not swim.');
     return;
@@ -304,12 +181,15 @@ export function Walker({
   manager,
   snapshot,
   player,
+  characters,
   figure,
   colliders,
 }: {
   manager: ChunkManager;
   snapshot: Snapshot;
   player: PlayerState;
+  /** Everybody else, who the player bumps into. */
+  characters: Characters;
   /** What the character looks like, once that is known. */
   figure: Figure | null;
   /** Draws the physics shapes (debug). */
@@ -317,6 +197,7 @@ export function Walker({
 }) {
   const ecctrl = useRef<EcctrlHandle>(null);
   const pose = useRef(player.pose);
+  const [contact] = useState(() => new Contact());
   const [greetings, setGreetings] = useState(0);
   const riding = useUi(s => s.riding);
   const lastYaw = useRef<number | null>(null);
@@ -420,8 +301,7 @@ export function Walker({
       player.y = p.y;
       player.z = p.z;
     }
-    // rolling over uneven ground lifts the feet for a moment; only a real jump or fall counts as being in the air
-    pose.current.grounded = !running || e.isOnGround || Math.abs(e.verticalSpeed) < 1;
+    pose.current.grounded = !running || contact.update(e.isOnGround, e.verticalSpeed, delta);
     pose.current.speed = running ? e.moveSpeed : 0;
     pose.current.climb = e.verticalSpeed;
     if (running) {
@@ -430,7 +310,7 @@ export function Walker({
       lastYaw.current = yaw;
       const rate = Math.atan2(Math.sin(turned), Math.cos(turned)) / Math.max(delta, 1e-3);
       pose.current.turn += (rate - pose.current.turn) * (1 - Math.exp(-delta * 10));
-      push(e, player, delta);
+      push(e, player, manager, delta);
     }
     if (pose.current.greetings !== greetings) {
       setGreetings(pose.current.greetings);
@@ -450,6 +330,7 @@ export function Walker({
       <Stepper running={running} />
       <SeaWalls area={playArea(snapshot.manifest.bounds)} />
       <ChunkColliders manager={manager} player={player} onReady={start} />
+      <CharacterBodies characters={characters} player={player} />
       <PlaygroundBodies manager={manager} snapshot={snapshot} player={player} />
       <MoveInput target={ecctrl} player={player} running={running} />
       <Ecctrl

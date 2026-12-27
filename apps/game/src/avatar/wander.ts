@@ -10,6 +10,8 @@ export interface Home {
   clear(a: Point, b: Point): boolean;
 }
 
+/** Nobody appears closer than this to a visitor (m). */
+const ROOM = 2;
 /** A visitor this close (m) is greeted... */
 const GREET = 6;
 /** ...and watched until they are this far away. */
@@ -51,11 +53,11 @@ export class Wanderer {
     this.rest = random() * REST.max;
   }
 
-  /** A character somewhere in its home, or null if there is no room for one. */
-  public static at(home: Home, random: () => number = Math.random): Wanderer | null {
+  /** A character somewhere in its home, away from the visitor, or null if there is no room for one. */
+  public static at(home: Home, visitor: Point, random: () => number = Math.random): Wanderer | null {
     for (let i = 0; i < TRIES; i++) {
       const p = home.at(random(), random());
-      if (home.free(p)) {
+      if (home.free(p) && Math.hypot(p.x - visitor.x, p.z - visitor.z) > ROOM) {
         return new Wanderer(home, random, p);
       }
     }

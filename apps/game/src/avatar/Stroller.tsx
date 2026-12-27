@@ -26,16 +26,14 @@ export function Stroller({
   const { player, characters } = game;
   const group = useRef<THREE.Group>(null);
   const [greetings, setGreetings] = useState(0);
-  const wanderer = useMemo(() => Wanderer.at(ground), [ground]);
+  const wanderer = useMemo(() => Wanderer.at(ground, player), [ground, player]);
   const character = useMemo(
     (): Character | null =>
-      did !== null && wanderer
-        ? {
-            did,
-            at: { x: wanderer.x, y: ground.height(wanderer) ?? player.y, z: wanderer.z },
-            height: figure.height,
-          }
-        : null,
+      wanderer && {
+        did,
+        at: { x: wanderer.x, y: ground.height(wanderer) ?? player.y, z: wanderer.z },
+        height: figure.height,
+      },
     [did, wanderer, ground, figure, player],
   );
   useEffect(() => (character ? characters.add(character) : undefined), [characters, character]);

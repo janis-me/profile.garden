@@ -1,8 +1,17 @@
-import { type Chunk, DATA_CHUNK, encodeElev, FORMAT_VERSION, type Macro, RENDER_CHUNK } from '@profile-garden/core';
+import {
+  CELL,
+  type Chunk,
+  DATA_CHUNK,
+  encodeElev,
+  FORMAT_VERSION,
+  type Macro,
+  RENDER_CHUNK,
+} from '@profile-garden/core';
 import { cellKey, createWorld, FEATURE_KINDS, K, paintedVariant, SURF } from '@profile-garden/worldgen';
 import { describe, expect, it } from 'vitest';
-import { buildChunk, SOLID, SOLID_STRIDE, transferables } from '../src/chunk.ts';
+import { buildChunk, transferables } from '../src/chunk.ts';
 import { type Instance, PLACEMENTS, stampInstance } from '../src/placement.ts';
+import { addSolids, SOLID, SOLID_STRIDE } from '../src/solids.ts';
 import { MeshWriter, newAffine, SURFACE, surfaceByte, type TemplatePart, type TemplateSet } from '../src/template.ts';
 import { FAR_TILE, LODS, POND_DEPTH, terrainMesh } from '../src/terrain.ts';
 
@@ -194,7 +203,8 @@ describe('placement', () => {
   });
 });
 
-function flatWorld() {
+/** Ground that rises by `rise` metres per raster cell towards +x. */
+function flatWorld(rise = 0) {
   const width = 16;
   const n = width * width;
   const macro: Macro = {
@@ -203,7 +213,7 @@ function flatWorld() {
     cell: 72,
     originX: -576,
     originZ: -576,
-    baseDm: new Uint16Array(n).fill(encodeElev(40)),
+    baseDm: Uint16Array.from({ length: n }, (_, i) => encodeElev(40 + rise * ((i % width) - width / 2))),
     dist: new Uint8Array(n),
     hill: new Uint8Array(n).fill(60),
     mtn: new Uint8Array(n),
@@ -250,6 +260,48 @@ describe('buildChunk', () => {
       expect(hy).toBeGreaterThan(0);
       expect(hz).toBeGreaterThan(0);
       expect(y).toBeGreaterThan(hy);
+    }
+  });
+
+  it('gives the retaining walls of a terrace a kerb along every edge', () => {
+    // steep enough that every terrace stands off its streets
+    const m = buildChunk(flatWorld(4), templates, data, 0, 0, 0);
+    const kerbs = [];
+    for (let i = 0; i < m.solids.length; i += SOLID_STRIDE) {
+      if (m.solids[i] === SOLID.KERB) {
+        kerbs.push(m.solids.subarray(i, i + SOLID_STRIDE));
+      }
+    }
+    expect(kerbs.length).toBeGreaterThan(0);
+    for (const [, , , , half, height] of kerbs) {
+      expect(half).toBeCloseTo(CELL / 2, 0);
+      expect(height).toBeGreaterThan(0);
+    }
+  });
+
+  it('makes a basin hollow: a floor below its rim, and a wall around it', () => {
+    const out: number[] = [];
+    const [pool] = PLACEMENTS.fountain.solid?.(0) ?? [];
+    if (pool?.shape !== 'basin') {
+      throw new Error('no pool');
+    }
+    const scale = 0.5;
+    addSolids(out, PLACEMENTS.fountain, Float32Array.from([K.FOUNTAIN, 10, 5, 20, 1, 0, scale, 0]), 0, () => 0);
+    const rows = Array.from({ length: out.length / SOLID_STRIDE }, (_, i) =>
+      out.slice(i * SOLID_STRIDE, (i + 1) * SOLID_STRIDE),
+    );
+    const tops = rows.map(([, , y = 0, , , half = 0]) => y + half);
+    expect(tops[0]).toBeCloseTo(5 + pool.floor * scale);
+    const walls = rows.filter(r => r[0] === SOLID.BOX);
+    expect(walls).toHaveLength(8);
+    for (const [, x = 0, y = 0, z = 0, , height = 0, depth = 0, yaw = 0] of walls) {
+      expect(y + height).toBeCloseTo(5 + pool.height * scale);
+      // each stands across the line from the middle, its thin side towards it
+      expect([Math.sin(yaw), Math.cos(yaw)]).toEqual([
+        expect.closeTo((x - 10) / Math.hypot(x - 10, z - 20)),
+        expect.closeTo((z - 20) / Math.hypot(x - 10, z - 20)),
+      ]);
+      expect(Math.hypot(x - 10, z - 20) + depth).toBeLessThan(pool.radius * scale);
     }
   });
 

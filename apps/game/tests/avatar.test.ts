@@ -56,6 +56,27 @@ describe('gardeners', () => {
       }
     }
   });
+
+  it('are as large as the characters of rpg.actor: a full 48 px frame, and the usual width of 180 of them', () => {
+    const wide = (f: Frame, from: number, to: number) => {
+      const xs = Array.from({ length: f.width }, (_, x) => x).filter(x =>
+        Array.from({ length: to - from }, (_, y) => f.data[((from + y) * f.width + x) * 4 + 3]).some(Boolean),
+      );
+      return Math.max(...xs) - Math.min(...xs) + 1;
+    };
+    for (const g of GARDENERS) {
+      const stand = sheetViews(gardenerSheet(g), LAYOUT)[1];
+      if (!stand) {
+        throw new Error('no views');
+      }
+      expect([stand.front.height, footRow(stand)], g.id).toEqual([48, 47]);
+      expect(wide(stand.front, 0, 1), g.id).toBeGreaterThan(0);
+      // the middle half of the sample: head 25 to 29 px, arms and body 27 px, both about 17 to 22 px deep
+      expect(Math.abs(wide(stand.front, 12, 20) - 26), g.id).toBeLessThanOrEqual(3);
+      expect(Math.abs(wide(stand.front, 26, 36) - 27), g.id).toBeLessThanOrEqual(2);
+      expect(Math.abs(wide(stand.left, 24, 34) - 16), g.id).toBeLessThanOrEqual(3);
+    }
+  });
 });
 
 describe('voxelize', () => {
@@ -84,7 +105,7 @@ describe('voxelize', () => {
       high = Math.max(high, a[1] ?? 0);
     }
     expect(low).toBe(0);
-    expect(high).toBe(31);
+    expect(high).toBe(48);
     expect(sum).toEqual([0, 0, 0]);
   });
 
@@ -293,7 +314,7 @@ describe('Wanderer', () => {
   const far: Point = { x: 100, z: 100 };
 
   it('strolls through its home without walking into things', () => {
-    const w = Wanderer.at(home, sequence(7));
+    const w = Wanderer.at(home, far, sequence(7));
     expect(w).not.toBeNull();
     let walked = 0;
     for (let t = 0; t < 120; t += FRAME) {
@@ -306,7 +327,7 @@ describe('Wanderer', () => {
   });
 
   it('greets a visitor with a jump, turns to them, and forgets them again', () => {
-    const w = Wanderer.at(home, sequence(3)) as Wanderer;
+    const w = Wanderer.at(home, far, sequence(3)) as Wanderer;
     const visitor = { x: w.x + 3, z: w.z };
     let highest = 0;
     for (let t = 0; t < 2; t += FRAME) {
@@ -322,7 +343,7 @@ describe('Wanderer', () => {
   });
 
   it('answers a greeting from nearby only', () => {
-    const w = Wanderer.at(home, sequence(3)) as Wanderer;
+    const w = Wanderer.at(home, far, sequence(3)) as Wanderer;
     w.update(FRAME, far, 1);
     w.update(FRAME, far, 2);
     expect(w.greetings).toBe(0);
@@ -333,8 +354,15 @@ describe('Wanderer', () => {
     expect(w.greetings).toBe(2);
   });
 
+  it('does not appear next to the visitor', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const w = Wanderer.at(home, { x: 2, z: 2 }, sequence(seed)) as Wanderer;
+      expect(Math.hypot(w.x - 2, w.z - 2)).toBeGreaterThan(2);
+    }
+  });
+
   it('is nowhere if there is no room', () => {
-    expect(Wanderer.at({ ...home, free: () => false }, sequence(1))).toBeNull();
+    expect(Wanderer.at({ ...home, free: () => false }, far, sequence(1))).toBeNull();
   });
 });
 
@@ -351,6 +379,7 @@ describe('Ground of a plot', () => {
         ? new Float32Array([
             ...[SOLID.CYLINDER, middle.x, 0, middle.z, 0.5, 1, 0, 0],
             ...[SOLID.BOX, middle.x + 4, 0, middle.z, 3, 1, 0.1, Math.PI / 2],
+            ...[SOLID.KERB, middle.x - 5, 0, middle.z, 3, 0.3, 0.1, Math.PI / 2],
           ])
         : new Float32Array(0),
   };
@@ -363,6 +392,9 @@ describe('Ground of a plot', () => {
     // the wall runs along z
     expect(ground.free(at(4, 2.5))).toBe(false);
     expect(ground.free(at(3, 2.5))).toBe(true);
+    // and so does the kerb
+    expect(ground.free(at(-5, 2.5))).toBe(false);
+    expect(ground.free(at(-3, 0))).toBe(true);
     expect(ground.clear(at(-2, 0), at(2, 0))).toBe(false);
     expect(ground.clear(at(-2, 2), at(2, 2))).toBe(true);
   });

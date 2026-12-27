@@ -1,8 +1,9 @@
 // What a character stands on, for how its steps and its board sound.
-import { RENDER_CHUNK, WATER_LEVEL } from '@profile-garden/core';
+import { RENDER_CHUNK } from '@profile-garden/core';
 import { CONTROL_STRIDE, G } from '@profile-garden/worldgen';
 import type { Point } from '../avatar/ground.ts';
 import { onRamp } from '../playground/layout.ts';
+import { type WaterSource, waterLevel } from '../world/waterLevel.ts';
 
 export type Footing = 'grass' | 'dirt' | 'sand' | 'gravel' | 'stone' | 'wood' | 'water';
 
@@ -29,18 +30,18 @@ export function materialAt(control: Uint8Array, { x, z }: Point): Footing {
   return FOOTINGS[share > 127 ? overlay : base] ?? 'grass';
 }
 
-interface Ground {
+interface Ground extends WaterSource {
   nearChunk(cx: number, cz: number): { control: Uint8Array } | null;
 }
 
-/** `green` is the middle of the playground, whose ramps are not part of the terrain. */
-export function footingAt(ground: Ground, green: Point | null, at: Point & { y: number }): Footing {
-  if (at.y < WATER_LEVEL - WET) {
+/** `feet` is where they are; `green` is the middle of the playground, whose ramps are not part of the terrain. */
+export function footingAt(ground: Ground, green: Point | null, feet: Point & { y: number }): Footing {
+  if (feet.y < waterLevel(ground, feet) - WET) {
     return 'water';
   }
-  if (green && onRamp({ x: at.x - green.x, z: at.z - green.z })) {
+  if (green && onRamp({ x: feet.x - green.x, z: feet.z - green.z })) {
     return 'wood';
   }
-  const chunk = ground.nearChunk(Math.floor(at.x / RENDER_CHUNK), Math.floor(at.z / RENDER_CHUNK));
-  return chunk ? materialAt(chunk.control, at) : 'grass';
+  const chunk = ground.nearChunk(Math.floor(feet.x / RENDER_CHUNK), Math.floor(feet.z / RENDER_CHUNK));
+  return chunk ? materialAt(chunk.control, feet) : 'grass';
 }

@@ -61,6 +61,16 @@ export const TRAMPOLINES: readonly Trampoline[] = [
   { at: polar(18, 0.92), radius: 1.6, power: 12 },
 ];
 
+/** The mat above the ground, and the rim around it (m). */
+export const MAT_HEIGHT = 0.22;
+export const RIM = 0.25;
+/** Feet this close to a mat push it down (m). */
+const CONTACT = 0.1;
+
+/** The trampoline that somebody stands on: `at` from the middle of the green, with the feet `above` its mat (m). */
+export const matUnder = (at: Point, above: (t: Trampoline) => number): Trampoline | undefined =>
+  TRAMPOLINES.find(t => Math.hypot(at.x - t.at.x, at.z - t.at.z) < t.radius && above(t) < CONTACT);
+
 export const BALLS: readonly Point[] = [
   { x: -4.5, z: 15.5 },
   { x: 5.5, z: 16.5 },

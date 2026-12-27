@@ -44,7 +44,7 @@ function candidates(
   const screens = screensNear({ manager, plots, seed: snapshot.manifest.seed }, at, RELEASE_RADIUS);
   const owned = [
     ...manager.anchorsNear(at.x, at.z, RELEASE_RADIUS).map(plotFocus),
-    ...characters.near(at.x, at.z, RELEASE_RADIUS).map(characterFocus),
+    ...characters.somebodyNear(at.x, at.z, RELEASE_RADIUS).map(characterFocus),
     // a source this version does not know leaves nothing to open
     ...screens.filter(s => screenApp(s.source)).map(screenFocus),
   ]

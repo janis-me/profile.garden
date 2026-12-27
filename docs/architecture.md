@@ -160,9 +160,10 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
   stop) and another pose. What a character does is a small `Pose` (speed, climb, grounded, riding, turn, a count of
   greetings) in the player state. The figure, the board, the bubble and the sounds are all derived from it, so a
   remote player needs only a position and a pose.
-- The green at the start: up to 6 accounts with a character visit it, picked by the day alone, so everybody sees the same
-  ones (`avatar/guests.ts`); only accounts with a public profile that did not opt out are shown. Two gardeners and a
-  skater, whose place depends on the clock, are there without a network too. The playground is not part of the map
+- The green at the start: 8 ready-made characters of rpg.actor stroll about, picked by the day alone, so everybody sees
+  the same ones. The list (`avatar/guests.ts`) has no real people: each entry was checked against the record with which
+  the project's own account made the character. Who opts out of public profiles is still left out. A skater, one of our
+  gardeners whose place depends on the clock, is there without a network too. The playground is not part of the map
   (`playground/layout.ts`). Balls and strolling characters are simulated by each client on its own; multiplayer
   needs an owner for each ball.
 - Touch: a stick, a jump button, the skateboard and a hello (`TouchControls.tsx`) whenever the main pointer is coarse. The card at the
@@ -186,7 +187,7 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
   most 0.97 m high (`BORDER_HEIGHT` in worldgen).
 - Characters: rpg.actor has 2D sprite sheets only. A worker turns the front, side and back views of a sheet into a
   solid voxel figure, which walks and casts a shadow. Accounts without a sheet get one of our gardeners, drawn in
-  the same sheet layout (`avatar/gardeners.ts`). At the start the game waits up to 8 s for the signed-in player's own
+  the same sheet layout and at the usual size of a character there, 48 px high (`avatar/gardeners.ts`). At the start the game waits up to 8 s for the signed-in player's own
   sheet, so nobody sees themselves as a gardener first.
 - Carried things: drawn into the sheet, a cup or a backpack is a flat patch on the body. Characters made with the
   generator of rpg.actor also have an `actor.rpg.generator` record with every layer as its own sheet. The game reads the
@@ -214,6 +215,14 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
   opted out, and their warnings must be readable. A stream with a mild warning is listed in the window only; a strong or
   unknown one not at all. The game asks at most every two minutes, and only near the start. It relies on the warnings
   and labels being honest; there is no moderation of our own.
+- Bodies: the player is a dynamic capsule. Everybody in `game.characters` within 20 m has a kinematic one
+  (`player/CharacterBodies.tsx`), which follows the position that its owner writes, so remote players get one for free.
+  The body stops beside the player instead of pushing them, strollers and the skater go around, and nobody can stand on
+  a head.
+- Contact: ecctrl says "on ground" up to 0.28 m above it, and a jump stands still at its top. `player/contact.ts` decides
+  what counts as standing for the pose, the sounds and the trampolines. A trampoline throws only feet that touch it.
+- Kerbs: retaining walls cross the gates of the plots, so their shape (`SOLID.KERB`) has a flat top and a sloping foot
+  that the player walks up without a jump.
 - Assets are R3F components (`apps/game/src/assets`, one per feature kind, with detail levels and variants). At
   startup the game renders each once, hidden, and keeps its triangles and colours as a template. Workers stamp the
   templates into one merged mesh per chunk (about one draw call per chunk). So a component may use shapes and plain
