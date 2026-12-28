@@ -21,7 +21,7 @@ function land(shore: number): Snapshot {
     hill: new Uint8Array(n),
     mtn: new Uint8Array(n),
   });
-  const chunks = { minX: 0, minZ: 0, width: 1, height: 1, present: btoa('\u0001') };
+  const chunks = { originX: 0, originZ: 0, width: 1, height: 1, present: btoa('\u0001') };
   return {
     url: 'https://map.test/',
     manifest: { seed: 5, chunks, landforms: [] } as unknown as Manifest,
@@ -35,7 +35,9 @@ const plots = [
   [1, 1, 'did:plc:bobaaaaaaaaaaaaaaaaaaaaa'],
 ];
 vi.stubGlobal('fetch', () =>
-  Promise.resolve(Response.json({ v: FORMAT_VERSION, plots, blocks: [[0, 0, 410, 0b00100001]] })),
+  Promise.resolve(
+    Response.json({ v: FORMAT_VERSION, chunks: { '0_0': { plots, blocks: [[0, 0, 410, 0b00100001]] } } }),
+  ),
 );
 
 const far = (a: { x: number; z: number } | null, b: { x: number; z: number }) => a && Math.hypot(a.x - b.x, a.z - b.z);
