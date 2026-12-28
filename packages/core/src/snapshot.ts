@@ -5,15 +5,15 @@
  *
  * Files of a snapshot folder:
  * - `manifest.json`: manifestSchema
- * - `macro.bin`: the macro raster (macro.ts)
+ * - `macro.bin`: the macro raster (macro.ts), gzip-compressed here because web servers only compress text
  * - `labels.json`: labelsSchema
- * - `chunks/<cx>_<cz>.json`: chunkSchema, one per data chunk listed in the manifest
+ * - `chunks/<fx>_<fz>.json`: chunkFileSchema, the data chunks of one square of FILE_CHUNKS x FILE_CHUNKS (chunkFile)
  * - `dids/<shard>.json`: didShardSchema, the DID index for search, spawn and teleport
  */
 import { z } from 'zod';
 import { fnv1aString } from './hash.ts';
 
-export const FORMAT_VERSION = 6;
+export const FORMAT_VERSION = 7;
 
 const did = z.string().regex(/^did:[a-z]+:[A-Za-z0-9._:%-]+$/);
 const int = z.number().int();
@@ -23,7 +23,7 @@ export const latestSchema = z.object({
 });
 export type Latest = z.infer<typeof latestSchema>;
 
-/** Data chunks that have a file, as a bitmap over a grid of chunk coordinates (bit = row * width + column). */
+/** Data chunks that hold anything, as a bitmap over a grid of chunk coordinates (bit = row * width + column). */
 export const chunkGridSchema = z.object({
   /** Chunk coordinates of the grid's first column and row. */
   originX: int,
@@ -82,7 +82,6 @@ export const plotSchema = z.tuple([int, int, did]);
 export const blockSchema = z.tuple([int, int, int, int.min(0).max(255)]);
 
 export const chunkSchema = z.object({
-  v: z.literal(FORMAT_VERSION),
   /** Plots whose warped cell centre lies inside the chunk. */
   plots: z.array(plotSchema),
   /** Every block row within CHUNK_RING of the chunk bounds (lattice space). */
@@ -91,6 +90,19 @@ export const chunkSchema = z.object({
 export type Chunk = z.infer<typeof chunkSchema>;
 export type Plot = z.infer<typeof plotSchema>;
 export type BlockRow = z.infer<typeof blockSchema>;
+
+/** Data chunks along each side of a chunk file. One file per chunk would be more files than a free host takes. */
+const FILE_CHUNKS = 2;
+/** Name of the file that holds a data chunk, without the folder. */
+export const chunkFile = (cx: number, cz: number): string =>
+  `${Math.floor(cx / FILE_CHUNKS)}_${Math.floor(cz / FILE_CHUNKS)}.json`;
+
+export const chunkFileSchema = z.object({
+  v: z.literal(FORMAT_VERSION),
+  /** By chunkKey (world.ts); only chunks listed in the manifest. */
+  chunks: z.record(z.string(), chunkSchema),
+});
+export type ChunkFile = z.infer<typeof chunkFileSchema>;
 
 export const groupLabelSchema = z.object({
   /** 0 = region, 1 = city, 2 = neighbourhood. */

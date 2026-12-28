@@ -1,10 +1,12 @@
 // Loading a snapshot (contract F) and checking that this build of the game can show it.
 import {
   type Chunk,
+  type ChunkFile,
   type ChunkGrid,
+  chunkFile,
+  chunkFileSchema,
   chunkGridHas,
   chunkKey,
-  chunkSchema,
   type DidShard,
   decodeBitmap,
   didShard,
@@ -30,7 +32,11 @@ export interface Snapshot {
 type Fetch = typeof fetch;
 
 async function get(url: string, fetchFn: Fetch): Promise<Response> {
-  const res = await fetchFn(url);
+  let res = await fetchFn(url);
+  if (res.status === 404) {
+    // while a new map goes live, an old server can answer 404, and browsers would keep that answer like the file
+    res = await fetchFn(url, { cache: 'reload' });
+  }
   if (!res.ok) {
     throw new Error(`${res.status} ${url}`);
   }
@@ -38,10 +44,10 @@ async function get(url: string, fetchFn: Fetch): Promise<Response> {
 }
 
 export async function loadSnapshot(url: string, fetchFn: Fetch = fetch): Promise<Snapshot> {
-  const [manifestJson, labelsJson, macro] = await Promise.all([
+  const [manifestJson, labelsJson, packedMacro] = await Promise.all([
     get(new URL('manifest.json', url).href, fetchFn).then(r => r.json()),
     get(new URL('labels.json', url).href, fetchFn).then(r => r.json()),
-    get(new URL('macro.bin', url).href, fetchFn).then(r => r.arrayBuffer()),
+    get(new URL('macro.bin', url).href, fetchFn).then(r => r.blob()),
   ]);
   // Check the format first: a snapshot of another format fails the schema with an error that does not say why.
   const format = (manifestJson as { formatVersion?: unknown }).formatVersion;
@@ -56,14 +62,20 @@ export async function loadSnapshot(url: string, fetchFn: Fetch = fetch): Promise
       `snapshot ${manifest.snapshotVersion} needs world spec ${manifest.worldSpecVersion} and worldgen ${manifest.worldgenVersion}; this game has ${WORLD_SPEC_VERSION} and ${WORLDGEN_VERSION}`,
     );
   }
+  const macro = await new Response(packedMacro.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   return { url, manifest, labels: labelsSchema.parse(labelsJson), macro };
 }
 
-/** Which data chunks have a file; the others are open land and are never requested. */
+/** Chunk files kept in memory by one directory. */
+const FILES_KEPT = 16;
+
+/** Reads data chunks. It knows which ones hold anything; the others are open land and are never requested. */
 export class ChunkDirectory {
   private readonly bitmap: Uint8Array;
   private readonly grid: ChunkGrid;
   private readonly url: string;
+  /** By name, least recently used first. */
+  private readonly files = new Map<string, Promise<ChunkFile>>();
 
   public constructor(url: string, grid: ChunkGrid) {
     this.url = url;
@@ -75,12 +87,36 @@ export class ChunkDirectory {
     return chunkGridHas(this.grid, this.bitmap, cx, cz);
   }
 
-  public async load(cx: number, cz: number, fetchFn: Fetch = fetch): Promise<Chunk | null> {
+  public async load(cx: number, cz: number): Promise<Chunk | null> {
     if (!this.has(cx, cz)) {
       return null;
     }
-    const res = await get(new URL(`chunks/${chunkKey(cx, cz)}.json`, this.url).href, fetchFn);
-    return chunkSchema.parse(await res.json());
+    const name = chunkFile(cx, cz);
+    const { chunks } = await this.file(name);
+    const chunk = chunks[chunkKey(cx, cz)];
+    if (!chunk) {
+      throw new Error(`no chunk ${chunkKey(cx, cz)} in ${name}`);
+    }
+    return chunk;
+  }
+
+  private file(name: string): Promise<ChunkFile> {
+    let file = this.files.get(name);
+    if (file) {
+      this.files.delete(name);
+    } else {
+      file = get(new URL(`chunks/${name}`, this.url).href, fetch).then(async r =>
+        chunkFileSchema.parse(await r.json()),
+      );
+      // a failed fetch is retried on the next request instead of being kept
+      file.catch(() => this.files.delete(name));
+    }
+    this.files.set(name, file);
+    if (this.files.size > FILES_KEPT) {
+      const [oldest] = this.files.keys();
+      this.files.delete(oldest as string);
+    }
+    return file;
   }
 }
 

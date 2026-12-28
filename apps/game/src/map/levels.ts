@@ -7,7 +7,7 @@ export interface Level {
   readonly m: number;
   /** Map pixels per tile side. */
   readonly px: number;
-  /** Drawn from the data chunk files, with every garden; the others need only the macro raster. */
+  /** Drawn from the data chunks, with every garden; the others need only the macro raster. */
   readonly detail: boolean;
 }
 

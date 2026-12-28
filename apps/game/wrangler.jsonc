@@ -1,0 +1,11 @@
+// The game as a Cloudflare Worker that only serves files: the build and the map (docs/deployment.md).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "profile-garden",
+  "compatibility_date": "2026-12-17",
+  "assets": { "directory": "dist" },
+  "routes": [{ "pattern": "profile.garden", "custom_domain": true }],
+  // sign-in works only on the address in the client metadata, so there is no second one
+  "workers_dev": false,
+  "preview_urls": false
+}

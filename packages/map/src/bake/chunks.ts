@@ -1,5 +1,5 @@
-// Data chunk files (contract F): each holds the block rows whose lattice rectangle lies within CHUNK_RING of the
-// chunk, and the plots whose warped cell centre is inside it. So a chunk file is all that
+// Data chunks (contract F): each holds the block rows whose lattice rectangle lies within CHUNK_RING of the
+// chunk, and the plots whose warped cell centre is inside it. So a chunk is all that
 // worldgen needs for the chunk, and chunk borders need no stitching.
 import {
   AXIS_X,
@@ -12,7 +12,6 @@ import {
   chunkKey,
   DATA_CHUNK,
   encodeBitmap,
-  FORMAT_VERSION,
   PAD_X,
   PAD_Z,
   type Plot,
@@ -43,7 +42,7 @@ export function buildChunks(
     const key = chunkKey(cx, cz);
     let c = chunks.get(key);
     if (!c) {
-      c = { v: FORMAT_VERSION, plots: [], blocks: [] };
+      c = { plots: [], blocks: [] };
       chunks.set(key, c);
     }
     return c;

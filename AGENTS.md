@@ -2,7 +2,8 @@
 
 A web game: a large procedural world in which every relevant atproto (Bluesky) account has a garden plot, placed by
 similarity, so communities form cities. Client-side React Three Fiber; the map is baked offline and served as static
-files. Architecture and decisions: `docs/architecture.md`; what is open: `docs/handoff.md`.
+files. Architecture and decisions: `docs/architecture.md`; what is open: `docs/handoff.md`; how it is
+published: `docs/deployment.md`.
 
 ## Workspace
 
@@ -28,8 +29,9 @@ pnpm monorepo, packages in `pnpm-workspace.yaml`. Top level holds only `apps/` (
     of the green (`layout.ts`); the ramps are part of the map
   - `map` - the in-game map: pixel tiles painted in a worker from worldgen, search and explore, the journey between
     places, the player's likes and markers (`marks.ts`)
-  - `plot` - plot customization: OAuth sign-in (`auth.ts`), the editor state and edit mode, `PlotLayer`, which turns
-    records into worldgen's custom-plot input; design in `docs/research/23-plot-editor-design.md`
+  - `plot` - plot customization: OAuth sign-in (`auth.ts`, its permissions in `scopes.ts`), the editor state and edit
+    mode, `PlotLayer`, which turns records into worldgen's custom-plot input; design in
+    `docs/research/23-plot-editor-design.md`
   - `profiles` - live names: `ProfileStore` behind a `ProfileSource`, `ProfileFeed`
   - `screens` - screens on plots and at the start: which app they show, what may be shown (`Media.ts`), the picture on
     the glass, the window to browse or watch

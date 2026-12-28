@@ -29,17 +29,16 @@ export const garden = (seed: number, did: string, { cx, cz }: Cell): Garden => (
   ...cellToWorld(seed, cx, cz, { x: 0, z: 0 }),
 });
 
-const loadChunk = (snapshot: Snapshot, x: number, z: number) =>
-  new ChunkDirectory(snapshot.url, snapshot.manifest.chunks).load(
-    Math.floor(x / DATA_CHUNK),
-    Math.floor(z / DATA_CHUNK),
-  );
+const directoryOf = (snapshot: Snapshot) => new ChunkDirectory(snapshot.url, snapshot.manifest.chunks);
+
+const chunkAt = (directory: ChunkDirectory, x: number, z: number) =>
+  directory.load(Math.floor(x / DATA_CHUNK), Math.floor(z / DATA_CHUNK));
 
 /** The garden on a cell, or null when nobody lives there. */
 export async function gardenAt(snapshot: Snapshot, cell: Cell): Promise<Garden | null> {
   const { seed } = snapshot.manifest;
   const c = cellToWorld(seed, cell.cx, cell.cz, { x: 0, z: 0 });
-  const chunk = await loadChunk(snapshot, c.x, c.z);
+  const chunk = await chunkAt(directoryOf(snapshot), c.x, c.z);
   const plot = chunk?.plots.find(([cx, cz]) => cx === cell.cx && cz === cell.cz);
   return plot ? garden(seed, plot[2], cell) : null;
 }
@@ -67,7 +66,7 @@ export async function toPoint(snapshot: Snapshot, at: P2): Promise<Destination |
 /** Where a journey to a place ends: at the garden nearest to its middle. */
 export async function toPlace(snapshot: Snapshot, s: P2): Promise<Destination> {
   const { seed } = snapshot.manifest;
-  const chunk = await loadChunk(snapshot, s.x, s.z);
+  const chunk = await chunkAt(directoryOf(snapshot), s.x, s.z);
   const near = (chunk?.plots ?? [])
     .map(([cx, cz, did]) => garden(seed, did, { cx, cz }))
     .map(g => ({ g, d: (g.x - s.x) ** 2 + (g.z - s.z) ** 2 }))
@@ -78,8 +77,9 @@ export async function toPlace(snapshot: Snapshot, s: P2): Promise<Destination> {
 /** The gardens around a point: all of the data chunks it is near to, at least 288 m in every direction. */
 export async function gardensAround(snapshot: Snapshot, x: number, z: number): Promise<Garden[]> {
   const { seed } = snapshot.manifest;
+  const directory = directoryOf(snapshot);
   const chunks = await Promise.all(
-    [-1, 0, 1].flatMap(j => [-1, 0, 1].map(i => loadChunk(snapshot, x + i * DATA_CHUNK, z + j * DATA_CHUNK))),
+    [-1, 0, 1].flatMap(j => [-1, 0, 1].map(i => chunkAt(directory, x + i * DATA_CHUNK, z + j * DATA_CHUNK))),
   );
   return chunks.flatMap(c => c?.plots ?? []).map(([cx, cz, did]) => garden(seed, did, { cx, cz }));
 }

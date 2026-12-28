@@ -9,8 +9,8 @@
       "entry": ["*.config.ts"]
     },
     "apps/game": {
-      "entry": ["src/main.tsx", "src/**/*.worker.ts"],
-      "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts"],
+      "entry": ["src/main.tsx", "src/**/*.worker.ts", "scripts/*.ts"],
+      "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts", "tests/**/*.ts"],
       "ignoreDependencies": ["@fontsource/.+"]
     },
     "packages/core": {

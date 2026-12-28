@@ -1,12 +1,4 @@
-import {
-  CELL,
-  type Chunk,
-  DATA_CHUNK,
-  encodeElev,
-  FORMAT_VERSION,
-  type Macro,
-  RENDER_CHUNK,
-} from '@profile-garden/core';
+import { CELL, type Chunk, DATA_CHUNK, encodeElev, type Macro, RENDER_CHUNK } from '@profile-garden/core';
 import { cellKey, createWorld, FEATURE_KINDS, K, paintedVariant, RAMP, SURF } from '@profile-garden/worldgen';
 import { describe, expect, it } from 'vitest';
 import { buildChunk, transferables } from '../src/chunk.ts';
@@ -224,7 +216,6 @@ function flatWorld(rise = 0) {
 
 describe('buildChunk', () => {
   const data: Chunk = {
-    v: FORMAT_VERSION,
     plots: [
       [0, 0, 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'],
       [1, 1, 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb'],
