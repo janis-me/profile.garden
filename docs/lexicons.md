@@ -84,8 +84,7 @@ published schema.
    cp -r packages/lexicons/lexicons packages/lexicons/published
    ```
 
-7. **Release the game.** `oauth-client-metadata.json` must list the same scopes as `SCOPE` in
-   `apps/game/src/plot/auth.ts`.
+7. **Release the game** (`docs/deployment.md`).
 
 ## Changing something later
 

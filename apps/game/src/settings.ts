@@ -4,6 +4,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { DeviceDefaults } from './app/device.ts';
+import { PUBLISHED_MAP_PATH } from './snapshot/published.ts';
 
 /**
  * Startup options from the URL.
@@ -12,7 +13,7 @@ import type { DeviceDefaults } from './app/device.ts';
  * - `?debug`: show the frame statistics and the physics shapes (also on the menu's Debug page; F3 for the statistics)
  * - `?webgl`: force the WebGL2 backend
  * - `?appview=off`: no live profile requests (benchmarks)
- * - `?snapshot=<url>`: snapshot folder (default: `snapshot/` next to the page)
+ * - `?snapshot=<url>`: snapshot folder (default: the published map, and on the dev server `snapshot/` next to the page)
  */
 export interface UrlOptions {
   plot: string | null;
@@ -31,7 +32,7 @@ export function readUrl(search: string, base: string): UrlOptions {
     debug: q.has('debug'),
     forceWebGL: q.has('webgl'),
     appview: q.get('appview') !== 'off',
-    snapshotUrl: new URL(q.get('snapshot') ?? 'snapshot/', base).href,
+    snapshotUrl: new URL(q.get('snapshot') ?? (import.meta.env.DEV ? 'snapshot/' : PUBLISHED_MAP_PATH), base).href,
   };
 }
 

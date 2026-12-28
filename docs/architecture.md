@@ -73,9 +73,9 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
 - Each step writes `<step>.json` with a key (its parameters, its code and its inputs) and its metrics. A run skips steps
   whose key still fits, so a stopped or failed build continues where it was. Manual changes to data are not allowed in a
   release build.
-- Bake (TypeScript): about 9 s for 2.29M plots, 21k chunk files and 4,096 DID index shards, 250 MB of JSON before
-  compression. Cities with at least 300 plots get their own ground level. The only road outside the towns is the one
-  from the start to the nearest town (`src/bake/road.ts`).
+- Bake (TypeScript): about 9 s for 2.29M plots, 5.5k chunk files (2 x 2 data chunks each) and 4,096 DID index
+  shards, 250 MB of JSON before compression. Cities with at least 300 plots get their own ground level. The only road
+  outside the towns is the one from the start to the nearest town (`src/bake/road.ts`).
 
 ## World
 
@@ -184,9 +184,10 @@ same numbers for every build: of the 15 most similar accounts 64 % live within 2
   has to encode the canvas (`toBlob`, `toDataURL`): `drawImage` from a WebGPU canvas gave an empty picture in headless
   Chromium.
 - Sharing a picture: `photo/targets.ts` lists where it can go; a new place is one entry there. Posting on Bluesky needs
-  `POST_SCOPE` (`plot/auth.ts`), which is not part of the normal sign-in: the player is asked for it at the first post,
-  and the picture and its text wait in IndexedDB until the browser comes back (`photo/pending.ts`). A session with more
-  permissions than the game needs is kept. The client metadata of a release must list `CLIENT_SCOPE`.
+  `POST_SCOPE` (`plot/scopes.ts`), which is not part of the normal sign-in: the player is asked for it at the first
+  post, and the picture and its text wait in IndexedDB until the browser comes back (`photo/pending.ts`). A session with
+  more permissions than the game needs is kept. The build writes the client metadata from the same list
+  (`plot/scopes.ts`).
 - Feedback goes out by the player's own mail program (`app/feedback.ts`), because there is no server for it.
 - Plain HTTP (the dev server opened from a phone on the local network): browsers have no Web Locks and no WebGPU
   there. The game runs on WebGL2 and without sign-in (`canSignIn` in `plot/auth.ts`).

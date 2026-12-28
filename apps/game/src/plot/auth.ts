@@ -1,7 +1,7 @@
 // Sign-in with atproto OAuth as a public browser client (@atcute/oauth-browser-client). The session lives in the
 // library's local storage; we only remember which DID is signed in. In development the client is the loopback client
 // (`http://localhost?...`), which needs the page on 127.0.0.1 (vite.config.ts). In production the client id is
-// `<origin>/oauth-client-metadata.json`, which the deployment must serve (not set up yet).
+// `<origin>/oauth-client-metadata.json`, which the build writes (scopes.ts).
 import { Client } from '@atcute/client';
 import {
   CompositeDidDocumentResolver,
@@ -22,29 +22,8 @@ import {
   OAuthUserAgent,
   TokenRefreshError,
 } from '@atcute/oauth-browser-client';
+import { CLIENT_SCOPE, METADATA_FILE, POST_SCOPE, SCOPE } from './scopes.ts';
 
-/**
- * Granular permissions (atproto.com/specs/permission): write access to the game's own collections, and two chat
- * calls (may the player write to an account, and find or create that conversation) through the PDS proxy to Bluesky's
- * chat service. Reads need no
- * scope, they go to public endpoints. The `#` in the service id is escaped, as the spec requires inside a scope.
- */
-const SCOPE = [
-  'atproto',
-  'repo:garden.profile.plot',
-  'repo:garden.profile.optOut',
-  'repo:garden.profile.like',
-  'repo:garden.profile.marker',
-  'rpc:chat.bsky.convo.getConvoAvailability?aud=did:web:api.bsky.chat%23bsky_chat',
-  'rpc:chat.bsky.convo.getConvoForMembers?aud=did:web:api.bsky.chat%23bsky_chat',
-].join(' ');
-/**
- * What a post with a picture needs. Never part of the normal sign-in: it is asked for when the player wants to post for
- * the first time.
- */
-const POST_SCOPE = 'repo:app.bsky.feed.post?action=create blob:image/*';
-/** Everything the game may ever ask for; the client metadata must list it. */
-const CLIENT_SCOPE = `${SCOPE} ${POST_SCOPE}`;
 const APPVIEW = 'https://public.api.bsky.app';
 
 export interface Account {
@@ -65,7 +44,7 @@ function configure(): void {
   const redirect = `${location.origin}/`;
   const clientId = import.meta.env.DEV
     ? `http://localhost?redirect_uri=${encodeURIComponent(redirect)}&scope=${encodeURIComponent(CLIENT_SCOPE)}`
-    : `${location.origin}/oauth-client-metadata.json`;
+    : `${location.origin}/${METADATA_FILE}`;
   configureOAuth({
     metadata: { client_id: clientId, redirect_uri: redirect },
     identityResolver: new LocalActorResolver({

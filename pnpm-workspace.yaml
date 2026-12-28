@@ -23,6 +23,7 @@ catalogs:
   tooling:
     "@biomejs/biome": ^2.6.10
     knip: ^6.55.0
+    wrangler: ^4.177.0
   misc:
     "@types/node": ^26.6.11
   testing:
@@ -54,3 +55,5 @@ minimumReleaseAgeExclude:
   - vite@8.4.2
 allowBuilds:
   esbuild: true
+  # only makes `wrangler dev` start faster
+  workerd: false

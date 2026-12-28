@@ -18,8 +18,7 @@ build, run `pnpm --filter @profile-garden/map about`, and check the month in `Ab
 
 ## Left for a public release
 
-1. Hosting for the game and the 250 MB snapshot (21k chunk files), with compression, and the production
-   `oauth-client-metadata.json`, which must list the permissions in `CLIENT_SCOPE` (`plot/auth.ts`).
+1. The setup at Cloudflare and the release with the map (`docs/deployment.md`). The first deploy makes the game public.
 2. Publish the lexicons before the first release (`docs/lexicons.md`): a project account, two DNS records, `goat`.
 3. What an account without a plot gets: most visitors who sign in own nothing on the map.
 4. A decision of the owner: whether adult places are shown.

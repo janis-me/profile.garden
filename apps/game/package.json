@@ -6,8 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "add-map": "node scripts/add-map.ts",
+    "deploy": "pnpm run add-map && wrangler deploy",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json"
   },
   "dependencies": {
     "@atcute/client": "catalog:atproto",
@@ -30,12 +32,14 @@
     "zustand": "catalog:react"
   },
   "devDependencies": {
+    "@types/node": "catalog:misc",
     "@types/react": "catalog:react",
     "@types/react-dom": "catalog:react",
     "@types/three": "catalog:three",
     "@vitejs/plugin-react": "catalog:web",
     "typescript": "catalog:typescript",
     "vite": "catalog:web",
-    "vitest": "catalog:testing"
+    "vitest": "catalog:testing",
+    "wrangler": "catalog:tooling"
   }
 }
